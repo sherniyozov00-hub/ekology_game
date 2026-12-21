@@ -27,12 +27,11 @@ export const MARKET = { x: 188, z: -9, r: 12 };
 export const VALLEY = 236;          // tog'lar shu radiusdan boshlanadi
 export const RULES = {
   coins: 20,
-  roadSpeed: 15, landSpeed: 10, workSpeed: 9.5, reverse: 4,
   cellsPerBale: 22,
   cartLoad: 8, pickRadius: 6,
   storage: 36, marketBonus: 1.5,
   treeCost: 10, treeGrow: 45,
   litterStart: 9, litterMax: 12, litterCoins: 3, litterRadius: 4.5,
-  people: 3, dropEvery: 34, hornRadius: 20, helperCleans: 3,
+  litterEvery: 30,
 };
 export const riverX = (z: number) => 150 + Math.sin(z / 60) * 10;

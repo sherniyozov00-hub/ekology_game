@@ -1,14 +1,15 @@
 // Ferma mantiqi (3D ga bog'liq emas): dala kataklari, presslar, pul, tabiat.
+import type { Roller } from './physics';
 import { CELL, CROPS, FIELDS, RULES, type CropId, type ToolId } from './config';
 
 /** 0 — o'rilgan yer, 1 — yumshatilgan, 2 — ekin bor */
 export interface Field { own: boolean; s: number[]; g: number[]; c: CropId[]; cols: number; rows: number }
-export interface Bale { x: number; z: number; rot: number; c: CropId }
+export interface Bale extends Roller { c: CropId }
 export interface Tree { x: number; z: number; g: number; kind: number }
 export interface Litter { x: number; z: number; rot: number }
 export interface Farm {
   coins: number; fields: Field[]; bales: Bale[]; cart: CropId[]; store: CropId[]; trees: Tree[]; litter: Litter[];
-  chamber: number; seed: CropId; tool: ToolId; x: number; z: number; a: number; cleaned: number; helped: number; done: Record<string, number>;
+  chamber: number; seed: CropId; tool: ToolId; x: number; z: number; a: number; cleaned: number; done: Record<string, number>;
 }
 export function newFarm(): Farm {
   const fields = FIELDS.map((d, k): Field => {
@@ -16,7 +17,7 @@ export function newFarm(): Farm {
     // Birinchi dala pishgan beda bilan boshlanadi.
     return { own: k === 0, cols, rows, s: Array(n).fill(k ? 0 : 2), g: Array(n).fill(k ? 0 : 1), c: Array(n).fill('beda') };
   });
-  return { coins: RULES.coins, fields, bales: [], cart: [], store: [], trees: [], litter: [], chamber: 0, seed: 'bugdoy', tool: 'baler', x: 1.8, z: -9, a: Math.PI * 0.62, cleaned: 0, helped: 0, done: {} };
+  return { coins: RULES.coins, fields, bales: [], cart: [], store: [], trees: [], litter: [], chamber: 0, seed: 'bugdoy', tool: 'baler', x: 1.8, z: -9, a: Math.PI * 0.62, cleaned: 0, done: {} };
 }
 export const cellPos = (k: number, i: number): [number, number] => { const d = FIELDS[k], f = d.w / CELL; return [d.x + (i % f + 0.5) * CELL, d.z + (Math.floor(i / f) + 0.5) * CELL]; };
 export const fieldAt = (x: number, z: number, m = 0) => FIELDS.findIndex(d => x > d.x - m && x < d.x + d.w + m && z > d.z - m && z < d.z + d.h + m);
@@ -43,7 +44,7 @@ export function work(fm: Farm, x: number, z: number, a: number, half: number): {
     else {
       const crop = f.c[i];
       f.s[i] = crop === 'beda' ? 2 : 0; f.g[i] = 0;
-      if (++fm.chamber >= RULES.cellsPerBale) { fm.chamber = 0; out.bale = { x: x - fx * 3.4, z: z - fz * 3.4, rot: a, c: crop }; fm.bales.push(out.bale); }
+      if (++fm.chamber >= RULES.cellsPerBale) { fm.chamber = 0; out.bale = { x: x - fx * 2.6, z: z - fz * 2.6, rot: a, c: crop, y: 0.55, vx: -fx * 1.6, vz: -fz * 1.6 }; fm.bales.push(out.bale); }
     }
   }
   return out;
@@ -57,7 +58,7 @@ export function grow(fm: Farm, dt: number) {
 }
 export const worth = (list: CropId[]) => list.reduce((s, c) => s + CROPS[c].price, 0);
 /** Tabiat holati 0…1: daraxt va tozalik oshiradi, yerdagi axlat kamaytiradi */
-export const nature = (fm: Farm) => Math.max(0, Math.min(1, 0.55 + fm.trees.reduce((s, t) => s + 0.006 + t.g * 0.016, 0) + fm.helped * 0.01 + fm.cleaned * 0.004 - fm.litter.length * 0.036));
+export const nature = (fm: Farm) => Math.max(0, Math.min(1, 0.55 + fm.trees.reduce((s, t) => s + 0.006 + t.g * 0.016, 0) + fm.cleaned * 0.004 - fm.litter.length * 0.036));
 
 /** O'yinchiga keyingi ish: qaysi vosita va qayerga borish kerak */
 export interface Task { tool?: ToolId; x: number; z: number; kind: 'work' | 'bale' | 'store' | 'litter' | 'field' }

@@ -1,0 +1,247 @@
+// Daraxtlar: tana va shoxlar egri quvur bo'lib o'sadi, barglar shox uchlaridagi novdachalarga taqiladi.
+// Yaqindagi daraxt to'liq model, uzoqdagisi — o'sha modeldan olingan rasm (telefon uchun yengil).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+export type Species = 'terak' | 'chinor' | 'tol' | 'orik' | 'archa' | 'buta';
+export interface Spot { t: Species; x: number; y: number; z: number; s: number }
+
+const rng = (seed: number) => { let a = seed * 7919 + 13; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const wind = { value: 0 }, clear = { value: new THREE.Vector2(4, 12) };
+/** Vaqt va kameraga yaqin barglar shaffoflashadigan masofa */
+export const blow = (t: number, inside: boolean) => { wind.value = t; clear.value.set(inside ? 0.6 : 4.5, inside ? 2 : 13); };
+
+/* ---------- Barg va po'stloq rasmlari ---------- */
+/** Shaffof joylarini ham barg rangiga bo'yaydi, aks holda chetlari qorayib ko'rinadi */
+function leafTexture(cv: HTMLCanvasElement, fill: [number, number, number]) {
+  const im = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height), d = im.data, w = cv.width, h = cv.height, out = new Uint8Array(d.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((h - 1 - y) * w + x) * 4, k = d[a + 3]; for (let c = 0; c < 3; c++) out[b + c] = k > 110 ? d[a + c] : fill[c] * 0.62; out[b + 3] = k; }
+  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function leaf(c: CanvasRenderingContext2D, x: number, y: number, a: number, len: number, wide: number, hue: number, sat: number, lum: number) {
+  c.save(); c.translate(x, y); c.rotate(a);
+  const g = c.createLinearGradient(0, -wide, 0, wide); g.addColorStop(0, `hsl(${hue} ${sat}% ${lum + 7}%)`); g.addColorStop(0.5, `hsl(${hue} ${sat}% ${lum}%)`); g.addColorStop(1, `hsl(${hue + 4} ${sat}% ${lum - 7}%)`);
+  c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * 0.35, -wide, len, 0); c.quadraticCurveTo(len * 0.35, wide, 0, 0); c.fill();
+  c.strokeStyle = `hsl(${hue} ${sat - 8}% ${lum + 12}% / .5)`; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 0); c.lineTo(len * 0.85, 0); c.stroke(); c.restore();
+}
+/** Bargli novda: markazdan har tomonga tarqalgan shoxchalar */
+function sprig(seed: number, hue: number, sat: number, lum: number, len: number, wide: number, n: number) {
+  const cv = canvas(256, 256), c = cv.getContext('2d')!, r = rng(seed);
+  for (let i = 0; i < 11; i++) {
+    const a = i / 11 * 6.28 + r() * 0.5, L = 62 + r() * 44, bx = 128 + Math.cos(a) * L, by = 128 + Math.sin(a) * L, mx = 128 + Math.cos(a + 0.25) * L * 0.5, my = 128 + Math.sin(a + 0.25) * L * 0.5;
+    c.strokeStyle = '#5b4a2c'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(128, 128); c.quadraticCurveTo(mx, my, bx, by); c.stroke();
+    for (let k = 0; k < n; k++) { const t = 0.15 + r() * 0.9, q = 1 - t, x = q * q * 128 + 2 * q * t * mx + t * t * bx, y = q * q * 128 + 2 * q * t * my + t * t * by; leaf(c, x, y, a + (r() - 0.5) * 2.5, len * (0.7 + r() * 0.6), wide * (0.7 + r() * 0.6), hue + (r() - 0.5) * 16, sat, lum + (r() - 0.5) * 16); }
+  }
+  return leafTexture(cv, [70, 104, 38]);
+}
+function needles() {
+  const cv = canvas(256, 128), c = cv.getContext('2d')!, r = rng(4);
+  c.lineCap = 'round';
+  const twig = (x0: number, y0: number, x1: number, y1: number, w: number, L: number) => {
+    c.strokeStyle = '#4a3a24'; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    const a = Math.atan2(y1 - y0, x1 - x0), d = Math.hypot(x1 - x0, y1 - y0);
+    for (let i = 0; i < d * 1.5; i++) { const t = r(), s = r() < 0.5 ? 1 : -1, b = a + s * (0.5 + r() * 0.5), l = L * (1.1 - t * 0.4) * (0.7 + r() * 0.5), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; c.strokeStyle = `hsl(${118 + r() * 28} ${28 + r() * 14}% ${19 + r() * 17}%)`; c.lineWidth = 1.7; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l); c.stroke(); }
+  };
+  twig(2, 64, 246, 64, 4, 13);
+  for (let i = 0; i < 9; i++) { const x = 14 + i * 25, L = 58 * (1 - i / 10.5); for (const s of [-1, 1]) twig(x, 64, x + L * 0.75, 64 + s * L, 2, 10); }
+  return leafTexture(cv, [44, 68, 40]);
+}
+function strands() {
+  const cv = canvas(128, 512), c = cv.getContext('2d')!, r = rng(9);
+  for (let i = 0; i < 7; i++) { const x = 14 + i * 17, end = 330 + r() * 170; c.strokeStyle = '#8a8a45'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + (r() - 0.5) * 26, end / 2, x + (r() - 0.5) * 14, end); c.stroke(); for (let y = 4; y < end; y += 7) for (const s of [-1, 1]) leaf(c, x + (r() - 0.5) * 7, y, Math.PI / 2 - s * (0.35 + r() * 0.4), 24 + r() * 12, 3.6, 76 + r() * 14, 42, 38 + r() * 14); }
+  return leafTexture(cv, [112, 128, 56]);
+}
+function barkTexture(a: string, b: string, birch = false) {
+  const cv = canvas(64, 128), c = cv.getContext('2d')!, r = rng(birch ? 6 : 2); c.fillStyle = a; c.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 150; i++) { c.fillStyle = i % 3 ? b : '#ffffff22'; if (birch) c.fillRect(r() * 64, r() * 128, 6 + r() * 14, 1.5); else c.fillRect(r() * 64, r() * 128, 1 + r() * 2, 8 + r() * 26); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+
+/* ---------- O'stirish ---------- */
+class Grower {
+  bark: THREE.BufferGeometry[] = []; pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; r: () => number;
+  constructor(seed: number, private core: THREE.Vector3) { this.r = rng(seed); }
+  rnd = (a: number, b: number) => a + this.r() * (b - a);
+  tube(pts: THREE.Vector3[], r0: number, r1: number, seg = 6, flare = 0) {
+    const p: number[] = [], n: number[] = [], uv: number[] = [], ix: number[] = []; let len = 0;
+    const side = V(1, 0, 0), up = new THREE.Vector3(), f = new THREE.Vector3();
+    pts.forEach((q, i) => {
+      f.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(0, i - 1)]).normalize(); up.crossVectors(f, side).normalize(); if (up.lengthSq() < 0.1) up.set(0, 0, 1); side.crossVectors(up, f).normalize();
+      if (i) len += q.distanceTo(pts[i - 1]);
+      const t = i / (pts.length - 1), R = r0 + (r1 - r0) * t + (i === 0 ? flare : 0);
+      for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), nx = side.x * x + up.x * y, ny = side.y * x + up.y * y, nz = side.z * x + up.z * y; p.push(q.x + nx * R, q.y + ny * R, q.z + nz * R); n.push(nx, ny, nz); uv.push(k / seg * 2, len * 0.6); if (i && k < seg) { const b = i * (seg + 1) + k, c = b - seg - 1; ix.push(c, c + 1, b, c + 1, b + 1, b); } }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); this.bark.push(g);
+  }
+  /** Egri shox: yo'nalishi asta yuqoriga (yoki pastga) buriladi */
+  limb(from: THREE.Vector3, dir: THREE.Vector3, len: number, lift: number, wob: number, n = 5): THREE.Vector3[] {
+    const out = [from.clone()], d = dir.clone().normalize(), p = from.clone();
+    for (let i = 0; i < n; i++) { d.y += lift / n; d.x += this.rnd(-wob, wob); d.z += this.rnd(-wob, wob); d.normalize(); p.addScaledVector(d, len / n); out.push(p.clone()); }
+    return out;
+  }
+  /** Bargli karta. Nurlar toj markazidan tashqariga: yorug'lik toj bo'ylab yumshoq tushadi */
+  card(c: THREE.Vector3, ax: THREE.Vector3, ay: THREE.Vector3, w: number, h: number, shade = 1) {
+    const X = ax.clone().multiplyScalar(w / 2), Y = ay.clone().multiplyScalar(h / 2), q = [c.clone().sub(X).sub(Y), c.clone().add(X).sub(Y), c.clone().add(X).add(Y), c.clone().sub(X).add(Y)], U = [[0, 0], [1, 0], [1, 1], [0, 1]], n = new THREE.Vector3();
+    for (const i of [0, 1, 2, 0, 2, 3]) { n.copy(q[i]).sub(this.core); const deep = Math.min(1, n.length() / 3.2); n.normalize(); n.y += 0.35; n.normalize(); this.pos.push(q[i].x, q[i].y, q[i].z); this.nor.push(n.x, n.y, n.z); this.uv.push(U[i][0], U[i][1]); const k = (0.62 + 0.42 * deep) * shade; this.col.push(k, k, k * 0.96); }
+  }
+  tuft(c: THREE.Vector3, n: number, size: number, spread: number) {
+    for (let i = 0; i < n; i++) { const a = V(this.rnd(-1, 1), this.rnd(-0.5, 0.5), this.rnd(-1, 1)).normalize(), b = V(this.rnd(-1, 1), this.rnd(0.2, 1), this.rnd(-1, 1)).cross(a).normalize(), s = size * this.rnd(0.8, 1.25); this.card(c.clone().add(V(this.rnd(-spread, spread), this.rnd(-spread, spread) * 0.7, this.rnd(-spread, spread))), a, b, s, s, this.rnd(0.88, 1.12)); }
+  }
+  done() {
+    const leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); leaf.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); leaf.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); leaf.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    return { bark: this.bark.length ? mergeGeometries(this.bark) : null, leaf };
+  }
+}
+const GROW: Record<Species, (seed: number) => { bark: THREE.BufferGeometry | null; leaf: THREE.BufferGeometry }> = {
+  chinor(seed) { // keng tojli soya daraxti, ~10 m
+    const g = new Grower(seed, V(0, 6.2, 0)), H = g.rnd(6.4, 7.4), trunk = g.limb(V(0, -0.2, 0), V(g.rnd(-0.08, 0.08), 1, g.rnd(-0.08, 0.08)), H, 0.1, 0.05, 6); g.tube(trunk, 0.36, 0.12, 9, 0.22);
+    for (let i = 0; i < 10; i++) {
+      const t = 0.36 + i / 10 * 0.6, at = trunk[Math.floor(t * 6)].clone().lerp(trunk[Math.min(6, Math.floor(t * 6) + 1)], t * 6 % 1), a = i * 2.4 + g.rnd(-0.3, 0.3), L = g.rnd(3.1, 4.1) * (1 - Math.abs(t - 0.52) * 0.75), out = V(Math.cos(a), g.rnd(0.35, 0.75) + t * 0.5, Math.sin(a)), limb = g.limb(at, out, L, 0.35, 0.12); g.tube(limb, 0.13 * (1.25 - t * 0.6), 0.03, 6);
+      g.tuft(limb[5], 6, 2.15, 0.5); g.tuft(limb[4], 4, 1.9, 0.65); g.tuft(limb[3], 2, 1.7, 0.6);
+      for (let k = 0; k < 3; k++) { const b = limb[2 + k], sub = g.limb(b, out.clone().add(V(g.rnd(-1, 1), g.rnd(-0.1, 0.9), g.rnd(-1, 1))), L * g.rnd(0.32, 0.5), 0.2, 0.15, 3); g.tube(sub, 0.045, 0.014, 4); g.tuft(sub[3], 5, 1.95, 0.5); }
+    }
+    g.tuft(trunk[6].clone().add(V(0, 0.8, 0)), 8, 2, 0.8); return g.done();
+  },
+  terak(seed) { // baland, tor mirzaterak, ~15 m
+    const g = new Grower(seed, V(0, 7, 0)), trunk = g.limb(V(0, -0.2, 0), V(0, 1, 0), 14.2, 0, 0.012, 9); g.tube(trunk, 0.24, 0.03, 8, 0.1);
+    for (let i = 0; i < 44; i++) {
+      const t = 0.1 + i / 44 * 0.87, y = t * 9, at = trunk[Math.floor(y)].clone().lerp(trunk[Math.min(9, Math.floor(y) + 1)], y % 1), a = i * 2.4, wide = Math.sin(Math.min(1, (t + 0.06) * 1.35) * Math.PI * 0.62) * (1.12 - t * 0.62), L = 2.5 * wide + 0.4, limb = g.limb(at, V(Math.cos(a) * 0.62, 1, Math.sin(a) * 0.62), L, 0.5, 0.06, 3); if (i < 30) g.tube(limb, 0.045, 0.012, 4);
+      for (const p of [limb[1], limb[3]]) for (let k = 0; k < 2; k++) { const b = g.rnd(0, 6.28); g.card(p.clone().add(V(g.rnd(-0.2, 0.2), g.rnd(-0.2, 0.3), g.rnd(-0.2, 0.2))), V(Math.cos(b), 0, Math.sin(b)), V(Math.cos(a) * 0.18, 1, Math.sin(a) * 0.18).normalize(), 0.75 + wide * 0.75, 1.5, g.rnd(0.88, 1.12)); }
+    }
+    return g.done();
+  },
+  orik(seed) { // bog' daraxti: past, dumaloq, ~4.5 m
+    const g = new Grower(seed, V(0, 2.7, 0)), trunk = g.limb(V(0, -0.1, 0), V(g.rnd(-0.12, 0.12), 1, g.rnd(-0.12, 0.12)), 1.3, 0, 0.05, 3); g.tube(trunk, 0.15, 0.11, 7, 0.06);
+    for (let i = 0; i < 7; i++) { const a = i * 2.4, out = V(Math.cos(a), g.rnd(0.7, 1.3), Math.sin(a)), limb = g.limb(trunk[3], out, g.rnd(1.7, 2.3), 0.3, 0.12, 4); g.tube(limb, 0.07, 0.018, 5); g.tuft(limb[4], 5, 1.15, 0.3); g.tuft(limb[3], 4, 1.05, 0.4); g.tuft(limb[2], 2, 0.9, 0.4); }
+    g.tuft(V(0, 3.4, 0), 7, 1.2, 0.6); return g.done();
+  },
+  tol(seed) { // majnuntol: novdalari suvga egilgan, ~8 m
+    const g = new Grower(seed, V(0, 5, 0)), trunk = g.limb(V(0, -0.2, 0), V(g.rnd(-0.2, 0.2), 1, g.rnd(-0.2, 0.2)), 3.8, 0, 0.08, 5); g.tube(trunk, 0.34, 0.2, 8, 0.16);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4, out = V(Math.cos(a), g.rnd(1, 1.7), Math.sin(a)), limb = g.limb(trunk[5], out, g.rnd(3.6, 4.8), -1.35, 0.08, 6); g.tube(limb, 0.11, 0.02, 5); g.tuft(limb[2], 2, 1.6, 0.4);
+      for (let k = 2; k <= 6; k++) for (let q = 0; q < 3; q++) { const p = limb[k].clone().add(V(g.rnd(-0.5, 0.5), 0.15, g.rnd(-0.5, 0.5))), L = Math.min(p.y - 0.35, g.rnd(2.2, 4)), b = g.rnd(0, 6.28); g.card(p.clone().add(V(0, -L / 2 + 0.2, 0)), V(Math.cos(b), 0, Math.sin(b)), V(0, 1, 0), 1.15, L, g.rnd(0.85, 1.15)); }
+    }
+    for (let i = 0; i < 12; i++) { const b = g.rnd(0, 6.28); g.card(V(Math.cos(b) * 0.9, 5.2, Math.sin(b) * 0.9), V(-Math.sin(b), 0, Math.cos(b)), V(Math.cos(b) * -0.3, 1, Math.sin(b) * -0.3).normalize(), 1.8, 3.6); }
+    return g.done();
+  },
+  archa(seed) { // tog' archasi, ~12 m
+    const g = new Grower(seed, V(0, 4, 0)), H = g.rnd(10.5, 12.5), trunk = g.limb(V(0, -0.4, 0), V(0, 1, 0), H, 0, 0.01, 7); g.tube(trunk, 0.24, 0.02, 7, 0.08);
+    const rows = 17; for (let i = 0; i < rows; i++) {
+      const t = 0.1 + i / rows * 0.88, y = t * H, R = (1 - t) ** 0.85 * 3.1 + 0.25, n = t > 0.8 ? 4 : 6;
+      for (let k = 0; k < n; k++) { const a = i * 1.1 + k / n * 6.28 + g.rnd(-0.2, 0.2), L = R * g.rnd(0.82, 1.12), droop = -0.42 + t * 0.5, d = V(Math.cos(a), droop, Math.sin(a)).normalize(), side = V(-Math.sin(a), 0, Math.cos(a)); for (const roll of [0.45, -0.45]) g.card(V(0, y, 0).addScaledVector(d, L / 2), d, side.clone().applyAxisAngle(d, roll), L, L * 0.62 + 0.3, g.rnd(0.84, 1.12)); }
+    }
+    for (const a of [0, 1.05, 2.1]) g.card(V(0, H - 0.4, 0), V(0, 1, 0), V(Math.cos(a), 0, Math.sin(a)), 1.7, 0.6);
+    return g.done();
+  },
+  buta(seed) { const g = new Grower(seed, V(0, 0.2, 0)); for (let i = 0; i < 9; i++) { const a = i * 2.4, R = i ? g.rnd(0.35, 0.95) : 0; g.tuft(V(Math.cos(a) * R, 0.55 + (1 - R) * 0.5, Math.sin(a) * R), 4, 1.05, 0.2); } return g.done(); },
+};
+/** Yaqinda ko'rinadigan masofa va xilma-xillik */
+const LOOK: Record<Species, { near: number; seeds: number[]; tint: [number, number] }> = {
+  terak: { near: 95, seeds: [1, 2], tint: [0xffffff, 0xe6f0c4] }, chinor: { near: 95, seeds: [3, 4, 5], tint: [0xffffff, 0xf2eec0] }, tol: { near: 95, seeds: [6, 7], tint: [0xffffff, 0xf4f2cc] },
+  orik: { near: 80, seeds: [8, 9], tint: [0xffffff, 0xf0f4c8] }, archa: { near: 90, seeds: [10, 11, 12], tint: [0xffffff, 0xd6e6cf] }, buta: { near: 48, seeds: [13, 14], tint: [0xffffff, 0xf4eebc] },
+};
+export const TRUNK: Record<Species, number> = { terak: 0.32, chinor: 0.5, tol: 0.5, orik: 0.24, archa: 0.34, buta: 0 };
+
+/* ---------- Materiallar ---------- */
+function leafMaterial(map: THREE.Texture, sway: number) {
+  const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
+  m.onBeforeCompile = s => {
+    s.uniforms.uTime = wind; s.uniforms.uClear = clear;
+    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      float ph = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .17, hg = max(0., position.y) * .1;
+      transformed.x += (sin(uTime * 1.1 + ph) * hg * hg * .5 + sin(uTime * 3.7 + position.x * 2. + position.y * 1.7 + ph) * .035) * ${sway.toFixed(2)};
+      transformed.z += (cos(uTime * .9 + ph) * hg * hg * .4 + cos(uTime * 3.1 + position.z * 2.3 + ph) * .035) * ${sway.toFixed(2)};
+      #endif`);
+    // Ikki tomoni bir xil yoritiladi: barglar dog'-dog' bo'lib ko'rinmaydi
+    s.fragmentShader = 'uniform vec2 uClear;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      // Kamera va traktor orasidagi barglar nuqta-nuqta bo'lib yo'qoladi
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      float gone = smoothstep(uClear.x, uClear.y, length(vViewPosition)); if (gone < .999 && gone < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;`);
+  };
+  return m;
+}
+const far = (map: THREE.Texture, light: { value: THREE.Color }, fog: THREE.Fog) => new THREE.ShaderMaterial({
+  uniforms: { map: { value: map }, light, fc: { value: fog.color }, fr: { value: new THREE.Vector2() } }, alphaToCoverage: true,
+  vertexShader: `varying vec2 vUv; varying vec3 vC; varying float vD;
+    void main(){ vec3 c = instanceMatrix[3].xyz; float s = length(instanceMatrix[0].xyz), h = length(instanceMatrix[1].xyz); vec3 to = cameraPosition - c; to.y = 0.;
+      vec3 r = normalize(cross(vec3(0.,1.,0.), to)); vec3 p = c + r * position.x * s + vec3(0., position.y * h, 0.); vUv = vec2(fract(c.x * .37 + c.z * .11) > .5 ? 1. - uv.x : uv.x, uv.y); vC = instanceColor; vec4 m = viewMatrix * vec4(p, 1.); vD = -m.z; gl_Position = projectionMatrix * m; }`,
+  fragmentShader: `uniform sampler2D map; uniform vec3 light, fc; uniform vec2 fr; varying vec2 vUv; varying vec3 vC; varying float vD;
+    void main(){ vec4 t = texture2D(map, vUv); float a = clamp((t.a - .3) / max(fwidth(t.a), .0001) + .5, 0., 1.); if (a < .02) discard; vec3 c = t.rgb * vC * light; gl_FragColor = vec4(mix(c, fc, smoothstep(fr.x, fr.y, vD)), a);
+    #include <colorspace_fragment>
+    }`,
+});
+
+interface Kind { t: Species; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh; h: number; shade: number }
+export class Forest {
+  reach = 1; private kinds: Kind[] = []; private by = {} as Record<Species, Kind[]>; private spots: Spot[] = []; private extra: Spot[] = []; private at = V(1e9, 0, 0);
+  light = { value: new THREE.Color(1, 1, 1) }; private fogs: THREE.ShaderMaterial[] = [];
+  constructor(scene: THREE.Scene, private fog: THREE.Fog) {
+    const oak = sprig(21, 88, 46, 33, 34, 11, 13), pop = sprig(22, 92, 44, 36, 24, 10, 15), apr = sprig(23, 82, 48, 35, 28, 10, 13), shrub = sprig(24, 80, 40, 33, 22, 8, 15), ndl = needles(), wil = strands();
+    const brown = barkTexture('#7b6650', '#54432f'), pale = barkTexture('#b9b49c', '#77725c', true), red = barkTexture('#6b4a35', '#452e20');
+    const skin: Record<Species, [THREE.Texture, THREE.Texture, number]> = { chinor: [oak, brown, 1], terak: [pop, pale, 0.8], orik: [apr, red, 0.8], tol: [wil, brown, 1.7], archa: [ndl, red, 0.45], buta: [shrub, brown, 0.6] };
+    const snap = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+    for (const t of Object.keys(LOOK) as Species[]) {
+      const [lt, bt, sway] = skin[t], lm = leafMaterial(lt, sway), bm = new THREE.MeshLambertMaterial({ map: bt });
+      this.by[t] = LOOK[t].seeds.map(seed => {
+        const { bark, leaf } = GROW[t](seed), box = new THREE.Box3().setFromBufferAttribute(leaf.attributes.position as THREE.BufferAttribute), h = box.max.y * 1.02, w = Math.max(box.max.x, -box.min.x, box.max.z, -box.min.z) * 2.04;
+        const near = [...(bark ? [new THREE.InstancedMesh(bark, bm, 130)] : []), new THREE.InstancedMesh(leaf, lm, 130)];
+        for (const o of near) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.count = 0; scene.add(o); }
+        near[near.length - 1].setColorAt(0, new THREE.Color());
+        const quad = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), mat = far(this.shot(snap, near.map(o => new THREE.Mesh(o.geometry, o.material)), w, h), this.light, fog); this.fogs.push(mat);
+        const f = new THREE.InstancedMesh(quad, mat, 1500); f.setColorAt(0, new THREE.Color()); f.frustumCulled = false; f.count = 0; scene.add(f);
+        const k: Kind = { t, near, far: f, h, shade: 0 }; this.kinds.push(k);
+        // Soya xaritasiga faqat eng yaqin daraxtlar chiziladi
+        for (const o of near) { let all = 0; o.onBeforeShadow = () => { all = o.count; o.count = k.shade; }; o.onAfterShadow = () => { o.count = all; }; }
+        return k;
+      });
+    }
+    snap.dispose(); snap.forceContextLoss();
+  }
+  /** Daraxtning yon rasmi: uzoqdan ko'rinishi uchun */
+  private shot(r: THREE.WebGLRenderer, parts: THREE.Mesh[], w: number, h: number) {
+    const H = 384, W = Math.max(96, Math.round(H * w / h)), s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-w / 2, w / 2, h, 0, 0.1, 100); r.setSize(W, H, false); r.setClearColor(0, 0);
+    cam.position.set(0, 0, 50); s.add(new THREE.HemisphereLight(0xdff1ff, 0x8a9a5a, 1.75)); const l = new THREE.DirectionalLight(0xfff0cf, 2.2); l.position.set(0.7, 0.95, 0.75); s.add(l, ...parts); r.render(s, cam);
+    const cv = canvas(W, H); cv.getContext('2d')!.drawImage(r.domElement, 0, 0); return leafTexture(cv, [66, 88, 40]);
+  }
+  /** Tugma uchun rasm */
+  icon(t: Species, shot: (o: THREE.Object3D) => string) { const g = new THREE.Group(); for (const o of this.by[t][0].near) g.add(new THREE.Mesh(o.geometry, o.material)); return shot(g); }
+  set(spots: Spot[]) { this.spots = spots; this.at.x = 1e9; }
+  setPlanted(spots: Spot[]) { this.extra = spots; this.at.x = 1e9; }
+  /** Kamera siljiganda yaqin va uzoq daraxtlar qayta taqsimlanadi */
+  update(cam: THREE.Vector3) {
+    for (const m of this.fogs) (m.uniforms.fr.value as THREE.Vector2).set(this.fog.near, this.fog.far);
+    if (this.at.distanceToSquared(cam) < 25) return;
+    this.at.copy(cam);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), p = V(0, 0, 0), s = V(1, 1, 1), c = new THREE.Color(), n = new Map<Kind, [number, number]>(this.kinds.map(k => [k, [0, 0]]));
+    const every = [...this.spots, ...this.extra], close = (o: Spot) => Math.hypot(o.x - cam.x, o.z - cam.z) < 62; for (const k of this.kinds) k.shade = 0;
+    for (const o of [...every.filter(close), ...every.filter(o => !close(o))]) {
+      const h = Math.abs(Math.sin(o.x * 12.9898 + o.z * 78.233) * 43758.5453) % 1, list = this.by[o.t], k = list[Math.floor(h * list.length)], i = n.get(k)!, d = Math.hypot(o.x - cam.x, o.z - cam.z), full = d < LOOK[o.t].near * this.reach && i[0] < 130;
+      const g = (h * 7) % 1; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(up, h * 6.28), s.set(o.s, o.s * (0.93 + g * 0.16), o.s)); c.set(LOOK[o.t].tint[0]).lerp(new THREE.Color(LOOK[o.t].tint[1]), g).multiplyScalar(0.88 + ((h * 13) % 1) * 0.22);
+      if (full) { for (const e of k.near) e.setMatrixAt(i[0], m); k.near[k.near.length - 1].setColorAt(i[0], c); i[0]++; if (d < 62) k.shade = i[0]; } else if (i[1] < 1500) { k.far.setMatrixAt(i[1], m); k.far.setColorAt(i[1], c); i[1]++; }
+    }
+    for (const k of this.kinds) { const [a, b] = n.get(k)!; for (const e of k.near) { e.count = a; e.visible = a > 0; e.instanceMatrix.needsUpdate = true; if (e.instanceColor) e.instanceColor.needsUpdate = true; } k.far.count = b; k.far.visible = b > 0; k.far.instanceMatrix.needsUpdate = true; k.far.instanceColor!.needsUpdate = true; }
+  }
+}
+
+/* ---------- O't: traktor atrofida doim bor, uzoqda chizilmaydi ---------- */
+export class Grass {
+  private mesh: THREE.InstancedMesh; private seat: { x: number; z: number; ix: number; iz: number; s: number; r: number }[] = []; private span = 84;
+  constructor(scene: THREE.Scene, private height: (x: number, z: number) => number, private ok: (x: number, z: number) => boolean) {
+    const cv = canvas(128, 128), c = cv.getContext('2d')!, r = rng(31);
+    for (let i = 0; i < 46; i++) { const x = 8 + r() * 112, h = 50 + r() * 72, b = (r() - 0.5) * 44; c.strokeStyle = `hsl(${78 + r() * 24} ${42 + r() * 14}% ${27 + r() * 22}%)`; c.lineWidth = 2 + r() * 2.4; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x + b * 0.2, 128 - h * 0.6, x + b, 128 - h); c.stroke(); }
+    const m = leafMaterial(leafTexture(cv, [86, 124, 48]), 1.4), quads = [0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a)), g = mergeGeometries(quads), nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(k * 3).fill(1), 3));
+    const N = 1700; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
+    for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: 0.55 + r() * 0.75, r: r() * 6 }); this.mesh.setColorAt(i, new THREE.Color().setHSL(0.24 + r() * 0.04, 0.32, 0.78 + r() * 0.2)); }
+  }
+  thin() { this.mesh.count = Math.min(this.mesh.count, 800); }
+  update(x: number, z: number) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), p = V(0, 0, 0), s = V(1, 1, 1), L = this.span; let any = false;
+    this.seat.forEach((e, i) => { const ix = Math.round((x - e.x) / L), iz = Math.round((z - e.z) / L); if (ix === e.ix && iz === e.iz) return; e.ix = ix; e.iz = iz; any = true; const wx = e.x + ix * L, wz = e.z + iz * L, k = this.ok(wx, wz) ? e.s : 0; this.mesh.setMatrixAt(i, m.compose(p.set(wx, this.height(wx, wz), wz), q.setFromAxisAngle(up, e.r), s.setScalar(k))); });
+    if (any) this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

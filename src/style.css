@@ -23,8 +23,10 @@ svg { display: block; width: 100%; height: 100%; }
 .round { width: 46px; height: 46px; border-radius: 50%; background: var(--dark); color: #fff; padding: 11px; }
 #hint { left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--paper); border-radius: 16px; padding: 5px 14px 5px 7px; box-shadow: 0 4px 0 #0003; white-space: nowrap; max-width: calc(100vw - 320px); }
 #hint img { width: 44px; height: 38px; object-fit: contain; }
-#stick { left: max(18px, env(safe-area-inset-left)); bottom: 22px; width: 148px; height: 148px; border-radius: 50%; background: #ffffff38; border: 4px solid #ffffff8c; touch-action: none; }
-#stick i { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px; border-radius: 50%; background: #fffffff0; box-shadow: 0 4px 0 #0003; }
+#stick { left: max(14px, env(safe-area-inset-left)); bottom: 16px; width: 186px; height: 186px; border-radius: 50%; touch-action: none; filter: drop-shadow(0 4px 5px #0005); }
+.rim { fill: #14331f8c; } .key { fill: #fffbeed9; } .arr { fill: #2b5e66; color: #2b5e66; pointer-events: none; }
+.seg { transform-origin: 100px 100px; transition: transform .08s; } .seg.on { transform: scale(.955); } .seg.on .key { fill: var(--go); } .seg.on .arr { fill: #5b3a00; color: #5b3a00; }
+#speed { left: max(212px, calc(env(safe-area-inset-left) + 212px)); bottom: 20px; color: #fff; text-align: center; background: var(--dark); border-radius: 14px; padding: 5px 11px 6px; line-height: 1; } #speed b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; min-width: 34px; } #speed span { font-size: 13px; }
 #tools { right: max(12px, env(safe-area-inset-right)); bottom: 20px; display: grid; grid-template-columns: repeat(2, 74px); gap: 9px; }
 .tool { position: relative; width: 74px; height: 66px; border-radius: 17px; background: #fffbeeea; box-shadow: 0 4px 0 #0004; display: grid; place-items: center; }
 .tool img { width: 68px; height: 56px; object-fit: contain; pointer-events: none; } .tool > svg { width: 40px; height: 40px; }
@@ -40,8 +42,8 @@ svg { display: block; width: 100%; height: 100%; }
 @keyframes rise { 0% { margin-top: 0; opacity: 0; } 20% { opacity: 1; } 100% { margin-top: -90px; opacity: 0; } }
 @media (max-width: 620px) {
   #map { width: 104px; height: 104px; } #hint { top: 128px; max-width: calc(100vw - 24px); }
-  #act { bottom: 186px; }
+  #act { bottom: 252px; } #stick { width: 172px; height: 172px; } #speed { left: 62px; bottom: 198px; }
 }
 @media (max-height: 440px) {
-  #stick { width: 124px; height: 124px; bottom: 14px; } #tools { grid-template-columns: repeat(3, 66px); gap: 7px; bottom: 12px; } .tool { width: 66px; height: 56px; } .tool img { width: 60px; height: 48px; } #map { width: 100px; height: 100px; }
+  #stick { width: 164px; height: 164px; bottom: 10px; } #speed { left: 190px; bottom: 12px; } #tools { grid-template-columns: repeat(3, 66px); gap: 7px; bottom: 12px; } .tool { width: 66px; height: 56px; } .tool img { width: 60px; height: 48px; } #map { width: 100px; height: 100px; }
 }

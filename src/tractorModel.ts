@@ -7,7 +7,7 @@ const PAINT = 0x0f9aa0, PAINT2 = 0x0b6f78, DARK = 0x24282c, STEEL = 0x596069, LI
 const paint = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9aa7ad, shininess: 70 });
 const dull = new THREE.MeshLambertMaterial({ vertexColors: true });
 const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
-const glass = new THREE.MeshPhongMaterial({ color: 0x4f7f92, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+export const glass = new THREE.MeshPhongMaterial({ color: 0x4f7f92, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
 
 const box = (w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0) => solid(new THREE.BoxGeometry(w, h, d), c, x, y, z);
 /** Yon ko'rinish chizig'ini [z, y] eni bo'yicha cho'zadi, qirralari yumaloqlanadi */
@@ -85,13 +85,29 @@ export function tractorBody(): Model {
     D.push(rod(0.018, 0.5, DARK, s * 0.98, 2.62, 1.0, 0, Math.PI / 2), box(0.05, 0.42, 0.24, DARK, s * 1.22, 2.42, 1.0)); L.push(box(0.2, 0.36, 0.01, 0xa9d3e6, s * 1.19, 2.42, 0.985));
   }
   // Tutun quvuri kabina ustuni yonida
-  D.push(rod(0.075, 1.25, 0x3a4047, -0.62, 2.1, 1.28), rod(0.055, 0.42, STEEL, -0.62, 2.86, 1.28), rod(0.06, 0.16, 0x16181a, -0.62, 3.1, 1.25, 0.5));
-  // Ichki qism va haydovchi
-  D.push(box(0.5, 0.14, 0.5, 0x2b3035, 0, 1.75, -0.08), box(0.5, 0.62, 0.12, 0x2b3035, 0, 2.05, -0.34), box(0.46, 0.55, 0.22, DARK, 0, 1.68, 0.9), solid(new THREE.TorusGeometry(0.19, 0.022, 6, 18).rotateX(-0.95), 0x15181a, 0, 2.02, 0.64));
-  D.push(box(0.42, 0.52, 0.26, 0xf28a2e, 0, 2.08, -0.12), solid(new THREE.IcosahedronGeometry(0.15, 2), 0xe8b48a, 0, 2.5, -0.08), solid(new THREE.CylinderGeometry(0.155, 0.165, 0.1, 14), 0xf4f1e6, 0, 2.6, -0.09), solid(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 16), 0xf4f1e6, 0, 2.56, -0.07));
-  for (const s of [-1, 1]) { D.push(solid(new THREE.BoxGeometry(0.1, 0.1, 0.52).rotateX(0.18), 0xf28a2e, s * 0.24, 2.12, 0.28), box(0.15, 0.14, 0.52, 0x34506e, s * 0.12, 1.86, 0.2)); }
+  D.push(rod(0.055, 1.2, 0x3a4047, -0.86, 2.05, 1.16), rod(0.04, 0.42, STEEL, -0.86, 2.8, 1.16), rod(0.045, 0.14, 0x16181a, -0.86, 3.04, 1.13, 0.5));
+  // Kabina ichi: o'rindiq, old panel, o'ng qo'l tirgagi, richaglar
+  D.push(side([[-0.36, 1.68], [-0.4, 1.82], [0.18, 1.84], [0.22, 1.7]], 0.52, 0x30363c, 0.05), side([[-0.3, 1.8], [-0.42, 2.26], [-0.32, 2.28], [-0.2, 1.84]], 0.46, 0x30363c, 0.05), box(0.24, 0.34, 0.3, DARK, 0, 1.56, -0.08));
+  D.push(side([[0.72, 1.42], [0.7, 1.86], [0.8, 1.98], [1.02, 1.9], [1.06, 1.42]], 0.62, 0x2a2f34, 0.05), rod(0.035, 0.42, 0x15181a, 0, 1.94, 0.66, 0.85));
+  D.push(side([[-0.4, 1.95], [-0.4, 2.02], [0.34, 2.05], [0.4, 1.99], [0.3, 1.94]], 0.2, 0x3a4147, 0.03, -0.42), box(0.16, 0.5, 0.4, 0x2a2f34, -0.46, 1.68, -0.1));
+  D.push(rod(0.014, 0.16, STEEL, -0.42, 2.11, 0.2, 0.2), rod(0.026, 0.07, 0xe23d2c, -0.42, 2.2, 0.22, 0.2), rod(0.012, 0.1, STEEL, -0.36, 2.08, 0.05), rod(0.02, 0.05, 0xffc42e, -0.36, 2.14, 0.05), rod(0.012, 0.1, STEEL, -0.48, 2.08, 0.05), rod(0.02, 0.05, 0x43b04a, -0.48, 2.14, 0.05));
+  D.push(box(0.34, 0.22, 0.03, 0x15181a, -0.42, 2.34, 0.5), rod(0.012, 0.32, 0x15181a, -0.42, 2.17, 0.5)); // ekran ramkasi
+  D.push(box(1.36, 0.05, 1.42, 0x3a4046, 0, 2.83, 0.12));
   // Orqa osma
   D.push(box(0.5, 0.1, 0.35, STEEL, 0, 0.72, -0.98), rod(0.05, 0.3, STEEL, 0, 0.78, -1.12)); for (const s of [-1, 1]) D.push(solid(new THREE.BoxGeometry(0.07, 0.07, 0.75).rotateX(0.12), 0x343a40, s * 0.36, 0.78, -0.95), rod(0.035, 0.6, STEEL, s * 0.36, 1.08, -0.86));
   const gl = mergeGeometries(G);
   return [one(P, paint), one(D, dull), one(L, lamp), { geo: gl, mat: glass, name: 'oyna' }];
+}
+
+/** Rul alohida: buralganda aylanadi */
+export function steeringWheel(): Model {
+  const p = [solid(new THREE.TorusGeometry(0.19, 0.018, 8, 28), 0x191c1f), solid(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 14).rotateX(Math.PI / 2), 0x2a2f34)];
+  for (const a of [0, 2.1, 4.2]) p.push(solid(new THREE.BoxGeometry(0.028, 0.18, 0.014).translate(0, 0.095, 0).rotateZ(a + Math.PI), 0x2a2f34));
+  p.push(solid(new THREE.SphereGeometry(0.024, 10, 8), 0x0d0f10, -0.15, 0.12, -0.035)); return [one(p, dull)];
+}
+/** Haydovchi: kabina ichidan qaralganda yashiriladi */
+export function driver(): Model {
+  const p = [box(0.42, 0.52, 0.26, 0xf28a2e, 0, 2.08, -0.12), solid(new THREE.IcosahedronGeometry(0.15, 2), 0xe8b48a, 0, 2.5, -0.08), solid(new THREE.CylinderGeometry(0.155, 0.165, 0.1, 14), 0xf4f1e6, 0, 2.6, -0.09), solid(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 16), 0xf4f1e6, 0, 2.56, -0.07)];
+  for (const s of [-1, 1]) p.push(solid(new THREE.BoxGeometry(0.1, 0.1, 0.52).rotateX(0.18), 0xf28a2e, s * 0.24, 2.12, 0.28), box(0.15, 0.14, 0.52, 0x34506e, s * 0.12, 1.86, 0.2));
+  return [one(p, dull)];
 }

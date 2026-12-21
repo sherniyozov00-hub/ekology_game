@@ -1,7 +1,9 @@
 // Hudud: relyef, tog'lar, daryo, yo'llar, qishloq va daraxtlar.
 import * as THREE from 'three';
 import { FIELDS, MARKET, STORAGE, VALLEY, riverX } from './config';
-import { Batch, box, joined, model, type Model } from './models';
+import { Batch, box, cut, joined, model, type Model } from './models';
+import type { Hit, Surface } from './physics';
+import { TRUNK, type Species, type Spot } from './trees';
 
 /* ---------- Shovqin ---------- */
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -25,17 +27,63 @@ function land(x: number, z: number): number {
   const bumps = (noise(x / 26, z / 26) - 0.5) * 2.2 * smooth(125, 200, Math.hypot(x, z)) * smooth(8, 24, road);
   return m * (14 + peaks) + bumps - 4.2 * (1 - smooth(5, 13, river));
 }
-/** Traktor turgan joy balandligi: yo'l va ko'prik ustida doim 0 */
-export const groundY = (x: number, z: number) => (onRoad(x, z, 0.8) ? 0 : land(x, z));
+/* Ekrandagi yer uchburchaklari bilan bir xil to'r: g'ildirak yerga botmaydi va muallaq turmaydi */
+const SIZE = 1150, SEG = 230, STEP = SIZE / SEG, grid = new Float32Array((SEG + 1) ** 2);
+for (let j = 0; j <= SEG; j++) for (let i = 0; i <= SEG; i++) grid[j * (SEG + 1) + i] = land(-SIZE / 2 + i * STEP, -SIZE / 2 + j * STEP);
+function mesh(x: number, z: number): number {
+  const u = Math.max(0, Math.min(SEG - 0.001, (x + SIZE / 2) / STEP)), v = Math.max(0, Math.min(SEG - 0.001, (z + SIZE / 2) / STEP)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * (SEG + 1) + i;
+  const a = grid[k], d = grid[k + 1], b = grid[k + SEG + 1], c = grid[k + SEG + 2];
+  return f + g <= 1 ? a + f * (d - a) + g * (b - a) : c + (1 - f) * (b - c) + (1 - g) * (d - c);
+}
+/** Yer sathi: asfalt va ko'prik biroz baland */
+export const groundY = (x: number, z: number) => (onRoad(x, z, 0.6) ? 0.07 : mesh(x, z));
 
-/* ---------- To'siqlar (binolar, daraxtlar) ---------- */
-export interface Block { x: number; z: number; r: number }
-export const blocks: Block[] = [];
+/* ---------- Yer turi va mayda notekislik ---------- */
+const DIRT: [number, number, number, number][] = [[56, -75, 62, 60], [-50, -33, -4, -27], [STORAGE.x - 13, STORAGE.z - 13, STORAGE.x + 13, STORAGE.z + 13], [-59, -41, -37, -27], [MARKET.x - 17, MARKET.z - 11, MARKET.x + 17, MARKET.z + 5]];
+export const onDirt = (x: number, z: number, m = 0) => DIRT.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
+export const inField = (x: number, z: number, m = 0) => FIELDS.some(f => x > f.x - m && x < f.x + f.w + m && z > f.z - m && z < f.z + f.h + m);
+export const surfaceAt = (x: number, z: number): Surface => (onRoad(x, z, 0.6) ? 'road' : inField(x, z) ? 'soil' : onDirt(x, z) ? 'dirt' : 'grass');
+const ROUGH: Record<Surface, number> = { road: 0.008, dirt: 0.035, grass: 0.07, soil: 0.075 };
+/** G'ildirak sezadigan balandlik: ariqcha va do'ngchalar bilan */
+export function rideY(x: number, z: number): number {
+  const k = surfaceAt(x, z), n = (noise(x * 0.9, z * 0.9) - 0.5) + (noise(x * 2.3 + 40, z * 2.3) - 0.5) * 0.45;
+  return groundY(x, z) + n * ROUGH[k] * 1.5 + (k === 'soil' ? Math.sin(z * 6.28) * 0.012 : 0);
+}
+
+/* ---------- To'siqlar: tana — aylana, bino — burilgan to'rtburchak ---------- */
+export interface Post { x: number; z: number; r: number }
+interface Wall { x: number; z: number; w: number; d: number; c: number; s: number; R: number }
+const cells = new Map<string, Post[]>(), walls: Wall[] = [], posts: Post[] = [], CS = 10;
+export function addPost(x: number, z: number, r: number) { const p = { x, z, r }, k = `${Math.floor(x / CS)},${Math.floor(z / CS)}`, l = cells.get(k); posts.push(p); if (l) l.push(p); else cells.set(k, [p]); }
+/** w, d — yarim o'lchamlar */
+export const addWall = (x: number, z: number, w: number, d: number, rot = 0) => { walls.push({ x, z, w, d, c: Math.cos(rot), s: Math.sin(rot), R: Math.hypot(w, d) }); };
+export function hitAt(x: number, z: number, r: number): Hit | null {
+  let best: Hit | null = null;
+  const i = Math.floor(x / CS), j = Math.floor(z / CS);
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const p of cells.get(`${a},${b}`) ?? []) {
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), depth = r + p.r - d; if (depth > 0 && (!best || depth > best.depth)) best = { nx: dx / (d || 1), nz: dz / (d || 1), depth };
+  }
+  for (const w of walls) {
+    const ox = x - w.x, oz = z - w.z; if (Math.abs(ox) > w.R + r || Math.abs(oz) > w.R + r) continue;
+    const lx = ox * w.c - oz * w.s, lz = ox * w.s + oz * w.c, cx = Math.max(-w.w, Math.min(w.w, lx)), cz = Math.max(-w.d, Math.min(w.d, lz)); let nx = lx - cx, nz = lz - cz, d = Math.hypot(nx, nz), depth = r - d;
+    if (d < 1e-6) { const px = w.w - Math.abs(lx), pz = w.d - Math.abs(lz); if (px < pz) { nx = Math.sign(lx) || 1; nz = 0; depth = r + px; } else { nx = 0; nz = Math.sign(lz) || 1; depth = r + pz; } d = 1; }
+    if (depth <= 0 || (best && depth <= best.depth)) continue;
+    best = { nx: (nx * w.c + nz * w.s) / d, nz: (-nx * w.s + nz * w.c) / d, depth };
+  }
+  return best;
+}
+/** Kamera devor ichiga kirmasligi uchun */
+export const indoors = (x: number, z: number, m: number) => (Math.abs(x - SHELTER.x) < 9 + m && Math.abs(z - SHELTER.z) < 5.4 + m) || walls.some(w => { if (w.d < 1) return false; const ox = x - w.x, oz = z - w.z; return Math.abs(ox * w.c - oz * w.s) < w.w + m && Math.abs(ox * w.s + oz * w.c) < w.d + m; });
+export function allowedAt(x: number, z: number): boolean {
+  if (Math.hypot(x, z) > VALLEY - 1) return false; if (onRoad(x, z, 0.4)) return true;
+  const y = mesh(x, z); return y > -1 && y < 12;
+}
 
 function terrain(scene: THREE.Scene) {
-  const size = 1150, seg = 210, geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2), p = geo.attributes.position;
+  const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2), p = geo.attributes.position;
   const col = new Float32Array(p.count * 3), c = new THREE.Color(), t = new THREE.Color();
-  for (let i = 0; i < p.count; i++) p.setY(i, land(p.getX(i), p.getZ(i)));
+  for (let i = 0; i < p.count; i++) p.setY(i, grid[i]);
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 9, p.getZ(i) / 9);
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   for (let i = 0; i < p.count; i++) {
@@ -49,7 +97,8 @@ function terrain(scene: THREE.Scene) {
     col.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const grain = canvasTex(256, 256, k => { k.fillStyle = '#e9e9e4'; k.fillRect(0, 0, 256, 256); const q = rng(17); for (let i = 0; i < 2600; i++) { const v = 205 + q() * 50; k.strokeStyle = `rgb(${v},${v},${v - 12})`; k.lineWidth = 1 + q() * 1.4; const x = q() * 256, y = q() * 256; k.beginPath(); k.moveTo(x, y); k.lineTo(x + (q() - 0.5) * 9, y + (q() - 0.5) * 9); k.stroke(); } });
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
@@ -121,56 +170,96 @@ const shelter = (): Model => {
 export const SHELTER = { x: STORAGE.x, z: STORAGE.z - 13 };
 
 function village(scene: THREE.Scene) {
-  const b = new Batch();
-  const put = (name: string, x: number, z: number, rot = 0, r = 0, s = 1) => { b.add(model(name), x, name === 'tunnel_portal' || onRoad(x, z) ? 0 : land(x, z), z, rot, s); if (r) blocks.push({ x, z, r }); };
-  const P = Math.PI;
+  const b = new Batch(), P = Math.PI;
+  /** solid: true — devor o'lchami modelning o'zidan olinadi */
+  const put = (name: string, x: number, z: number, rot = 0, solid = true, m = model(name)) => {
+    b.add(m, x, name === 'tunnel_portal' || onRoad(x, z) ? 0 : mesh(x, z), z, rot); if (!solid) return;
+    let x0 = 9e9, x1 = -9e9, z0 = 9e9, z1 = -9e9;
+    for (const { geo } of m) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.15 && p.getY(i) < 2.2) { x0 = Math.min(x0, p.getX(i)); x1 = Math.max(x1, p.getX(i)); z0 = Math.min(z0, p.getZ(i)); z1 = Math.max(z1, p.getZ(i)); } }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, c = Math.cos(rot), s = Math.sin(rot); addWall(x + cx * c + cz * s, z - cx * s + cz * c, (x1 - x0) / 2, (z1 - z0) / 2, rot);
+  };
   // Hovli
-  b.add(shelter(), SHELTER.x, 0, SHELTER.z); for (const x of [-7.5, 0, 7.5]) blocks.push({ x: SHELTER.x + x, z: SHELTER.z, r: 4.2 });
-  put('farmhouse_with_veranda', -48, -66, 0, 0); for (const x of [-7, 0, 7]) blocks.push({ x: -48 + x, z: -66, r: 7.5 });
-  put('barn', -66, -26, P / 2, 6); put('machinery_shed_workshop', -72, -48, P / 2, 8);
-  put('rural_water_tower', -14, -56, 0, 3); put('chicken_coop', -66, -12, P / 2, 3.5); put('nelore_cattle_herd', -84, -28, 0, 4);
+  b.add(shelter(), SHELTER.x, 0, SHELTER.z); addWall(SHELTER.x, SHELTER.z, 7.8, 4.2);
+  put('farmhouse_with_veranda', -48, -66, 0, true, cut(model('farmhouse_with_veranda'), (x, _y, z) => Math.abs(x) < 9.7 && Math.abs(z) < 7.6));
+  put('barn', -66, -26, P / 2); put('machinery_shed_workshop', -72, -48, P / 2); put('rural_water_tower', -14, -56); put('chicken_coop', -66, -12, P / 2); put('nelore_cattle_herd', -84, -28);
   // Qishloq
   const homes: [string, number, number, number][] = [
-    ['small_farmhouse', 14, -62, -P / 2], ['small_farmhouse_blue', 14, -80, -P / 2], ['small_farmhouse', -14, -92, P / 2], ['small_farmhouse_blue', 15, -100, -P / 2], ['small_farmhouse', -15, -112, P / 2],
-    ['small_farmhouse_blue', -14, 58, P / 2], ['small_farmhouse', 14, 62, -P / 2], ['small_farmhouse_blue', 14, 80, -P / 2], ['small_farmhouse', -15, 78, P / 2], ['small_farmhouse', -15, 98, P / 2],
-    ['small_farmhouse_blue', -80, 13, 0], ['small_farmhouse', -98, 14, 0], ['small_farmhouse', -96, -14, P],
+    ['small_farmhouse', 15, -62, -P / 2], ['small_farmhouse_blue', 15, -82, -P / 2], ['small_farmhouse', -15, -92, P / 2], ['small_farmhouse_blue', 15, -102, -P / 2], ['small_farmhouse', -15, -114, P / 2],
+    ['small_farmhouse_blue', -15, 58, P / 2], ['small_farmhouse', 15, 62, -P / 2], ['small_farmhouse_blue', 15, 82, -P / 2], ['small_farmhouse', -15, 78, P / 2], ['small_farmhouse', -15, 98, P / 2],
+    ['small_farmhouse_blue', -80, 14, 0], ['small_farmhouse', -100, 14, 0], ['small_farmhouse', -98, -14, P],
   ];
-  for (const [n, x, z, r] of homes) put(n, x, z, r, 4.6);
-  put('greenhouse', -36, 66, P / 2, 7); put('greenhouse', -36, 78, P / 2, 7); put('windmill_water_pump', 72, -62, 0, 4);
-  put('mountain_cabin', 118, 118, -2.3, 5.5); put('mountain_cabin', -150, -128, 0.8, 5.5); put('mountain_cabin', -168, 92, 1.9, 5.5);
+  for (const [n, x, z, r] of homes) { put(n, x, z, r); HOMES.push([x, z]); }
+  put('greenhouse', -38, 66, P / 2); put('greenhouse', -38, 78, P / 2); put('windmill_water_pump', 72, -62);
+  put('mountain_cabin', 118, 118, -2.3); put('mountain_cabin', -150, -128, 0.8); put('mountain_cabin', -168, 92, 1.9);
   // Bozor
-  put('grain_warehouse', MARKET.x, MARKET.z - 19, 0, 0); for (const x of [-6, 0, 6]) blocks.push({ x: MARKET.x + x, z: MARKET.z - 19, r: 7.5 });
-  put('small_farmhouse', 212, 14, 0, 4.6); put('small_farmhouse_blue', 176, 15, 0, 4.6);
-  b.add(model('concrete_bridge'), riverX(0), 0, 0, P / 2);
-  for (const [x, z, r] of [[0, -VALLEY - 6, 0], [0, VALLEY + 6, P], [-VALLEY - 6, 0, P / 2], [VALLEY + 6, 0, -P / 2]]) put('tunnel_portal', x, z, r);
-  // Simyog'ochlar, dala belgilari va simto'rlar
-  for (let v = -210; v <= 210; v += 30) { if (Math.abs(v) < 12) continue; if (Math.abs(v - 150) > 14) put('wooden_utility_pole', v, 7.5, P / 2); put('wooden_utility_pole', -7.5, v, 0); }
-  FIELDS.forEach(f => { for (let x = f.x + 3; x < f.x + f.w; x += 6) put('wire_fence', x, f.z < 0 ? f.z - 3 : f.z + f.h + 3, 0); });
+  put('grain_warehouse', MARKET.x, MARKET.z - 19); put('small_farmhouse', 212, 15); put('small_farmhouse_blue', 176, 15);
+  b.add(model('concrete_bridge'), riverX(0), 0, 0, P / 2); for (const s of [-1, 1]) addWall(riverX(0), s * 5.1, 16, 0.3);
+  for (const [x, z, r] of [[0, -VALLEY - 6, 0], [0, VALLEY + 6, P], [-VALLEY - 6, 0, P / 2], [VALLEY + 6, 0, -P / 2]]) put('tunnel_portal', x, z, r, false);
+  // Simyog'ochlar va dala orqasidagi simto'rlar
+  const pole = (x: number, z: number, rot: number) => { put('wooden_utility_pole', x, z, rot, false); addPost(x, z, 0.16); };
+  for (let v = -210; v <= 210; v += 30) { if (Math.abs(v) < 12) continue; if (Math.abs(v - 150) > 16) pole(v, 7.5, P / 2); pole(-7.5, v, 0); }
+  FIELDS.forEach(f => { const z = f.z < 0 ? f.z - 6 : f.z + f.h + 6; for (let x = f.x + 3; x < f.x + f.w; x += 6) put('wire_fence', x, z, 0, false); addWall(f.x + f.w / 2, z, f.w / 2 + 1, 0.12); });
   b.build(scene);
 }
+const HOMES: [number, number][] = [];
 
-function forest(scene: THREE.Scene) {
+function stones(scene: THREE.Scene) {
   const r = rng(11);
-  const busy = (x: number, z: number, m: number) => onRoad(x, z, 5) || Math.abs(x - riverX(z)) < 14 || Math.hypot(x - MARKET.x, z - MARKET.z + 8) < 28 || (x > 54 && x < 64 && Math.abs(z) < 80)
-    || (x > -96 && x < -8 && z > -82 && z < -6) || FIELDS.some(f => x > f.x - m && x < f.x + f.w + m && z > f.z - m && z < f.z + f.h + m) || blocks.some(b => Math.hypot(b.x - x, b.z - z) < b.r + 3);
-  const scatter = (name: string, n: number, from: number, to: number, s0: number, s1: number, solidR = 0, ymin = -0.3, ymax = 48) => {
+  const scatter = (name: string, n: number, from: number, to: number, s0: number, s1: number, ymin: number, ymax: number) => {
     const at: THREE.Matrix4[] = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    for (let tries = 0; at.length < n && tries < n * 14; tries++) {
-      const a = r() * Math.PI * 2, d = Math.sqrt(from * from + r() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = land(x, z);
-      if (busy(x, z, 5) || y < ymin || y > ymax) continue;
-      const s = s0 + r() * (s1 - s0);
-      at.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.1, z), q.setFromAxisAngle(up, r() * 7).clone(), new THREE.Vector3(s, s, s)));
-      if (solidR && d < VALLEY + 5) blocks.push({ x, z, r: solidR * s });
+    for (let k = 0; at.length < n && k < n * 20; k++) {
+      const a = r() * 6.283, d = Math.sqrt(from * from + r() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = mesh(x, z); if (onRoad(x, z, 7) || inField(x, z, 9) || onDirt(x, z, 4) || y < ymin || y > ymax || hitAt(x, z, 4)) continue;
+      const s = s0 + r() * (s1 - s0); at.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.12 * s, z), q.setFromAxisAngle(up, r() * 7).clone(), new THREE.Vector3(s, s * 0.85, s))); if (d < VALLEY) addPost(x, z, (name === 'rock' ? 0.8 : 1.7) * s);
     }
-    for (const { geo, mat } of model(name)) { const m = new THREE.InstancedMesh(geo, mat, at.length); at.forEach((k, i) => m.setMatrixAt(i, k)); m.castShadow = solidR > 0; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+    for (const { geo, mat } of model(name)) { const m = new THREE.InstancedMesh(geo, mat, at.length); at.forEach((k, i) => m.setMatrixAt(i, k)); m.castShadow = m.receiveShadow = true; scene.add(m); m.computeBoundingSphere(); }
   };
-  scatter('pine_tree', 330, 205, 400, 0.8, 1.5, 1.1); scatter('pine_tree_tall', 260, 215, 420, 0.9, 1.6, 1.1); scatter('pine_tree_snowy', 130, 250, 460, 0.9, 1.4, 0, 30, 66);
-  scatter('broadleaf_tree', 80, 60, 225, 0.8, 1.2, 0.8); scatter('broadleaf_tree_large', 70, 60, 225, 0.8, 1.2, 0.9);
-  scatter('bush_green', 130, 20, 240, 0.6, 1.2); scatter('bush_dry', 50, 60, 250, 0.6, 1.1); scatter('rock', 60, 90, 300, 0.6, 1.8); scatter('rock_large', 60, 200, 380, 0.8, 3, 1.8); scatter('rock_snowy', 50, 260, 440, 1, 3, 0, 40, 90);
-  scatter('grass_tuft_green', 1500, 8, 200, 0.7, 1.4);
+  scatter('rock', 26, 120, 232, 0.5, 1.3, -0.2, 14); scatter('rock_large', 90, 236, 400, 0.8, 3, 4, 70); scatter('rock_snowy', 60, 280, 450, 1, 3, 46, 95);
+}
+
+/* ---------- Daraxtlar: har biri o'z o'rnida ---------- */
+function plantTrees(): Spot[] {
+  const out: Spot[] = [], r = rng(77), near = new Map<string, Spot[]>(), C = 8;
+  /** gap — boshqa daraxtgacha eng kam masofa */
+  const put = (t: Species, x: number, z: number, s: number, gap: number, road = 6.5): boolean => {
+    const y = mesh(x, z), i = Math.floor(x / C), j = Math.floor(z / C);
+    if (onRoad(x, z, road) || onDirt(x, z, 2.5) || inField(x, z, t === 'buta' ? 6.6 : 8) || y < -0.75 || hitAt(x, z, t === 'buta' ? 1.4 : t === 'chinor' ? 3.4 : 2.2)) return false;
+    if (Math.hypot(x - STORAGE.x, z - STORAGE.z) < 19 || Math.hypot(x - MARKET.x, z - MARKET.z) < 21) return false;
+    const R = Math.ceil(gap / C); for (let a = i - R; a <= i + R; a++) for (let b = j - R; b <= j + R; b++) for (const o of near.get(`${a},${b}`) ?? []) if (Math.hypot(o.x - x, o.z - z) < (o.t === 'buta' ? Math.min(gap, 2.2) : gap)) return false;
+    const o = { t, x, y: y - 0.06, z, s }, k = `${i},${j}`, l = near.get(k); if (l) l.push(o); else near.set(k, [o]); out.push(o); return true;
+  };
+  const j = (v: number) => (r() - 0.5) * 2 * v;
+  // 1. Terak ihotalari: dalalar orqasida, ariq bo'yidagidek tekis qator
+  for (const f of FIELDS) { const z = f.z < 0 ? f.z - 10 : f.z + f.h + 10; for (let x = f.x; x <= f.x + f.w; x += 4.2) put('terak', x + j(0.35), z + j(0.35), 0.86 + r() * 0.26, 3); }
+  for (let x = -94; x <= -22; x += 4.2) put('terak', x + j(0.3), -86 + j(0.4), 0.88 + r() * 0.24, 3);
+  // 2. Yo'l bo'yi: dala va uylar yo'q joyda ikki tomonlama qator
+  for (let v = 14; v < VALLEY - 12; v += 8) for (const d of [-1, 1]) for (const s of [-1, 1]) { if (v > 108) put('terak', d * v + j(0.4), s * 11 + j(0.4), 0.85 + r() * 0.25, 6, 4); if (v > 118) put('terak', s * 11 + j(0.4), d * v + j(0.4), 0.85 + r() * 0.25, 6, 4); }
+  // 3. Majnuntollar daryo bo'yida
+  for (let z = -225; z < 225; z += 11) for (const s of [-1, 1]) { if (Math.abs(z) < 22 || r() < 0.22) continue; const q = z + j(4); put('tol', riverX(q) + s * (14.5 + r() * 3), q, 0.8 + r() * 0.35, 8); }
+  for (let z = -225; z < 225; z += 4) for (const s of [-1, 1]) if (r() < 0.5) put('buta', riverX(z) + s * (12.8 + r() * 5), z + j(2), 0.7 + r() * 0.6, 2.4);
+  // 4. O'rik bog'i: 6 metrli qatorlar
+  for (let a = 0; a < 9; a++) for (let b = 0; b < 7; b++) put('orik', -112 + a * 6 + j(0.25), 30 + b * 6 + j(0.25), 0.88 + r() * 0.24, 4);
+  // 5. Hovli va uylar yonidagi soya daraxtlari
+  for (const [x, z, s] of [[-32, -58, 1.12], [-62, -78, 1], [-33, -76, 1.05], [-84, -62, 1.1], [-88, -14, 1], [-20, -72, 0.95], [160, -24, 1.05], [214, -26, 1.1], [205, 30, 1]]) put('chinor', x, z, s, 6);
+  for (const [x, z] of HOMES) { const o = Math.abs(x) < 40 ? Math.sign(x) : 0, q = o ? 0 : Math.sign(z); put('chinor', x + o * 9 + j(1), z + q * 9 + (r() < 0.5 ? 5 : -5), 0.75 + r() * 0.2, 6); for (let k = 0; k < 3; k++) put('orik', x + o * (6.5 + r() * 7) + j(3), z + q * 8 + j(7), 0.8 + r() * 0.25, 4.5); for (let k = 0; k < 4; k++) put('buta', x + o * 4.4 + j(4.6), z + j(4.8), 0.55 + r() * 0.35, 1.5, 3); }
+  // 6. O'tloqdagi to'dalar: markazda katta daraxt, chetida mayda va buta
+  for (const [gx, gz, R] of [[104, 92, 26], [62, 128, 24], [-58, 132, 28], [-138, 58, 24], [-130, -72, 26], [-64, -140, 28], [64, -124, 26], [112, -104, 22], [196, 84, 22], [192, -92, 24], [-176, -34, 20], [28, 176, 22], [-24, -182, 20], [108, 168, 24], [-120, 158, 24], [-186, -110, 22], [124, -178, 22]]) {
+    for (let k = 0; k < 60; k++) { const a = r() * 6.283, d = R * Math.sqrt(r()), e = d / R; put('chinor', gx + Math.cos(a) * d, gz + Math.sin(a) * d * 0.8, (1.12 - e * 0.35) * (0.88 + r() * 0.24), 6.2 - e * 1.2); }
+    for (let k = 0; k < 26; k++) { const a = r() * 6.283, d = R * (0.75 + r() * 0.5); put('buta', gx + Math.cos(a) * d, gz + Math.sin(a) * d * 0.8, 0.7 + r() * 0.8, 2.6); }
+  }
+  // 7. Yolg'iz daraxtlar
+  for (let k = 0; k < 26; k++) { const a = r() * 6.283, d = 70 + r() * 150; put('chinor', Math.cos(a) * d, Math.sin(a) * d, 0.9 + r() * 0.35, 17); }
+  // 8. Tog' yonbag'ri: pastda aralash, yuqorida archa, o'rmon chegarasida siyraklashadi
+  for (let k = 0; k < 26000 && out.length < 3300; k++) {
+    const a = r() * 6.283, d = VALLEY - 26 + Math.pow(r(), 0.8) * 190, x = Math.cos(a) * d, z = Math.sin(a) * d, y = mesh(x, z); if (y < 0.4 || y > 74) continue;
+    const e = 3, steep = Math.hypot(mesh(x + e, z) - mesh(x - e, z), mesh(x, z + e) - mesh(x, z - e)) / (2 * e); if (steep > 1.15) continue;
+    const dense = noise(x / 34 + 5, z / 34) * 0.75 + noise(x / 11, z / 11 + 3) * 0.25, limit = 0.36 + smooth(34, 74, y) * 0.42 + smooth(0.7, 1.15, steep) * 0.2; if (dense < limit) continue;
+    if (y < 9 && r() < 0.4) put('chinor', x, z, 0.75 + r() * 0.35, 5.5); else put('archa', x, z, (0.72 + r() * 0.5) * (1 - smooth(40, 78, y) * 0.45), 3.6);
+  }
+  for (const o of out) if (TRUNK[o.t] && Math.hypot(o.x, o.z) < VALLEY + 4) addPost(o.x, o.z, TRUNK[o.t] * o.s);
+  return out;
 }
 
 export function buildWorld(scene: THREE.Scene) {
-  terrain(scene); roads(scene); const tex = water(scene); village(scene); forest(scene);
-  return { flow: (dt: number) => { tex.offset.y -= dt * 0.12; } };
+  terrain(scene); roads(scene); const tex = water(scene); village(scene); stones(scene);
+  return { spots: plantTrees(), flow: (dt: number) => { tex.offset.y -= dt * 0.12; } };
 }
