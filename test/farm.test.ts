@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BIG, CROPS, FIELDS, STORAGE, RULES, type ToolId } from '../src/config';
-import { cellAt, cellPos, fieldAt, grow, nature, newFarm, nextTask, upgrade, work, type Farm } from '../src/farm';
+import { buyTool, buyTractor, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, grow, nature, newFarm, nextTask, upgrade, work, type Farm } from '../src/farm';
 
 /** Yerni boshidan oxirigacha yo'l-yo'l qilib o'tadi */
 const sweep = (fm: Farm, k: number, tool: ToolId) => { fm.tool = tool; const d = FIELDS[k], before = fm.bales.length; for (let z = d.z + 3; z < d.z + d.h + 2; z += 6) for (let x = d.x - 1; x <= d.x + d.w + 1; x += 0.4) work(fm, x, z, Math.PI / 2, 3.5); return fm.bales.length - before; };
@@ -20,7 +20,7 @@ describe('katta dala', () => {
 });
 describe('tomorqa', () => {
   it("har bir ekinning o'z yeri bor va ular ustma-ust tushmaydi", () => {
-    for (const c of ['sabzi', 'kartoshka', 'piyoz', 'gul', 'olma', 'nihol']) expect(K(c), c).toBeGreaterThanOrEqual(BIG);
+    for (const c of ['sabzi', 'kartoshka', 'piyoz', 'gul', 'olma', 'nihol', 'pomidor', 'tarvuz', 'qovun', 'karam']) expect(K(c), c).toBeGreaterThanOrEqual(BIG);
     FIELDS.forEach((a, i) => FIELDS.forEach((b, j) => { if (i < j) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.z + a.h <= b.z || b.z + b.h <= a.z).toBe(true); }));
   });
   it("sabzi yashikka yig'iladi, so'ng yana yumshatib ekiladi", () => {
@@ -43,4 +43,19 @@ describe('maslahat, tabiat, saqlash', () => {
     const now = newFarm(), old = { coins: 345, fields: now.fields.slice(0, 5).map(f => ({ ...f, own: true })), bales: [], cart: [], store: [], trees: [], litter: [], tool: 'cart' as const }, fm = upgrade(old);
     expect(fm.coins).toBe(345); expect(fm.fields).toHaveLength(FIELDS.length); expect(fm.fields[4].own).toBe(true); expect(fm.saplings).toBe(0); expect(fm.fields[K('gul')].own).toBe(true);
   });
+});
+describe("do'kon", () => {
+  it("tanga yetmasa qulf ochilmaydi, yetsa ochiladi va tanga kamayadi", () => {
+    const fm = newFarm(); expect(buyTractor(fm, 1)).toBe(false); expect(fm.garage).toEqual([0]); fm.coins = 350; expect(buyTractor(fm, 1)).toBe(true); expect(fm.coins).toBe(50); expect(fm.tractor).toBe(1); expect(buyTractor(fm, 1)).toBe(false); expect(fm.coins).toBe(50);
+  });
+  it("katta vosita keng ishlaydi va kichigiga qaytsa bo'ladi", () => {
+    const fm = newFarm(); expect(useTool(fm, 'harrow', true)).toBe(false); fm.coins = 1000; buyTool(fm, 'harrow'); buyTool(fm, 'cart'); expect(halfOf(fm, 'harrow')).toBe(5); expect(loadMax(fm)).toBe(14); useTool(fm, 'harrow', false); expect(halfOf(fm, 'harrow')).toBe(3.5); expect(fm.big).toContain('harrow');
+  });
+  it("tanlangan rang eski o'yindan o'tadi", () => { expect(upgrade({ paint: 4 }).paints[0]).toBe(4); });
+});
+describe("suv va holat", () => {
+  it("sug'orilgan yer tezroq o'sadi, suv tugasa quyib bo'lmaydi", () => {
+    const a = newFarm(), b = newFarm(), k = K('piyoz'); expect(pour(a, k)).toBe(true); expect(a.water).toBe(85); expect(pour(a, k)).toBe(false); grow(a, 5); grow(b, 5); expect(info(a, k).grown).toBeGreaterThan(info(b, k).grown); a.water = 3; a.wet[k] = 0; expect(pour(a, k)).toBe(false);
+  });
+  it("panel holatni to'g'ri aytadi", () => { const fm = newFarm(), k = K('sabzi'); expect(info(fm, k)).toMatchObject({ crop: 'sabzi', state: 'ripe', stage: 4 }); sweep(fm, k, 'digger'); expect(info(fm, k).state).toBe('empty'); sweep(fm, k, 'harrow'); expect(info(fm, k).state).toBe('tilled'); sweep(fm, k, 'planter'); expect(info(fm, k)).toMatchObject({ state: 'grow', stage: 0 }); });
 });

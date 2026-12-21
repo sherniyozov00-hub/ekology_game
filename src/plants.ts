@@ -1,47 +1,77 @@
-// Ekinlar ko'rinishi, yashiklar, yer belgilari. Har bir ekin rasmi kod bilan chiziladi.
+// Ekinlar va yerlar ko'rinishi: o'simliklar, mevalar, taxta belgi, panjara, jihozlar. Rasmlar kod bilan chiziladi.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CROPS, type CropId } from './config';
-import { box, group, joined, solid, type Model } from './models';
+import { box, group, joined, solid, type Model, type Part } from './models';
 import { canvas, leaf, leafMaterial, leafTexture } from './trees';
 
 type C2 = CanvasRenderingContext2D;
 const rng = (seed: number) => { let a = seed * 131 + 7; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
 const line = (c: C2, color: string, w: number, ...p: number[]) => { c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(p[0], p[1]); if (p.length > 4) c.quadraticCurveTo(p[2], p[3], p[4], p[5]); else c.lineTo(p[2], p[3]); c.stroke(); };
-const dot = (c: C2, x: number, y: number, r: number, color: string, ry = r, a = 0) => { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, r, ry, a, 0, 7); c.fill(); };
-
-/** Bir qator ekin: eni 256, bo'yi 128 (yuqoridan pastga), yon chetlari ulanib ketadi */
-const DRAW: Record<Exclude<CropId, 'olma'>, (c: C2, r: () => number) => void> = {
+const dot = (c: C2, x: number, y: number, r: number, color: string | CanvasGradient, ry = r, a = 0) => { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, r, ry, a, 0, 7); c.fill(); };
+/** Keng, tomirli barg: kartoshka, pomidor, karam uchun */
+function broad(c: C2, x: number, y: number, a: number, L: number, W: number, h: number, s: number, l: number) {
+  c.save(); c.translate(x, y); c.rotate(a); const g = c.createLinearGradient(0, -W, L * 0.4, W); g.addColorStop(0, `hsl(${h} ${s}% ${l + 13}%)`); g.addColorStop(0.55, `hsl(${h + 4} ${s}% ${l}%)`); g.addColorStop(1, `hsl(${h + 8} ${s}% ${l - 9}%)`); c.fillStyle = g;
+  c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(L * 0.12, -W * 1.1, L * 0.62, -W * 1.05, L, 0); c.bezierCurveTo(L * 0.62, W * 1.05, L * 0.12, W * 1.1, 0, 0); c.fill();
+  c.strokeStyle = `hsl(${h - 8} ${s - 6}% ${l + 20}% / .75)`; c.lineWidth = Math.max(0.8, L * 0.028); c.beginPath(); c.moveTo(0, 0); c.lineTo(L * 0.92, 0); for (const t of [0.25, 0.45, 0.65]) for (const k of [-1, 1]) { c.moveTo(L * t, 0); c.lineTo(L * (t + 0.17), k * W * 0.6 * (1 - t * 0.4)); } c.stroke(); c.restore();
+}
+/* ---------- Qator ekinlar (katta dala): eni 256, bo'yi 128 ---------- */
+const FIELD: Record<'beda' | 'bugdoy', (c: C2, r: () => number) => void> = {
   beda(c, r) { for (let i = 0; i < 62; i++) { const x = r() * 256, h = 58 + r() * 58, b = (r() - 0.5) * 22; line(c, `hsl(${96 + r() * 16} 42% ${26 + r() * 12}%)`, 2, x, 128, x + b * 0.3, 128 - h / 2, x + b, 128 - h); for (let k = 0; k < 8; k++) { const t = 0.25 + r() * 0.75; for (const s of [-1, 0, 1]) leaf(c, x + b * t * t, 128 - h * t, -Math.PI / 2 + s * 0.8 + (r() - 0.5), 9 + r() * 5, 3.4, 98 + r() * 18, 44, 32 + r() * 14); } if (i % 3 === 0) for (let k = 0; k < 9; k++) dot(c, x + b + (r() - 0.5) * 8, 128 - h - 1 + (r() - 0.5) * 12, 2.3, `hsl(${272 + r() * 14} 52% ${58 + r() * 14}%)`); } },
   bugdoy(c, r) { for (let i = 0; i < 74; i++) { const x = r() * 256, h = 74 + r() * 30, b = (r() - 0.5) * 20; line(c, `hsl(${42 + r() * 8} 55% ${48 + r() * 12}%)`, 1.7, x, 128, x + b * 0.2, 128 - h / 2, x + b, 128 - h); if (i % 2) leaf(c, x + b * 0.2, 128 - h * 0.45, -Math.PI / 2 + (r() - 0.5) * 2, 24, 2.4, 46, 48, 54); const a = Math.atan2(-h / 2, b * 0.8); for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { const px = x + b + Math.cos(a) * k * 3, py = 128 - h + Math.sin(a) * k * 3; dot(c, px + s * 1.8, py, 2.6, `hsl(${40 + r() * 6} 72% ${54 + r() * 14}%)`, 1.7, a); line(c, 'hsl(46 60% 66%)', 0.8, px, py, px + Math.cos(a + s * 0.35) * 11, py + Math.sin(a + s * 0.35) * 11); } } },
-  sabzi(c, r) { for (let i = 0; i < 11; i++) { const x = 12 + i * 23.3, n = 9; dot(c, x, 124, 7.5, '#f07c1e', 9); line(c, '#ffa24d', 1.5, x - 4, 119, x + 4, 119); for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (k / (n - 1) - 0.5) * 1.9 + (r() - 0.5) * 0.2, L = 62 + r() * 42, ex = x + Math.cos(a) * L * 0.8, ey = 116 + Math.sin(a) * L; line(c, 'hsl(98 46% 34%)', 1.8, x, 117, x + Math.cos(a) * L * 0.25, 116 + Math.sin(a) * L * 0.6, ex, ey); for (let q = 0; q < 17; q++) { const t = 0.3 + q / 17 * 0.7, px = x + (ex - x) * t, py = 117 + (ey - 117) * t; for (const s of [-1, 1]) line(c, `hsl(${96 + r() * 14} 50% ${34 + r() * 16}%)`, 1.3, px, py, px + Math.cos(a + s * 0.9) * 10 * (1.25 - t), py + Math.sin(a + s * 0.9) * 10 * (1.25 - t)); } } } },
-  kartoshka(c, r) { for (let i = 0; i < 9; i++) { const x = 14 + i * 28.4; for (let k = 0; k < 46; k++) { const a = -Math.PI * r(), d = 10 + r() * 52, px = x + Math.cos(a) * d * 0.62, py = 122 + Math.sin(a) * d * 1.35; leaf(c, px, py, a + (r() - 0.5) * 1.6, 19 + r() * 8, 8.5, 104 + r() * 16, 38, 25 + r() * 15); } for (let k = 0; k < 2; k++) { const px = x + (r() - 0.5) * 36, py = 42 + r() * 40; for (let q = 0; q < 5; q++) dot(c, px + Math.cos(q * 1.257) * 2.6, py + Math.sin(q * 1.257) * 2.6, 2.1, i % 2 ? '#fdfdf6' : '#d9c6f2'); dot(c, px, py, 1.5, '#f6c33a'); } } },
-  piyoz(c, r) { for (let i = 0; i < 13; i++) { const x = 10 + i * 19.7; for (let k = 0; k < 7; k++) { const L = 66 + r() * 42, b = (k - 3) * 6 + (r() - 0.5) * 8; line(c, `hsl(${128 + r() * 20} 34% ${32 + r() * 17}%)`, 4.4, x + (k - 3) * 0.7, 116, x + b * 0.3, 116 - L * 0.6, x + b * 1.3, 116 - L); } dot(c, x, 120, 8.5, '#c9803d', 8); line(c, '#e8b071', 1.6, x - 3, 126, x - 5, 119, x - 1, 113); } },
-  gul(c, r) { const hue = [352, 332, 44, 14, 288, 0]; for (let i = 0; i < 15; i++) { const x = 9 + i * 17, h = 74 + r() * 30, y = 128 - h, u = hue[Math.floor(r() * 6)], white = r() < 0.14, L = white ? 92 : 56; line(c, 'hsl(104 40% 34%)', 3, x, 128, x + (r() - 0.5) * 8, 128 - h / 2, x, y + 8); for (const s of [-1, 1]) leaf(c, x, 126, -Math.PI / 2 + s * (0.25 + r() * 0.25), 52 + r() * 16, 7, 108 + r() * 12, 36, 33 + r() * 9); for (const [dx, w, l] of [[-5, 6, 0], [5, 6, -4], [0, 6.5, 6]]) { c.fillStyle = `hsl(${u} ${white ? 10 : 76}% ${L + l}%)`; c.beginPath(); c.moveTo(x + dx, y + 12); c.bezierCurveTo(x + dx - w * 1.5, y + 8, x + dx - w, y - 8, x + dx * 1.1, y - 15); c.bezierCurveTo(x + dx + w, y - 8, x + dx + w * 1.5, y + 8, x + dx, y + 12); c.fill(); } } },
-  nihol(c, r) { for (let i = 0; i < 5; i++) { const x = 26 + i * 51; line(c, '#c79a5e', 3, x + 7, 128, x + 7, 40); line(c, '#6b4d33', 3.4, x, 128, x + (r() - 0.5) * 6, 70, x, 22); for (let k = 0; k < 44; k++) { const t = r(), y = 14 + t * 66, d = (8 + Math.sin(t * 3.1) * 15) * (r() * 2 - 1), a = Math.atan2(-6, d); if (k % 4 === 0) line(c, '#6b4d33', 1.3, x, y + 8, x + d, y); leaf(c, x + d, y, a + (r() - 0.5), 13 + r() * 5, 5, 90 + r() * 18, 46, 34 + r() * 16); } } },
 };
-/** [balandlik, qatorlar soni, tebranish] */
-const FORM: Record<Exclude<CropId, 'olma'>, [number, number, number]> = { beda: [0.72, 4, 0.9], bugdoy: [1.12, 4, 1.1], sabzi: [0.6, 3, 0.7], kartoshka: [0.72, 3, 0.4], piyoz: [0.66, 3, 0.5], gul: [0.72, 3, 0.6], nihol: [1.55, 2, 0.5] };
-export interface Plant { geo: THREE.BufferGeometry; mat: THREE.Material }
-export function plants(): Record<Exclude<CropId, 'olma'>, Plant> {
-  const out = {} as Record<Exclude<CropId, 'olma'>, Plant>;
-  (Object.keys(DRAW) as (keyof typeof DRAW)[]).forEach((k, n) => {
-    const cv = canvas(256, 128), [h, rows, sway] = FORM[k]; DRAW[k](cv.getContext('2d')!, rng(n + 3));
-    // Har bir o'simlik o'z joyida, tasodifiy burilgan va biroz yon tashlagan: tepadan ham to'liq ko'rinadi
-    const quads: THREE.BufferGeometry[] = [], r = rng(n + 40), per = k === 'nihol' ? 3 : 5, wide = k === 'nihol' ? 0.62 : 2 / rows * 1.25;
-    for (let i = 0; i < rows; i++) for (let j = 0; j < per; j++) {
-      const z = ((i + 0.5) / rows - 0.5) * 2 + (r() - 0.5) * 0.12, x = ((j + 0.5) / per - 0.5) * 2 + (r() - 0.5) * 0.16, yaw = r() * 3.14, big = 0.86 + r() * 0.26;
-      for (const t of [0, 1]) { const q = new THREE.PlaneGeometry(wide * big, h * big).translate(0, h * big / 2, 0).rotateX(k === 'nihol' ? 0 : (t ? -1 : 1) * (0.28 + r() * 0.3)).rotateY(yaw + t * 1.57).translate(x, -0.02, z), u = q.attributes.uv, span = k === 'nihol' ? 0.2 : wide / 2, o = k === 'nihol' ? Math.floor(r() * 5) / 5 : r(); for (let v = 0; v < u.count; v++) u.setX(v, o + u.getX(v) * span); quads.push(q); }
-    }
+/* ---------- Tomorqa: har bir o'simlik alohida, 256×256, ildizi pastda ---------- */
+type YardCrop = Exclude<CropId, 'beda' | 'bugdoy' | 'olma'>;
+const bush = (c: C2, r: () => number, o: { n: number; w: number; h: number; L: number; W: number; hue: number; sat: number; lum: number }) => {
+  for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i / 8 - 0.5) * 1.9; line(c, `hsl(${o.hue - 6} 40% 30%)`, 5, 128, 252, 128 + Math.cos(a) * o.w * 0.4, 252 + Math.sin(a) * o.h * 0.5, 128 + Math.cos(a) * o.w * 0.85, 252 + Math.sin(a) * o.h * 0.86); }
+  for (let i = 0; i < o.n; i++) { const t = i / o.n, a = -Math.PI * (0.04 + r() * 0.92), d = Math.sqrt(r()) * 0.9, x = 128 + Math.cos(a) * o.w * d, y = 244 + Math.sin(a) * o.h * d; broad(c, x, y, a + (r() - 0.5) * 1.8, o.L * (0.75 + r() * 0.5), o.W * (0.8 + r() * 0.4), o.hue + (r() - 0.5) * 12, o.sat, o.lum - 9 + t * 15 + (r() - 0.5) * 7); }
+};
+const blossom = (c: C2, x: number, y: number, R: number, color: string, mid: string) => { for (let q = 0; q < 5; q++) dot(c, x + Math.cos(q * 1.257 - 1.57) * R, y + Math.sin(q * 1.257 - 1.57) * R, R * 0.82, color, R * 0.68, q * 1.257 - 1.57); dot(c, x, y, R * 0.42, mid); };
+const YARD: Record<YardCrop, (c: C2, r: () => number) => void> = {
+  kartoshka(c, r) { bush(c, r, { n: 74, w: 108, h: 176, L: 46, W: 17, hue: 98, sat: 44, lum: 35 }); for (let i = 0; i < 3; i++) { const x = 78 + i * 46 + r() * 14, y = 30 + r() * 34; line(c, 'hsl(96 40% 36%)', 3, x, y + 30, x, y); blossom(c, x, y, 8.5, i % 3 ? '#fffdf4' : '#efe2fb', '#f3b82e'); } },
+  sabzi(c, r) { dot(c, 128, 247, 17, '#ee7a1c', 15); line(c, '#ffa654', 3, 116, 238, 140, 238); for (let k = 0; k < 17; k++) { const a = -Math.PI / 2 + (k / 16 - 0.5) * 2.1 + (r() - 0.5) * 0.15, L = 150 + r() * 82, ex = 128 + Math.cos(a) * L * 0.72, ey = 236 + Math.sin(a) * L; line(c, 'hsl(98 46% 34%)', 3.4, 128, 238, 128 + Math.cos(a) * L * 0.2, 236 + Math.sin(a) * L * 0.6, ex, ey); for (let q = 0; q < 26; q++) { const t = 0.28 + q / 26 * 0.72, px = 128 + (ex - 128) * t, py = 238 + (ey - 238) * t, l = 25 * (1.3 - t); for (const s of [-1, 1]) { const b = a + s * 0.85, qx = px + Math.cos(b) * l, qy = py + Math.sin(b) * l, col = `hsl(${94 + r() * 16} 50% ${32 + r() * 18}%)`; line(c, col, 1.9, px, py, qx, qy); for (const u of [0.45, 0.8]) for (const v of [-1, 1]) line(c, col, 1.4, px + (qx - px) * u, py + (qy - py) * u, px + (qx - px) * u + Math.cos(b + v * 0.8) * l * 0.34, py + (qy - py) * u + Math.sin(b + v * 0.8) * l * 0.34); } } } },
+  piyoz(c, r) { for (let k = 0; k < 13; k++) { const L = 150 + r() * 82, b = (k - 6) * 9 + (r() - 0.5) * 12, h = 116 + r() * 22, l = 33 + r() * 14; line(c, `hsl(${h} 36% ${l}%)`, 10, 128 + (k - 6) * 1.4, 226, 128 + b * 0.35, 226 - L * 0.6, 128 + b * 1.25, 226 - L); line(c, `hsl(${h} 40% ${l + 15}%)`, 2.6, 126 + (k - 6) * 1.4, 226, 126 + b * 0.35, 226 - L * 0.6, 126 + b * 1.25, 230 - L); } const g = c.createRadialGradient(118, 226, 3, 128, 236, 32); g.addColorStop(0, '#f2bd7c'); g.addColorStop(1, '#a95f28'); dot(c, 128, 236, 29, g, 22); for (const q of [-14, 0, 14]) line(c, '#8f4d1f', 1.6, 128, 214, 128 + q * 1.7, 234, 128 + q * 0.6, 256); },
+  gul(c, r) { const hue = [352, 332, 46, 16, 286, 2]; for (let i = 0; i < 9; i++) for (const s of [-1, 1]) broad(c, 128 + (r() - 0.5) * 60, 252, -Math.PI / 2 + s * (0.15 + r() * 0.5), 110 + r() * 46, 13, 106 + r() * 12, 38, 33 + r() * 10); for (let i = 0; i < 8; i++) { const x = 32 + i * 27 + (r() - 0.5) * 12, y = 44 + r() * 60, u = hue[Math.floor(r() * 6)], w = r() < 0.16, L = w ? 91 : 55; line(c, 'hsl(104 42% 34%)', 5.5, 128 + (x - 128) * 0.45, 252, x + (r() - 0.5) * 10, 170, x, y + 14); for (const [dx, k, l] of [[-10, 12, -4], [10, 12, -8], [0, 13, 7]]) { c.fillStyle = `hsl(${u} ${w ? 12 : 78}% ${L + l}%)`; c.beginPath(); c.moveTo(x + dx * 0.5, y + 24); c.bezierCurveTo(x + dx - k * 1.7, y + 15, x + dx - k, y - 16, x + dx * 1.15, y - 31); c.bezierCurveTo(x + dx + k, y - 16, x + dx + k * 1.7, y + 15, x + dx * 0.5, y + 24); c.fill(); } } },
+  nihol(c, r) { line(c, '#c79a5e', 9, 152, 252, 152, 66); line(c, '#6b4d33', 10, 128, 252, 124, 150, 128, 34); line(c, '#e2553a', 4, 126, 128, 154, 128); for (let k = 0; k < 92; k++) { const t = r(), y = 18 + t * 128, d = (16 + Math.sin(t * 3.1) * 62) * (r() * 2 - 1), a = Math.atan2(-10, d); if (k % 6 === 0) line(c, '#6b4d33', 3, 128, y + 18, 128 + d * 0.8, y); broad(c, 128 + d * 0.8, y, a + (r() - 0.5) * 1.2, 34 + r() * 12, 11, 90 + r() * 16, 46, 32 + r() * 16); } },
+  pomidor(c, r) { line(c, '#b98650', 9, 128, 252, 128, 6); bush(c, r, { n: 80, w: 82, h: 226, L: 40, W: 13, hue: 106, sat: 40, lum: 33 }); for (let i = 0; i < 6; i++) blossom(c, 74 + r() * 108, 30 + r() * 110, 5, '#ffd83a', '#e79a14'); },
+  tarvuz(c, r) { for (let i = 0; i < 8; i++) { const a = -Math.PI * (i + 0.5) / 8; line(c, 'hsl(100 40% 32%)', 5, 128, 250, 128 + Math.cos(a) * 70, 200 + Math.sin(a) * 40, 128 + Math.cos(a) * 118, 244 + Math.sin(a) * 76); } for (let i = 0; i < 46; i++) { const a = -Math.PI * r(), d = 28 + r() * 92, x = 128 + Math.cos(a) * d, y = 246 + Math.sin(a) * d * 0.9; for (const q of [-0.75, 0, 0.75]) broad(c, x, y, a + q + (r() - 0.5) * 0.4, 31 + r() * 9, 10, 108 + r() * 14, 34, 30 + r() * 16); } for (let i = 0; i < 4; i++) blossom(c, 50 + r() * 156, 170 + r() * 40, 6, '#ffe04a', '#e79a14'); },
+  qovun(c, r) { for (let i = 0; i < 8; i++) { const a = -Math.PI * (i + 0.5) / 8; line(c, 'hsl(92 42% 36%)', 5, 128, 250, 128 + Math.cos(a) * 70, 200 + Math.sin(a) * 40, 128 + Math.cos(a) * 118, 244 + Math.sin(a) * 76); } for (let i = 0; i < 44; i++) { const a = -Math.PI * r(), d = 26 + r() * 92, x = 128 + Math.cos(a) * d, y = 246 + Math.sin(a) * d * 0.9; broad(c, x, y, a + (r() - 0.5) * 1.6, 40 + r() * 10, 21, 90 + r() * 14, 44, 35 + r() * 15); } for (let i = 0; i < 5; i++) blossom(c, 50 + r() * 156, 166 + r() * 44, 6, '#ffd83a', '#e79a14'); },
+  karam(c, r) { for (let i = 0; i < 26; i++) { const a = -Math.PI * (0.02 + (i % 13) / 12 * 0.96), L = 92 + r() * 34 - (i > 12 ? 28 : 0); broad(c, 128 + Math.cos(a) * 14, 248, a + (r() - 0.5) * 0.2, L, 34, 124 + r() * 16, 24, 38 + (i > 12 ? 12 : 0) + r() * 8); } },
+};
+/** [balandlik, eni, tebranish] */
+const FORM: Record<YardCrop, [number, number, number]> = { kartoshka: [0.82, 0.98, 0.35], sabzi: [0.72, 0.85, 0.6], piyoz: [0.8, 0.74, 0.4], gul: [0.85, 0.9, 0.5], nihol: [1.75, 1.15, 0.5], pomidor: [1.45, 1.05, 0.35], tarvuz: [0.72, 1.45, 0.2], qovun: [0.68, 1.45, 0.2], karam: [0.55, 0.98, 0.15] };
+/** Yer bosqichi uchun: bir kvadrat metrda bitta o'simlik (yarim metrli to'r) */
+export interface Plant { geo: THREE.BufferGeometry; mat: THREE.Material; fruit?: { geo: THREE.BufferGeometry; mat: THREE.Material }; single: boolean }
+const shiny = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x555555, shininess: 45 });
+/** Rangli meva: paint(x,y,z) normallashgan nuqtaga rang beradi */
+function ball(rx: number, ry: number, rz: number, x: number, y: number, z: number, paint: (n: THREE.Vector3, c: THREE.Color) => void, seg = 14) { const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3), n = new THREE.Vector3(), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { n.fromBufferAttribute(p, i); paint(n, c); col.set([c.r, c.g, c.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g.scale(rx, ry, rz).translate(x, y, z); }
+const FRUIT: Partial<Record<YardCrop, () => THREE.BufferGeometry>> = {
+  pomidor: () => { const r = rng(4), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 0.35 + i * 0.105; out.push(ball(0.1, 0.09, 0.1, Math.cos(a) * (0.26 + r() * 0.12), y, Math.sin(a) * (0.26 + r() * 0.12), (n, c) => c.set(n.y > 0.86 ? 0x3f7f2f : 0xe23524), 8)); } return mergeGeometries(out); },
+  tarvuz: () => mergeGeometries([[0.42, 0.22, 0.3], [-0.4, -0.25, 0.25]].map(([x, z, R]) => ball(R * 1.2, R, R, x, R * 0.85, z, (n, c) => { const a = Math.atan2(n.y, n.z) * 5; c.set(Math.sin(a * 1.6 + Math.sin(n.x * 9) * 0.7) > 0.15 ? 0x1c5a2a : 0x7fbf55); }, 18))),
+  qovun: () => mergeGeometries([[0.42, 0.2, 0.26], [-0.4, -0.22, 0.22]].map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, 18))),
+  karam: () => ball(0.27, 0.24, 0.27, 0, 0.27, 0, (n, c) => c.set(Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5 + n.y * 2)) < 0.16 ? 0xe6f2c0 : 0x9ccc68), 14),
+};
+export type Kit = Record<Exclude<CropId, 'olma'>, Plant>;
+export function plants(): Kit {
+  const out = {} as Kit, finish = (quads: THREE.BufferGeometry[], cv: HTMLCanvasElement, sway: number, wrap: boolean) => {
     const geo = mergeGeometries(quads), N = geo.attributes.normal, P = geo.attributes.position, col = new Float32Array(P.count * 3);
-    for (let i = 0; i < N.count; i++) { N.setXYZ(i, 0, 1, 0); const s = P.getY(i) < 0.1 ? 0.55 : 1.1; col.set([s, s, s], i * 3); }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); const map = leafTexture(cv, [90, 110, 50]); map.wrapS = THREE.RepeatWrapping;
-    out[k] = { geo, mat: leafMaterial(map, sway, false) };
+    for (let i = 0; i < N.count; i++) { N.setXYZ(i, 0, 1, 0); const s = 0.6 + Math.min(0.52, P.getY(i) * 0.9); col.set([s, s, s], i * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); const map = leafTexture(cv, [70, 100, 44]); if (wrap) map.wrapS = THREE.RepeatWrapping; return { geo, mat: leafMaterial(map, sway, false) };
+  };
+  (['beda', 'bugdoy'] as const).forEach((k, n) => {
+    const cv = canvas(256, 128), h = k === 'beda' ? 0.72 : 1.12, r = rng(n + 40), quads: THREE.BufferGeometry[] = []; FIELD[k](cv.getContext('2d')!, rng(n + 3));
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const z = ((i + 0.5) / 4 - 0.5) * 2 + (r() - 0.5) * 0.12, x = ((j + 0.5) / 5 - 0.5) * 2 + (r() - 0.5) * 0.16, yaw = r() * 3.14, big = 0.86 + r() * 0.26; for (const t of [0, 1]) { const q = new THREE.PlaneGeometry(0.62 * big, h * big).translate(0, h * big / 2, 0).rotateX((t ? -1 : 1) * (0.28 + r() * 0.3)).rotateY(yaw + t * 1.57).translate(x, -0.02, z), u = q.attributes.uv, o = r(); for (let v = 0; v < u.count; v++) u.setX(v, o + u.getX(v) * 0.31); quads.push(q); } }
+    out[k] = { ...finish(quads, cv, 1, true), single: false };
+  });
+  (Object.keys(YARD) as YardCrop[]).forEach((k, n) => {
+    const cv = canvas(256, 256), [h, w, sway] = FORM[k], low = k === 'tarvuz' || k === 'qovun' || k === 'karam'; YARD[k](cv.getContext('2d')!, rng(n + 11)); const quads: THREE.BufferGeometry[] = [];
+    for (const a of [0.2, 1.25, 2.3]) quads.push(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0).rotateX(low ? 0.25 : 0.06).rotateY(a)); for (const a of [0.7, 2.8, 4.9]) quads.push(new THREE.PlaneGeometry(w * 0.95, h * 0.95).translate(0, h * 0.475, 0).rotateX(low ? 1 : 0.62).rotateY(a).translate(0, 0.02, 0));
+    const f = FRUIT[k]; out[k] = { ...finish(quads, cv, sway, false), single: true, fruit: f ? { geo: f(), mat: shiny } : undefined };
   });
   return out;
 }
 
-/* ---------- Yashik: yog'och idish va uyum ---------- */
+/* ---------- Yashik ---------- */
 export function crate(): { wood: Model; heap: Model } {
   const w: Model = [box(1.3, 0.12, 1.3, 0x9a6a3c, 0, 0.12, 0)];
   for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) w.push(box(1.36, 0.2, 0.05, i % 2 ? 0xc9955a : 0xba8449, 0, 0.32 + i * 0.25, s * 0.65), box(0.05, 0.2, 1.3, i % 2 ? 0xba8449 : 0xc9955a, s * 0.66, 0.32 + i * 0.25, 0)); for (const t of [-1, 1]) w.push(box(0.1, 1.2, 0.1, 0x8a5c33, s * 0.6, 0.6, t * 0.6)); w.push(box(0.14, 0.1, 1.3, 0x7a4f2b, s * 0.45, 0.05, 0)); }
@@ -50,24 +80,70 @@ export function crate(): { wood: Model; heap: Model } {
   return { wood: joined(w), heap: joined(h) };
 }
 
-/* ---------- Belgi: ekinning rasmi va nomi ---------- */
-function picture(c: C2, k: CropId, x: number, y: number, s: number) {
-  c.save(); c.translate(x, y); c.scale(s, s); const r = rng(9);
-  if (k === 'sabzi') { for (const a of [-0.5, -0.2, 0.15, 0.45]) leaf(c, 0, -22, -Math.PI / 2 + a, 38, 5, 105, 50, 38); c.fillStyle = '#f47c1c'; c.beginPath(); c.moveTo(-15, -22); c.quadraticCurveTo(0, -30, 15, -22); c.quadraticCurveTo(12, 18, 0, 46); c.quadraticCurveTo(-12, 18, -15, -22); c.fill(); for (const q of [-8, 6, 20]) line(c, '#c95d0c', 2.4, -8 + q * 0.1, q, 3, q + 2); }
-  if (k === 'kartoshka') { dot(c, -12, 10, 27, '#c99b5f', 20, 0.3); dot(c, 17, -6, 23, '#dcb377', 17, -0.4); for (const [a, b] of [[-22, 6], [-8, 16], [10, -10], [24, -4], [-2, 2]]) dot(c, a, b, 2.4, '#96683a', 1.6); }
-  if (k === 'piyoz') { for (const a of [-0.3, 0, 0.3]) leaf(c, 0, -16, -Math.PI / 2 + a, 30, 4, 110, 45, 40); c.fillStyle = '#cf8237'; c.beginPath(); c.moveTo(0, -24); c.bezierCurveTo(10, -8, 32, -6, 30, 16); c.bezierCurveTo(28, 38, -28, 38, -30, 16); c.bezierCurveTo(-32, -6, -10, -8, 0, -24); c.fill(); for (const q of [-14, 0, 14]) line(c, '#f0b56e', 2, 0, -18, q * 1.6, 8, q * 0.6, 32); }
-  if (k === 'gul') { line(c, '#3f8a35', 5, 0, 46, 3, 20, 0, -6); leaf(c, 0, 40, -2.1, 40, 8, 108, 42, 36); leaf(c, 0, 40, -1, 38, 8, 112, 42, 40); for (const [d, h, q] of [[-10, '#e23a62', 0], [10, '#d62e58', 0], [0, '#ff6b8c', 4]] as [number, string, number][]) { c.fillStyle = h; c.beginPath(); c.moveTo(d, q); c.bezierCurveTo(d - 18, -4, d - 12, -30, d * 1.2, -42); c.bezierCurveTo(d + 12, -30, d + 18, -4, d, q); c.fill(); } }
-  if (k === 'olma') { dot(c, -10, 8, 24, '#dc2b24', 27); dot(c, 11, 8, 23, '#e8433a', 27); line(c, '#6b4526', 4, 0, -14, 3, -26, 8, -34); leaf(c, 4, -24, -0.4, 26, 7, 100, 50, 40); dot(c, -17, -2, 5, '#ff9a8c', 8, 0.4); }
-  if (k === 'nihol') { line(c, '#7a5333', 5, 0, 24, 2, 0, 0, -30); for (let i = 0; i < 15; i++) leaf(c, (r() - 0.5) * 26, -34 + r() * 34, -Math.PI / 2 + (r() - 0.5) * 2.6, 23, 8, 96 + r() * 18, 50, 36 + r() * 12); c.fillStyle = '#b5623a'; c.beginPath(); c.moveTo(-20, 20); c.lineTo(20, 20); c.lineTo(14, 46); c.lineTo(-14, 46); c.fill(); c.fillStyle = '#cf7849'; c.fillRect(-23, 15, 46, 9); }
+/* ---------- Ekin rasmi: belgi, panel va bosqichlar uchun ---------- */
+const shade = (c: C2, x: number, y: number, R: number, hi: string, lo: string) => { const g = c.createRadialGradient(x - R * 0.35, y - R * 0.4, R * 0.1, x, y, R * 1.15); g.addColorStop(0, hi); g.addColorStop(1, lo); return g; };
+export function picture(c: C2, k: CropId, x: number, y: number, s: number) {
+  c.save(); c.translate(x, y); c.scale(s, s); const r = rng(9), L = (a: number, n = 40, w = 14, h = 100, px = 0, py = -6) => broad(c, px, py, a, n, w, h, 48, 36);
+  const spud = (px: number, py: number, R: number, a: number) => { dot(c, px, py, R, shade(c, px, py, R, '#f3dba0', '#b98a45'), R * 0.8, a); for (const [u, v] of [[-0.4, 0.1], [0.3, -0.25], [0.15, 0.35]]) dot(c, px + u * R, py + v * R, R * 0.07, '#8f6530', R * 0.045); };
+  if (k === 'kartoshka') { for (const a of [-2.5, -2, -1.35, -0.85, -0.4]) L(a, 42, 15); spud(-23, 14, 18, 0.2); spud(23, 14, 18, -0.2); spud(-1, 2, 19, 0.1); spud(0, 24, 18, 0); }
+  if (k === 'sabzi') { for (const a of [-2.2, -1.85, -1.5, -1.15, -0.85]) leaf(c, 0, -18, a, 36, 5, 104, 50, 38); for (const [px, a] of [[-14, 0.28], [14, -0.28], [0, 0]]) { c.save(); c.translate(px, -18); c.rotate(a); const g = c.createLinearGradient(-12, 0, 12, 0); g.addColorStop(0, '#ffa04a'); g.addColorStop(1, '#e0650c'); c.fillStyle = g; c.beginPath(); c.moveTo(-12, 0); c.quadraticCurveTo(0, -8, 12, 0); c.quadraticCurveTo(10, 32, 0, 60); c.quadraticCurveTo(-10, 32, -12, 0); c.fill(); for (const q of [12, 24, 36]) line(c, '#c8560a', 1.6, -7, q, 2, q + 1.5); c.restore(); } }
+  if (k === 'piyoz') { for (const a of [-2.1, -1.75, -1.4, -1.05]) leaf(c, 0, -14, a, 34, 5, 112, 45, 40); for (const [px, py, R] of [[-19, 12, 20], [19, 12, 20], [0, 22, 22]]) { c.fillStyle = shade(c, px, py, R, '#f6c083', '#b0632a'); c.beginPath(); c.moveTo(px, py - R * 1.35); c.bezierCurveTo(px + R * 0.35, py - R * 0.8, px + R * 1.1, py - R * 0.7, px + R, py + R * 0.1); c.bezierCurveTo(px + R * 0.9, py + R, px - R * 0.9, py + R, px - R, py + R * 0.1); c.bezierCurveTo(px - R * 1.1, py - R * 0.7, px - R * 0.35, py - R * 0.8, px, py - R * 1.35); c.fill(); for (const q of [-0.5, 0, 0.5]) line(c, '#96501f', 1.2, px, py - R, px + q * R * 1.5, py, px + q * R * 0.6, py + R * 0.75); } }
+  if (k === 'gul') for (const [px, py, h, z] of [[-24, 2, 332, 0.86], [24, 2, 44, 0.86], [0, -8, 354, 1.05]]) { line(c, '#3f8a35', 5, px * 0.5, 46, px * 0.8, 26, px, py + 8); broad(c, px * 0.5, 44, -1.57 + (px ? Math.sign(px) * 0.5 : 0.35), 38, 8, 106, 44, 36); for (const [d, l] of [[-9, 0], [9, -6], [0, 8]]) { c.fillStyle = `hsl(${h} 78% ${54 + l}%)`; c.beginPath(); c.moveTo(px + d * 0.6, py + 13 * z); c.bezierCurveTo(px + d - 17 * z, py + 6, px + d - 10 * z, py - 18 * z, px + d * 1.2, py - 30 * z); c.bezierCurveTo(px + d + 10 * z, py - 18 * z, px + d + 17 * z, py + 6, px + d * 0.6, py + 13 * z); c.fill(); } }
+  if (k === 'olma') { L(-0.5, 34, 12, 96, 6, -22); L(-2.4, 30, 11, 100, -8, -20); dot(c, -16, 14, 22, shade(c, -16, 14, 22, '#ff8f78', '#b91a18'), 23); dot(c, 17, 14, 22, shade(c, 17, 14, 22, '#ff9c80', '#c4211c'), 23); dot(c, 0, 2, 22, shade(c, 0, 2, 22, '#ffab90', '#cf2620'), 23); line(c, '#6b4526', 4, 0, -16, 2, -26, 7, -33); }
+  if (k === 'nihol') { line(c, '#7a5333', 5, 0, 24, 2, 0, 0, -30); for (let i = 0; i < 18; i++) broad(c, (r() - 0.5) * 24, -36 + r() * 36, -Math.PI / 2 + (r() - 0.5) * 2.7, 25, 8, 96 + r() * 18, 50, 34 + r() * 14); const g = c.createLinearGradient(-20, 0, 20, 0); g.addColorStop(0, '#d9835a'); g.addColorStop(1, '#a5502c'); c.fillStyle = g; c.beginPath(); c.moveTo(-20, 20); c.lineTo(20, 20); c.lineTo(14, 48); c.lineTo(-14, 48); c.fill(); c.fillRect(-23, 14, 46, 9); }
+  if (k === 'pomidor') { for (const a of [-2.4, -1.9, -1.2, -0.7]) L(a, 34, 10, 108, 0, -10); for (const [px, py, R] of [[-20, 12, 20], [20, 12, 20], [0, 22, 22]]) { dot(c, px, py, R, shade(c, px, py, R, '#ff8a70', '#c01f16'), R * 0.9); for (let q = 0; q < 5; q++) leaf(c, px, py - R * 0.72, -1.57 + (q - 2) * 0.75, R * 0.6, 3, 108, 48, 34); } }
+  if (k === 'tarvuz') { L(-2.3, 36, 12, 110, -4, -18); L(-0.8, 36, 12, 110, 4, -18); dot(c, -6, 10, 34, shade(c, -6, 10, 34, '#7fc25a', '#1e5c2b'), 29); for (let q = -3; q <= 3; q++) line(c, '#174a22', 5, -6 + q * 9.5, 10 - Math.sqrt(Math.max(0, 1 - (q / 3.6) ** 2)) * 27, -6 + q * 12.5, 10, -6 + q * 9.5, 10 + Math.sqrt(Math.max(0, 1 - (q / 3.6) ** 2)) * 27); c.save(); c.translate(26, 26); c.rotate(-0.25); c.fillStyle = '#2f7d3a'; c.beginPath(); c.arc(0, 0, 23, 0, Math.PI); c.fill(); c.fillStyle = '#f3f7dc'; c.beginPath(); c.arc(0, 0, 20, 0, Math.PI); c.fill(); c.fillStyle = '#ef4038'; c.beginPath(); c.arc(0, 0, 17.5, 0, Math.PI); c.fill(); for (const [a, b] of [[-9, 5], [0, 9], [9, 5], [-4, 4], [5, 3]]) dot(c, a, b, 1.5, '#221a14', 2.4); c.restore(); }
+  if (k === 'qovun') { L(-2.3, 34, 14, 94, -4, -16); L(-0.8, 34, 14, 94, 4, -16); dot(c, 0, 12, 37, shade(c, 0, 12, 37, '#ffe48a', '#d3931a'), 27, -0.12); for (let q = -3; q <= 3; q++) line(c, '#fbeab6', 2, q * 10, 12 - Math.sqrt(Math.max(0, 1 - (q / 3.7) ** 2)) * 25, q * 13, 12, q * 10, 12 + Math.sqrt(Math.max(0, 1 - (q / 3.7) ** 2)) * 25); for (const q of [-12, 0, 12]) line(c, '#fbeab6', 1.6, -32 + Math.abs(q) * 0.5, 12 + q, 0, 15 + q * 1.15, 32 - Math.abs(q) * 0.5, 9 + q); }
+  if (k === 'karam') { for (let q = 0; q < 9; q++) broad(c, 0, 24, -Math.PI * (q + 0.5) / 9, 48, 21, 112, 32, 38 + (q % 2) * 7); dot(c, 0, 10, 26, shade(c, 0, 10, 26, '#e2f2b4', '#7fb354'), 24); for (const q of [-0.8, -0.35, 0.1, 0.55]) line(c, '#f1f9d4', 2, 0, 32, q * 22, 12, q * 27, -8); }
+  if (k === 'beda') { for (let i = 0; i < 9; i++) { const px = -30 + i * 7.5, h = 44 + r() * 22; line(c, '#4a8a35', 2.6, px * 0.6, 44, px, 44 - h / 2, px * 1.1, 44 - h); for (let q = 0; q < 6; q++) for (const w of [-0.8, 0, 0.8]) leaf(c, px * (0.7 + q * 0.06), 38 - q * h / 7, -1.57 + w, 12, 4, 104, 46, 36 + r() * 10); for (let q = 0; q < 8; q++) dot(c, px * 1.1 + (r() - 0.5) * 9, 42 - h + (r() - 0.5) * 12, 3, `hsl(${272 + r() * 14} 52% ${60 + r() * 12}%)`); } }
+  if (k === 'bugdoy') for (let i = 0; i < 7; i++) { const px = -30 + i * 10, a = (i - 3) * 0.16; c.save(); c.translate(px * 0.35, 46); c.rotate(a); line(c, '#cfa044', 2.6, 0, 0, 0, -58); for (let q = 0; q < 7; q++) for (const w of [-1, 1]) dot(c, w * 3.6, -52 - q * 5.4, 4.6, w > 0 ? '#e0a52e' : '#f6cd62', 2.8, w * 0.9 - 1.57); line(c, '#f0d98a', 1.2, 0, -88, 0, -104); c.restore(); }
   c.restore();
 }
-export function yardSign(k: CropId): THREE.Group {
-  const cv = canvas(256, 192), c = cv.getContext('2d')!; c.fillStyle = '#f7ecd0'; c.fillRect(0, 0, 256, 192); c.strokeStyle = '#7a5230'; c.lineWidth = 12; c.strokeRect(6, 6, 244, 180); picture(c, k, 128, 76, 1.12);
-  c.fillStyle = '#4a2f1a'; c.font = '700 34px Rubik, sans-serif'; c.textAlign = 'center'; c.fillText(CROPS[k].name, 128, 172);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const g = group(joined([box(0.14, 2.3, 0.14, 0x7a5230, -0.85, 1.15, 0), box(0.14, 2.3, 0.14, 0x7a5230, 0.85, 1.15, 0), box(2.1, 1.6, 0.08, 0x8a6038, 0, 1.75, 0)]));
-  for (const s of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.5), new THREE.MeshLambertMaterial({ map: t })); f.position.set(0, 1.75, s * 0.05); if (s < 0) f.rotation.y = Math.PI; g.add(f); }
-  return g;
+/** O'sish bosqichi: 0 urug', 1 nihol, 2 yosh o'simlik, 3 gullagan, 4 hosil */
+export function stagePic(k: CropId, stage: number): string {
+  const cv = canvas(128, 128), c = cv.getContext('2d')!, r = rng(stage + 30);
+  if (stage < 4) { dot(c, 64, 104, 54, '#2e1c10', 17); for (let i = 0; i < 90; i++) { const a = r() * 6.28, d = Math.sqrt(r()); dot(c, 64 + Math.cos(a) * d * 51, 101 + Math.sin(a) * d * 14, 2 + r() * 3.4, `hsl(${22 + r() * 9} ${34 + r() * 14}% ${16 + r() * 17}%)`); } }
+  const tint = `#${CROPS[k].tint.toString(16).padStart(6, '0')}`;
+  if (stage === 0) for (const [x, y] of [[48, 92], [70, 88], [82, 97]]) dot(c, x, y, 10, shade(c, x, y, 10, '#f6e3b4', k === 'kartoshka' ? '#b98a45' : tint), 7.5, 0.3);
+  if (stage === 1) { line(c, '#6fae3f', 5, 64, 100, 62, 80, 64, 62); broad(c, 64, 66, -0.5, 32, 11, 96, 52, 42); broad(c, 64, 70, -2.6, 32, 11, 100, 50, 38); broad(c, 64, 62, -1.5, 22, 8, 92, 54, 48); }
+  if (stage === 2) for (let i = 0; i < 26; i++) { const a = -Math.PI * (0.08 + r() * 0.84), d = r() * 34; broad(c, 64 + Math.cos(a) * d, 98 + Math.sin(a) * d * 1.7, a + (r() - 0.5), 26, 9, 98 + r() * 12, 46, 30 + i * 0.7); }
+  if (stage === 3) { for (let i = 0; i < 38; i++) { const a = -Math.PI * (0.05 + r() * 0.9), d = r() * 42; broad(c, 64 + Math.cos(a) * d, 100 + Math.sin(a) * d * 1.9, a + (r() - 0.5), 28, 10, 98 + r() * 12, 46, 28 + i * 0.6); } for (const [x, y] of [[38, 34], [64, 20], [90, 36], [54, 44], [78, 50]]) blossom(c, x, y, 5.5, k === 'kartoshka' || k === 'olma' || k === 'piyoz' || k === 'sabzi' ? '#fffdf4' : k === 'beda' ? '#c9a6f2' : k === 'gul' ? '#ff7ba0' : '#ffe04a', '#eba51f'); }
+  if (stage === 4) { const g = c.createRadialGradient(64, 66, 20, 64, 66, 62); g.addColorStop(0, '#ffc93080'); g.addColorStop(1, '#ffc93000'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); picture(c, k, 64, 66, 1.05); }
+  return cv.toDataURL();
 }
+export const cropPic = (k: CropId) => { const cv = canvas(128, 128); picture(cv.getContext('2d')!, k, 64, 62, 1.18); return cv.toDataURL(); };
+
+/* ---------- Yer jihozlari: taxta belgi, panjara, qop, jo'mrak, leyka ---------- */
+function board(k: CropId) {
+  const cv = canvas(512, 320), c = cv.getContext('2d')!, r = rng(k.length * 7 + k.charCodeAt(0)); c.beginPath(); const edge: [number, number][] = [];
+  for (let x = 14; x <= 498; x += 22) edge.push([x, 12 + r() * 9]); for (let y = 26; y <= 296; y += 27) edge.push([500 - r() * 9, y]); for (let x = 496; x >= 14; x -= 22) edge.push([x, 308 - r() * 9]); for (let y = 294; y >= 26; y -= 27) edge.push([12 + r() * 9, y]); edge.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.save(); c.clip();
+  for (let i = 0; i < 4; i++) { const y = i * 80, h = 29 + r() * 5, l = 58 + r() * 8; c.fillStyle = `hsl(${h} 42% ${l}%)`; c.fillRect(0, y, 512, 80); for (let q = 0; q < 34; q++) { const yy = y + r() * 80, amp = r() * 5; c.strokeStyle = `hsl(${h - 4} 44% ${l - 8 - r() * 16}% / ${0.25 + r() * 0.4})`; c.lineWidth = 0.8 + r() * 1.8; c.beginPath(); c.moveTo(0, yy); c.bezierCurveTo(150, yy + amp, 340, yy - amp, 512, yy + r() * 3); c.stroke(); } if (i % 2) { const kx = 60 + r() * 380; for (let q = 5; q > 0; q--) { c.strokeStyle = `hsl(${h - 6} 44% ${26 + q * 5}%)`; c.lineWidth = 2; c.beginPath(); c.ellipse(kx, y + 40, q * 4.5, q * 2.6, 0, 0, 7); c.stroke(); } } c.fillStyle = '#3a2412'; c.fillRect(0, y - 2, 512, 4); }
+  const g = c.createLinearGradient(0, 0, 0, 320); g.addColorStop(0, '#ffffff26'); g.addColorStop(1, '#2a160838'); c.fillStyle = g; c.fillRect(0, 0, 512, 320); c.restore(); c.strokeStyle = '#4a2e17'; c.lineWidth = 7; c.stroke();
+  for (const [x, y] of [[38, 38], [474, 38], [38, 282], [474, 282], [256, 34], [256, 288]]) { dot(c, x, y, 9, '#3b3f42'); dot(c, x - 2, y - 2, 6, '#a9b2b7'); }
+  picture(c, k, 256, 112, 1.6); c.font = '700 92px Rubik, sans-serif'; c.textAlign = 'center'; const name = CROPS[k].name, w = Math.min(430, c.measureText(name).width); c.fillStyle = '#f2d9a455'; c.fillText(name, 258, 274, w); c.fillStyle = '#2f1b0c'; c.fillText(name, 256, 271, w);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const cyl = (r1: number, r2: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0) => solid(new THREE.CylinderGeometry(r1, r2, h, 14).rotateX(rx).rotateZ(rz), c, x, y, z);
+/** Belgi yuzi +z ga qaragan. Atrofida qop, yashik, jo'mrak, shlang, leyka, toshlar */
+export function yardCorner(k: CropId): THREE.Group {
+  const g = new THREE.Group(), map = board(k), mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5 }), sign = new THREE.Group();
+  for (const s of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.88), mat); f.position.z = s * 0.075; if (s < 0) f.rotation.y = Math.PI; f.castShadow = true; sign.add(f); }
+  sign.add(group(joined([box(2.84, 1.7, 0.13, 0x7a5230)]))); sign.position.set(0, 2.25, 0.16); sign.rotation.z = 0.045; g.add(sign);
+  const p: Part[] = [box(0.3, 3.3, 0.24, 0x8a5f39, 0, 1.6, 0), box(0.34, 0.08, 0.28, 0x6f4a2a, 0, 3.27, 0)], tint = CROPS[k].tint;
+  // Qop
+  const sack = solid(new THREE.LatheGeometry([[0.02, 0], [0.42, 0.02], [0.52, 0.22], [0.5, 0.55], [0.4, 0.8], [0.44, 0.92], [0.47, 0.95], [0.4, 0.93], [0.36, 0.84]].map(([a, b]) => new THREE.Vector2(a, b)), 16), 0xb99a68, -1.95, 0, 0.7); p.push(sack, cyl(0.425, 0.425, 0.05, 0x8c7146, -1.95, 0.78, 0.7));
+  const r = rng(3); for (let i = 0; i < 11; i++) { const a = i * 2.4, d = i ? 0.24 : 0; p.push(solid(new THREE.IcosahedronGeometry(0.15, 1).scale(1.1, 0.9, 1), tint, -1.95 + Math.cos(a) * d, 0.9 + (i % 3) * 0.05, 0.7 + Math.sin(a) * d)); }
+  // Yashik
+  for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) p.push(box(1, 0.17, 0.04, i % 2 ? 0xc9955a : 0xb98147, -1.15, 0.14 + i * 0.21, 1.5 + s * 0.36), box(0.04, 0.17, 0.7, i % 2 ? 0xb98147 : 0xc9955a, -1.15 + s * 0.49, 0.14 + i * 0.21, 1.5)); } p.push(box(0.96, 0.05, 0.7, 0x8a5c33, -1.15, 0.06, 1.5)); for (let i = 0; i < 14; i++) p.push(solid(new THREE.IcosahedronGeometry(0.14, 1), tint, -1.52 + (i % 5) * 0.185, 0.42 + (i % 2) * 0.06, 1.27 + Math.floor(i / 5) * 0.22));
+  // Jo'mrak va ko'k shlang
+  p.push(box(0.14, 1.05, 0.14, 0x9a6a3c, 1, 0.52, 0.35), cyl(0.035, 0.035, 0.26, 0x9aa6ad, 1, 0.92, 0.47, Math.PI / 2), cyl(0.04, 0.03, 0.15, 0x9aa6ad, 1, 0.85, 0.6), cyl(0.09, 0.09, 0.03, 0x9aa6ad, 1, 1.05, 0.5), cyl(0.02, 0.02, 0.12, 0x9aa6ad, 1, 0.99, 0.5));
+  const hose = new THREE.CatmullRomCurve3([[1, 0.78, 0.6], [1.02, 0.35, 0.72], [0.8, 0.05, 0.95], [0.25, 0.05, 1.3], [0.7, 0.05, 1.75], [1.35, 0.05, 1.35], [1.5, 0.05, 0.6], [1.35, 0.06, -0.6], [1.2, 0.07, -1.6]].map(q => new THREE.Vector3(...(q as [number, number, number])))); p.push(solid(new THREE.TubeGeometry(hose, 60, 0.045, 6), 0x2288cf));
+  // Leyka
+  p.push(cyl(0.2, 0.23, 0.42, 0xa3afb5, 1.95, 0.22, 1.1), cyl(0.21, 0.2, 0.03, 0x7c888f, 1.95, 0.44, 1.1), solid(new THREE.TorusGeometry(0.18, 0.02, 6, 14, Math.PI), 0x7c888f, 1.95, 0.44, 1.1)); const spout = cyl(0.03, 0.05, 0.5, 0xa3afb5, 0, 0, 0); spout.geo.rotateZ(-0.85).translate(2.32, 0.34, 1.1); const rose = cyl(0.09, 0.04, 0.09, 0x7c888f, 0, 0, 0); rose.geo.rotateZ(-0.85).translate(2.52, 0.51, 1.1); p.push(spout, rose);
+  for (const [x, z, s, h] of [[2.9, 0.5, 0.42, 0x9b958b], [-2.9, 1.5, 0.34, 0x8d877d], [2.45, 1.9, 0.24, 0xa8a297], [-0.2, 2.1, 0.17, 0x9b958b]]) p.push(solid(new THREE.IcosahedronGeometry(s, 1).scale(1.3, 0.72, 1), h, x, s * 0.3, z)); void r;
+  g.add(group(joined(p))); return g;
+}
+/** Ikki yog'och reykali panjara, x bo'ylab */
+export function fence(len: number): Model { const p: Part[] = [], n = Math.round(len / 2.8), r = rng(n); for (let i = 0; i <= n; i++) { const x = -len / 2 + len * i / n; p.push(box(0.2, 1.15, 0.2, 0x8a5f39, x, 0.56, 0), box(0.23, 0.05, 0.23, 0x6f4a2a, x, 1.15, 0)); if (i < n) for (const y of [0.42, 0.86]) { const b = box(len / n, 0.15, 0.07, r() > 0.5 ? 0xa5733f : 0x99683a); b.geo.rotateZ((r() - 0.5) * 0.018).translate(x + len / n / 2, y, 0.02); p.push(b); } } return joined(p); }
 /** Olma daraxtidagi olmalar joyi (daraxt markaziga nisbatan) */
 export const APPLES = (() => { const r = rng(21), out: [number, number, number][] = []; for (let i = 0; i < 30; i++) { const a = i * 2.4, y = (r() * 2 - 0.9), R = Math.sqrt(Math.max(0.1, 1 - y * y * 0.8)) * (1.75 + r() * 0.35); out.push([Math.cos(a) * R, 2.75 + y * 1.05, Math.sin(a) * R]); } return out; })();

@@ -5,7 +5,8 @@ export interface Hit { nx: number; nz: number; depth: number }
 export interface Env {
   height(x: number, z: number): number;   // yer balandligi, mayda notekisliklar bilan
   surface(x: number, z: number): Surface;
-  hit(x: number, z: number, r: number): Hit | null;
+  /** high — arava: past panjaralar hisobga olinmaydi */
+  hit(x: number, z: number, r: number, high?: boolean): Hit | null;
   allowed(x: number, z: number): boolean;  // daryo va tik qoyalarga kirmaydi
 }
 export interface Rig { mass: number; axle: number; drag: number; body: { x: number; z: number; r: number }[] }
@@ -24,7 +25,8 @@ export class Vehicle {
   v = 0; u = 0; w = 0;            // bo'ylama, yon tezlik va burilish tezligi
   steer = 0; trail = 0; gas = 0;
   y = 0; vy = 0; pitch = 0; vp = 0; roll = 0; vr = 0;   // osma holati
-  tune = 1; ax = 0; spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
+  tune = 1; power = 1; fast = 1; agile = 1; hold = 1; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
+   spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
   wheels = [0, 0, 0, 0];          // g'ildirak ostidagi yer: old chap/o'ng, orqa chap/o'ng
 
   place(p: Pose, env: Env) {
@@ -47,19 +49,19 @@ export class Vehicle {
     for (let i = 0; i < n; i++) this.sub(p, env, rig, gas, turn, dt / n, working);
   }
   private sub(p: Pose, env: Env, rig: Rig, gas: number, turn: number, dt: number, working: boolean) {
-    const s = Math.sin(p.a), c = Math.cos(p.a), kind = env.surface(p.x, p.z), g = GROUND[kind], m = MASS + rig.mass;
+    const s = Math.sin(p.a), c = Math.cos(p.a), kind = env.surface(p.x, p.z), base = GROUND[kind], g = { roll: base.roll, grip: Math.min(0.98, base.grip * this.hold), top: base.top * this.fast }, m = MASS + rig.mass;
     this.surface = kind;
     // Pedal va rul bir zumda emas, yumshoq harakat qiladi
     this.gas += clamp(gas - this.gas, dt * 4.5);
-    const lock = 0.78 / (1 + Math.max(0, Math.abs(this.v) - 2) * 0.11), want = turn * lock;
-    this.steer += clamp(want - this.steer, dt * (turn === 0 || Math.sign(want) !== Math.sign(this.steer) ? 2.6 : 1.5));
+    const lock = 0.78 * Math.min(1.1, this.agile) / (1 + Math.max(0, Math.abs(this.v) - 2) * 0.11), want = turn * lock;
+    this.steer += clamp(want - this.steer, dt * this.agile * (turn === 0 || Math.sign(want) !== Math.sign(this.steer) ? 2.6 : 1.5));
 
     /* Bo'ylama kuchlar: dvigatel, tormoz, qarshilik, qiyalik */
-    const dir = Math.sign(this.v) || Math.sign(this.gas), braking = this.gas * this.v < -0.05, top = this.gas < 0 ? 4.2 : working ? 8.6 : g.top;
+    const dir = Math.sign(this.v) || Math.sign(this.gas), braking = this.gas * this.v < -0.05, top = this.gas < 0 ? 4.2 : working ? 8.6 * Math.min(1.35, Math.sqrt(this.power) * this.fast ** 0.5) : g.top;
     const grip = g.grip * m * G * 0.72;
     let f = 0;
     if (braking) f = -Math.sign(this.v) * Math.min(grip, m * 6.5) * Math.abs(this.gas);
-    else if (this.gas) { const lim = Math.max(0, Math.min(1, (top - Math.abs(this.v)) / 1.2)); f = this.gas * Math.min(POWER * this.tune / Math.max(2.4, Math.abs(this.v)), grip) * lim; }
+    else if (this.gas) { const lim = Math.max(0, Math.min(1, (top - Math.abs(this.v)) / 1.2)); f = this.gas * Math.min(POWER * this.tune * this.power / Math.max(2.4, Math.abs(this.v)), grip) * lim; }
     this.spin = !braking && this.gas ? Math.max(0, Math.abs(f) / grip - 0.72) * (kind === 'road' ? 0.6 : 2.4) : 0;   // g'ildirak joyida aylanib ketishi
     let res = m * G * g.roll + 1.1 * this.v * this.v * 4 + (working ? rig.drag : 0);
     if (!this.gas) res += m * 1.15;                                    // gaz qo'yib yuborilsa dvigatel sekinlatadi
@@ -89,7 +91,7 @@ export class Vehicle {
 
     /* To'qnashuv: traktor tanasi */
     for (const b of BODY) {
-      const h = env.hit(p.x + Math.sin(p.a) * b.z, p.z + Math.cos(p.a) * b.z, b.r); if (!h) continue;
+      const h = env.hit(p.x + Math.sin(p.a) * b.z, p.z + Math.cos(p.a) * b.z, b.r + (b.z ? 0 : this.fat)); if (!h) continue;
       p.x += h.nx * h.depth; p.z += h.nz * h.depth;
       const S = Math.sin(p.a), C = Math.cos(p.a), vx = S * this.v + C * this.u, vz = C * this.v - S * this.u, vn = vx * h.nx + vz * h.nz;
       if (vn < 0) {
@@ -101,7 +103,7 @@ export class Vehicle {
     /* To'qnashuv: arava. Yonidan tegsa buriladi, orqasidan tegsa traktorni to'xtatadi */
     const T = this.trail, S = Math.sin(T), C = Math.cos(T);
     for (const b of rig.body) {
-      const hx = p.x - Math.sin(p.a) * HITCH, hz = p.z - Math.cos(p.a) * HITCH, h = env.hit(hx + S * b.z + C * b.x, hz + C * b.z - S * b.x, b.r); if (!h) continue;
+      const hx = p.x - Math.sin(p.a) * HITCH, hz = p.z - Math.cos(p.a) * HITCH, h = env.hit(hx + S * b.z + C * b.x, hz + C * b.z - S * b.x, b.r, true); if (!h) continue;
       const along = h.nx * S + h.nz * C, side = h.nx * C - h.nz * S;
       this.trail += clamp(side * h.depth / Math.min(-1, b.z), 0.08);
       p.x += S * along * h.depth; p.z += C * along * h.depth;
@@ -109,7 +111,7 @@ export class Vehicle {
     }
 
     /* Dvigatel aylanishi va uzatmalar */
-    const gears = [0, 3.2, 6.4, 10, 15], sp = Math.abs(this.v); if (sp > gears[this.gear] * 0.97 && this.gear < 4) this.gear++; else if (this.gear > 1 && sp < gears[this.gear - 1] * 0.82) this.gear--;
+    const k = this.fast, gears = [0, 3.2 * k, 6.4 * k, 10 * k, 15 * k], sp = Math.abs(this.v); if (sp > gears[this.gear] * 0.97 && this.gear < 4) this.gear++; else if (this.gear > 1 && sp < gears[this.gear - 1] * 0.82) this.gear--;
     const r = Math.max(0.12 + Math.abs(this.gas) * 0.12, sp / gears[this.gear]) + this.spin * 0.12 + (working ? 0.1 : 0); this.rpm += (Math.min(1.1, r) - this.rpm) * Math.min(1, dt * 7);
 
     /* Osma: gavda prujinada tebranadi, tormozda burnini egadi, burilishda yonboshlaydi */

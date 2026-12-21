@@ -1,5 +1,5 @@
 // O'yin raqamlari: narx, vaqt, dalalar va binolar joyi. Masofa metrda, +x sharq, +z janub.
-export type CropId = 'beda' | 'bugdoy' | 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol';
+export type CropId = 'beda' | 'bugdoy' | 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' | 'pomidor' | 'tarvuz' | 'qovun' | 'karam';
 export type ToolId = 'harrow' | 'planter' | 'baler' | 'digger' | 'cart';
 
 /** by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
@@ -12,6 +12,10 @@ export const CROPS: Record<CropId, CropDef> = {
   piyoz: { name: 'Piyoz', grow: 50, price: 11, by: 'digger', per: 12, tint: 0xd98a4a },
   gul: { name: 'Gullar', grow: 45, price: 16, by: 'digger', per: 12, again: true, tint: 0xff6fa0 },
   olma: { name: 'Olma', grow: 60, price: 18, by: 'digger', per: 3, again: true, tint: 0xe5342a },
+  pomidor: { name: 'Pomidor', grow: 50, price: 14, by: 'digger', per: 12, tint: 0xe8402f },
+  tarvuz: { name: 'Tarvuz', grow: 70, price: 22, by: 'digger', per: 12, tint: 0x2f7d3a },
+  qovun: { name: 'Qovun', grow: 65, price: 20, by: 'digger', per: 12, tint: 0xf2c53d },
+  karam: { name: 'Karam', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xa9d06a },
   nihol: { name: 'Nihollar', grow: 60, price: 0, by: 'digger', per: 8, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
 };
 export const TOOLS: Record<ToolId, { name: string; hint: string; half: number }> = {
@@ -32,9 +36,10 @@ export const FIELDS: FieldDef[] = [
   { x: 66, z: 14, w: 40, h: 30, price: 600 },
   // Tomorqa: har bir ekinning o'z yeri
   yard(1, 0, 'sabzi'), yard(0, 0, 'kartoshka'), yard(1, 1, 'gul'), yard(0, 1, 'piyoz'), yard(1, 2, 'olma', { cw: 28 / 6, ch: 6 }), yard(0, 2, 'nihol'),
+  yard(1, 3, 'pomidor'), yard(0, 3, 'tarvuz'), yard(1, 4, 'qovun'), yard(0, 4, 'karam'),
 ];
 export const BIG = 5; // birinchi beshta — katta dala, qolgani tomorqa
-export const LANE = { x: -94, z0: 4, z1: 82, rows: [42, 62] };
+export const LANE = { x: -94, z0: 4, z1: 122, rows: [42, 62, 82, 102] };
 export const STORAGE = { x: -26, z: -20, r: 10 };
 export const MARKET = { x: 188, z: -9, r: 12 };
 /** Garaj sharqqa ochiq, ayvon janubga ochiq */
@@ -43,11 +48,31 @@ export const AYVON = { x: -80, z: -64, w: 30, h: 13 };
 export const VALLEY = 236;          // tog'lar shu radiusdan boshlanadi
 export const RULES = {
   coins: 20,
+  water: 100, waterEvery: 2, waterYard: 15, waterField: 30, dryIn: 45, // suv zaxirasi; sug'orilgan yer shuncha soniya nam turadi va 2 baravar tez o'sadi
   cartLoad: 8, pickRadius: 6,
   storage: 36, marketBonus: 1.5,
   treeCost: 10, treeGrow: 45,
   litterStart: 9, litterMax: 12, litterCoins: 3, litterRadius: 4.5, litterEvery: 30,
   wearPerMeter: 1 / 9000, wearPerHit: 0.012, fixCost: 10,
 };
+/** Do'kondagi traktorlar: kuch, tezlik, burilish va tishlashish — birinchisiga nisbatan */
+export interface TractorDef { name: string; price: number; about: string; power: number; top: number; turn: number; grip: number; paint: number }
+export const TRACTORS: TractorDef[] = [
+  { name: 'Karvon', price: 0, about: 'Ishonchli, har ishga yaraydi', power: 1, top: 1, turn: 1, grip: 1, paint: 0 },
+  { name: 'Chaqmoq', price: 300, about: 'Yengil va juda tez', power: 1.2, top: 1.35, turn: 1.15, grip: 1.05, paint: 3 },
+  { name: 'Polvon', price: 700, about: "Qo'sh g'ildirak, og'ir ishga", power: 1.7, top: 1.12, turn: 1, grip: 1.25, paint: 2 },
+  { name: 'Alpomish', price: 1500, about: "Zanjirli, eng kuchlisi", power: 2.4, top: 1.2, turn: 1.08, grip: 1.6, paint: 1 },
+];
+/** Vositalarning katta turi: keng ishlaydi, arava esa ko'proq oladi */
+export const BIGGER: Record<ToolId, { name: string; price: number; about: string }> = {
+  harrow: { name: 'Keng borona', price: 150, about: '10 metr kenglikda yumshatadi' },
+  planter: { name: 'Keng seyalka', price: 180, about: '10 metr kenglikda ekadi' },
+  baler: { name: 'Katta press', price: 260, about: '10 metr kenglikda presslaydi' },
+  digger: { name: "Keng yig'gich", price: 240, about: "10 metr kenglikda yig'adi" },
+  cart: { name: 'Katta arava', price: 200, about: '14 ta press yoki yashik sig\'adi' },
+};
+export const WIDE = 5, BIG_CART = 14;
 export const PAINTS = [0x0f9aa0, 0xc8321f, 0x2460b8, 0xe8811a, 0xe9b41c, 0x414a53];
+/** Simyog'ochlar: yo'l kirishlarini to'smasligi uchun ba'zilari surilgan */
+export const POLES_EW = [-210, -180, -150, -120, -84, -56, -28, 30, 68, 98, 122, 180, 210], POLES_NS = [-210, -180, -150, -120, -90, -62, -38, 30, 60, 90, 120, 150, 180, 210];
 export const riverX = (z: number) => 150 + Math.sin(z / 60) * 10;
