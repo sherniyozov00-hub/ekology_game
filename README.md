@@ -1,6 +1,6 @@
-# Ecostan
+# Toza ferma
 
-Ekologik strategiya-jumboq. O'yinchi figuralarni 8×8 maydonga joylab ekotizim quradi, keyin hudud qurg'oqchilik, qum bo'roni va smogga dosh berishi kerak.
+Ferma simulyatori: yer ekasiz, traktor bilan beda va somonni press qilasiz, g'aramxonadan sotasiz, pulga daraxt ekib, fermani kengaytirasiz. Yo'lda axlat tashlovchi, tutun va zahar to'kuvchilar uchraydi. O'yin ekologik madaniyatni matnsiz, harakat orqali o'rgatadi.
 
 ## Ishga tushirish
 
@@ -11,25 +11,24 @@ npm test         # o'yin qoidalari testlari
 npm run build    # dist/index.html, bitta tayyor fayl
 ```
 
+## O'yin nimani o'rgatadi
+
+| O'yindagi narsa | Ma'nosi |
+|---|---|
+| Ushlangan odam yaxshilanib, axlat teradi | Odam jazodan ko'ra yaxshi odat bilan o'zgaradi |
+| Axlat 4 rangli idishga tushadi, idish to'lsa foyda beradi | Saralash foydali |
+| Organik idish to'lsa, hamma ekin o'sadi | Kompost |
+| Daraxt tutunni yutadi va hosilni tezlashtiradi | Daraxt ekish hammaga foyda |
+| Yer ifloslansa, ferma xiralashadi, ekin quriydi | Ifloslanish oqibati |
+
 ## Fayllar
 
 | Fayl | Vazifasi |
 |---|---|
-| `src/config.ts` | Balans raqamlari va hududlar. O'yinni sozlash uchun shu fayl yetadi |
-| `src/engine.ts` | O'yin qoidalari: koloda, sinergiyalar, ofatlar, mukofot |
-| `src/tiles.ts` | Kataklar va belgilar rasmi (SVG) |
-| `src/main.ts` | Ekranlar va boshqaruv |
+| `src/config.ts` | Narx, vaqt, tezlik, darajalar. Balans uchun shu fayl yetadi |
+| `src/engine.ts` | O'yin qoidalari: ekin, traktor, sotish, buzg'unchilar |
+| `src/art.ts` | Barcha rasmlar (SVG) |
+| `src/main.ts` | Ekran, boshqaruv, tovush |
 | `test/engine.test.ts` | Qoidalar testlari |
 
-## Hujjatda ochiq qolgan joylar: vaqtincha qarorlar
-
-- 1-faza koloda tugaganda yoki o'yinchi "Sinovni boshlash"ni bosganda tugaydi.
-- Sinergiya atrofdagi 8 ta katakka ta'sir qiladi. Daryolar faqat yon tomondan ulanadi.
-- Havo qalqoni "Tozalash"ga berilgan energiyadan hosil bo'ladi.
-- Energiya har bosqich oldidan alohida taqsimlanadi: nasos, bo'ron, so'ng ishlab chiqarish va tozalash.
-- Bo'ron kuchi butun maydon kataklari soniga bog'liq. U yuqoridan pastga yuradi, har bir ustun alohida hisoblanadi.
-- Barcha raqamlar boshlang'ich taxmin, o'ynab ko'rib to'g'rilanadi.
-
-## Keyingi qadam
-
-Capacitor orqali Android ilovasi.
+Oldingi jumboq versiyasi (Ecostan) `ecostan-v1` branchida.
