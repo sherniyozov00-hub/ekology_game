@@ -15,14 +15,21 @@ npm run build    # dist papkasi: index.html va models.glb
 
 | Amal | Telefon | Kompyuter |
 |---|---|---|
-| Haydash | chapdagi aylana: 4 tomon va ular orasidagi qiyshiq yo'nalishlar | WASD yoki strelkalar |
-| Signal | aylana o'rtasi | H |
+| Burish | chapdagi rul (kabinada traktorning o'z ruli) | A, D yoki chap-o'ng strelka |
+| Gaz, tormoz va orqaga | o'ngdagi pedallar | W, S yoki strelkalar |
+| Signal | rul o'rtasi | H |
 | Kabina yoki tashqi ko'rinish | rul tugmasi | C |
 | Kamera | ekranni surish | sichqoncha bilan surish |
-| Vosita almashtirish | o'ngdagi tugmalar | 1, 2, 3, 4 |
+| Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–5 |
 | Beda yoki bug'doy tanlash | seyalkani yana bir bosish | 2 |
 | Nihol ekish | daraxt tugmasi | T |
-| Sotish, yer olish | sariq katta tugma | Space |
+| Sotish, yer olish, ta'mirlash | sariq katta tugma | Space |
+
+## Yerlar
+
+- **Katta dalalar:** beda va bug'doy. Press bilan yig'iladi.
+- **Tomorqa:** sabzi, kartoshka, piyoz, gul, olma, nihol. Har birining o'z yeri bor, yig'gich bilan yig'iladi va yashikka tushadi. Nihol yeri ekish uchun bepul nihol beradi.
+- **Garaj:** traktor kiradi, domkratda ko'tarilib ta'mirlanadi, rangi almashtiriladi. Yonidagi ayvonda ulanmagan aravalar turadi.
 
 ## Fayllar
 
@@ -33,6 +40,8 @@ npm run build    # dist papkasi: index.html va models.glb
 | `src/physics.ts` | Traktor fizikasi: dvigatel kuchi, tishlashish, osma, to'qnashuv, dumaloq presslar |
 | `src/world.ts` | Tog'lar, daryo, yo'llar, qishloq, daraxtlar joylashuvi |
 | `src/trees.ts` | Terak, chinor, majnuntol, o'rik, archa, buta va o't: kod bilan o'stiriladi |
+| `src/plants.ts` | Ekinlar, yashiklar, yer belgilari |
+| `src/garage.ts` | Garaj, asboblar, domkratlar, ayvon |
 | `src/tractorModel.ts` | Traktor modeli (o'zimizniki, kod bilan yasalgan) |
 | `src/actors.ts` | Traktor va aravalar ko'rinishi, ekin, presslar, chang |
 | `src/main.ts` | Ekran, boshqaruv, kamera, karta |

@@ -1,0 +1,100 @@
+// Garaj (asboblar, domkratlar, dastgoh) va aravalar turadigan ayvon.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { AYVON, GARAGE } from './config';
+import { box, group, solid, type Model, type Part } from './models';
+import { wheel } from './tractorModel';
+
+const cyl = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0, r2 = r) => solid(new THREE.CylinderGeometry(r, r2, h, 14).rotateX(rx).rotateZ(rz), c, x, y, z);
+const STEEL = 0xaab4bb, DARK = 0x2b3035, RED = 0xc93326, WOOD = 0xb98650;
+const at = (m: Part[], x: number, y: number, z: number, ry = 0, rz = 0, s = 1): Part[] => m.map(p => ({ ...p, geo: p.geo.clone().scale(s, s, s).rotateZ(rz).rotateY(ry).translate(x, y, z) }));
+
+/* ---------- Asboblar: devorga osiladigan holatda, z — devordan tashqariga ---------- */
+/** Gayka kaliti: bir uchi ochiq, bir uchi halqa */
+function spanner(L: number, c = STEEL): Part[] {
+  const jaw = new THREE.TorusGeometry(L * 0.1, L * 0.042, 6, 14, Math.PI * 1.45).rotateZ(Math.PI * 0.78);
+  return [box(L * 0.085, L * 0.72, 0.022, c), solid(jaw, c, 0, L * 0.45, 0), solid(new THREE.TorusGeometry(L * 0.075, L * 0.036, 6, 14), c, 0, -L * 0.43, 0)];
+}
+const hammer = (): Part[] => [box(0.05, 0.44, 0.04, WOOD, 0, -0.06, 0), box(0.2, 0.09, 0.08, DARK, 0.01, 0.18, 0)];
+const driver = (c: number): Part[] => [cyl(0.028, 0.16, c, 0, 0.12, 0), cyl(0.009, 0.24, STEEL, 0, -0.08, 0)];
+const pliers = (): Part[] => [...[-1, 1].map(s => ({ ...box(0.03, 0.26, 0.03, RED), geo: box(0.03, 0.26, 0.03, RED).geo.rotateZ(s * 0.2).translate(s * 0.045, -0.1, 0) })), box(0.07, 0.12, 0.03, STEEL, 0, 0.08, 0)];
+const saw = (): Part[] => [box(0.56, 0.1, 0.012, STEEL, 0.1, 0, 0), box(0.14, 0.18, 0.04, WOOD, -0.24, 0, 0)];
+/** Balon kaliti: xoch shaklida */
+const cross = (): Part[] => [cyl(0.018, 0.62, STEEL, 0, 0, 0, 0, 0.78), cyl(0.018, 0.62, STEEL, 0, 0, 0, 0, -0.78), ...[0.78, 2.35, 3.92, 5.5].map(a => cyl(0.034, 0.07, DARK, -Math.sin(a) * 0.3, Math.cos(a) * 0.3, 0, 0, a))];
+
+/* ---------- Domkratlar ---------- */
+/** Aravachali domkrat */
+export function trolleyJack(): Part[] {
+  const arm = box(0.18, 0.1, 0.95, RED); arm.geo.rotateX(-0.3).translate(0, 0.3, 0.05); const bar = cyl(0.028, 1.25, DARK, 0, 0, 0); bar.geo.rotateX(-0.75).translate(0, 0.72, -1.02);
+  return [box(0.1, 0.16, 1.25, RED, -0.2, 0.17, 0), box(0.1, 0.16, 1.25, RED, 0.2, 0.17, 0), box(0.5, 0.1, 0.16, 0x9c241a, 0, 0.18, -0.55), arm, cyl(0.12, 0.06, STEEL, 0, 0.47, 0.46), bar, cyl(0.04, 0.26, 0x15181a, 0, 1.24, -1.5, -0.75),
+    ...[-0.27, 0.27].flatMap(x => [cyl(0.1, 0.09, DARK, x, 0.1, 0.5, 0, Math.PI / 2), cyl(0.07, 0.08, DARK, x, 0.07, -0.55, 0, Math.PI / 2)])];
+}
+/** Uch oyoqli tirgak */
+export const jackStand = (): Part[] => { const p: Part[] = [cyl(0.05, 0.42, STEEL, 0, 0.42, 0), box(0.2, 0.05, 0.09, STEEL, 0, 0.64, 0)]; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78, l = box(0.05, 0.52, 0.05, 0xf0b51e); l.geo.rotateZ(0.42).rotateY(-a).translate(Math.cos(a) * 0.11, 0.24, Math.sin(a) * 0.11); p.push(l); } p.push(cyl(0.085, 0.2, 0xf0b51e, 0, 0.42, 0)); return p; };
+const barrel = (c: number): Part[] => [cyl(0.32, 0.95, c, 0, 0.48, 0), ...[0.06, 0.34, 0.62, 0.9].map(y => cyl(0.335, 0.035, 0x1f2428, 0, y, 0)), cyl(0.05, 0.05, STEEL, 0.15, 0.98, 0)];
+
+/** Hammasi (0,0) markazda, ochiq tomoni +x */
+function inside(): Part[] {
+  const { w, h } = GARAGE, X = -w / 2, Z = h / 2, p: Part[] = [];
+  // Devorlar: taxta va tunuka
+  p.push(box(0.2, 4.7, h, 0xd9cdb4, X, 2.35, 0), box(w, 4.7, 0.2, 0xd2c5aa, 0, 2.35, -Z), box(w, 4.7, 0.2, 0xd2c5aa, 0, 2.35, Z));
+  for (let z = -Z + 0.6; z < Z; z += 1.2) p.push(box(0.04, 4.6, 0.06, 0xbcae92, X + 0.12, 2.35, z)); for (let x = X + 0.6; x < -X; x += 1.2) for (const s of [-1, 1]) p.push(box(0.06, 4.6, 0.04, 0xbcae92, x, 2.35, s * (Z - 0.12)));
+  p.push(box(0.03, 1.1, h - 0.3, 0x3f7f86, X + 0.12, 0.55, 0)); for (const s of [-1, 1]) p.push(box(w - 0.3, 1.1, 0.03, 0x3f7f86, 0, 0.55, s * (Z - 0.12)));
+  // Pol, sariq chiziqlar, moy dog'lari
+  p.push(box(w, 0.08, h, 0x9ba0a2, 0, 0.05, 0)); for (const z of [-6.6, -0.6]) p.push(box(w - 2.6, 0.012, 0.12, 0xf0b51e, 0.6, 0.096, z)); p.push(box(0.12, 0.012, 6, 0xf0b51e, X + 1.9, 0.096, -3.6));
+  for (const [x, z, r] of [[1, -3.4, 0.8], [2.4, -4.4, 0.4], [-1, 4, 0.5]]) p.push(cyl(r, 0.008, 0x74797b, x, 0.097, z));
+  // Old ustunlar, to'sin, lavha
+  for (const z of [-Z, -0.3 + 0.3, Z]) p.push(box(0.34, 4.7, 0.34, 0x7a5230, -X, 2.35, z)); p.push(box(0.3, 0.4, h + 0.3, 0x7a5230, -X, 4.72, 0));
+  // Kalitlar devori
+  p.push(box(0.06, 2, 7.4, 0x5d8f55, X + 0.18, 2.75, 1.4)); for (const y of [1.78, 3.72]) p.push(box(0.09, 0.07, 7.5, 0x3c6338, X + 0.19, y, 1.4));
+  const hang = (m: Part[], y: number, z: number, tilt = 0) => p.push(...at(m, X + 0.26, y, z, Math.PI / 2, tilt), cyl(0.012, 0.09, DARK, X + 0.24, y + 0.2, z, 0, Math.PI / 2));
+  for (let i = 0; i < 10; i++) hang(spanner(0.94 - i * 0.055), 3.18, 4.75 - i * 0.44); for (let i = 0; i < 8; i++) hang(spanner(0.52 - i * 0.03, 0xc9d2d8), 2.28, 4.8 - i * 0.27);
+  hang(hammer(), 2.3, 2.35); hang(hammer(), 2.3, 2); hang(pliers(), 2.3, 1.62); hang(pliers(), 2.3, 1.34); [RED, 0xf0b51e, 0x2b72b8, 0x43a04a, 0xe8811a].forEach((c, i) => hang(driver(c), 2.32, 1 - i * 0.2)); hang(saw(), 2.32, -0.6); hang(cross(), 3.1, -0.3); hang(cross(), 3.1, -1.15); hang(saw(), 2.05, -1.5);
+  // Dastgoh, tiskhi, asboblar qutisi
+  p.push(box(1, 0.1, 6.6, WOOD, X + 0.7, 1.02, 1.6), box(0.9, 0.06, 6.2, 0x9a6a3c, X + 0.7, 0.35, 1.6)); for (const z of [-1.5, 1.6, 4.7]) for (const x of [0.32, 1.1]) p.push(box(0.1, 1, 0.1, 0x7a5230, X + x, 0.5, z));
+  p.push(box(0.26, 0.2, 0.22, 0x2b72b8, X + 0.95, 1.17, 3.9), box(0.12, 0.2, 0.3, 0x2b72b8, X + 1.12, 1.28, 3.9), box(0.1, 0.2, 0.3, STEEL, X + 0.92, 1.28, 3.9), cyl(0.02, 0.36, STEEL, X + 1.26, 1.24, 3.9));
+  p.push(box(0.36, 0.26, 0.7, RED, X + 0.62, 1.2, 0.4), box(0.05, 0.05, 0.4, DARK, X + 0.62, 1.4, 0.4), box(0.3, 0.2, 0.3, 0x43a04a, X + 0.5, 1.17, -0.7), cyl(0.07, 0.24, 0xf0b51e, X + 0.5, 1.19, 2.3), cyl(0.07, 0.24, 0x2b72b8, X + 0.5, 1.19, 2.55), cyl(0.09, 0.05, STEEL, X + 0.8, 1.1, 1.5));
+  p.push(...at(spanner(0.5), X + 0.85, 1.09, 2.95, 0.6, 0));
+  // Tortmali shkaf
+  p.push(box(0.75, 1.35, 1.2, RED, X + 0.55, 0.78, 6.1)); for (let i = 0; i < 5; i++) p.push(box(0.03, 0.2, 1.08, 0xdf4a3c, X + 0.94, 0.3 + i * 0.25, 6.1), box(0.05, 0.03, 0.7, STEEL, X + 0.97, 0.36 + i * 0.25, 6.1));
+  // Domkratlar va tirgaklar
+  p.push(...at(trolleyJack(), 1.6, 0.09, 2, -0.6), ...at(trolleyJack(), -0.6, 0.09, 6.4, 1.5), ...[[3.1, 1.1], [3.7, 1.5], [3.2, 2], [3.9, 2.3]].flatMap(([x, z]) => at(jackStand(), x, 0.09, z)));
+  // Shinalar, bochkalar, kompressor, motor ko'targich
+  p.push(...at(barrel(0x2b72b8), X + 0.7, 0.09, -7.3), ...at(barrel(0xc93326), X + 1.45, 0.09, -7.35), ...at(barrel(0x4a5158), X + 0.65, 0.09, -6.55));
+  p.push(cyl(0.36, 1.3, 0x2b72b8, 4.6, 0.62, 7, Math.PI / 2, Math.PI / 2), box(0.5, 0.4, 0.4, DARK, 4.4, 1.15, 7), cyl(0.16, 0.12, STEEL, 4.85, 1.15, 7, Math.PI / 2), cyl(0.1, 0.08, DARK, 4.1, 0.16, 6.7, Math.PI / 2), cyl(0.1, 0.08, DARK, 5.1, 0.16, 6.7, Math.PI / 2));
+  const boom = box(0.14, 0.16, 2.4, 0xe8811a); boom.geo.rotateX(-0.28).translate(-3, 2.6, 5); p.push(box(0.16, 2.3, 0.16, 0xe8811a, -3, 1.25, 6.1), box(0.12, 0.12, 2, 0xe8811a, -3.5, 0.2, 5.4), box(0.12, 0.12, 2, 0xe8811a, -2.5, 0.2, 5.4), box(1.1, 0.12, 0.14, 0xe8811a, -3, 0.2, 6.3), boom, cyl(0.014, 0.9, DARK, -3, 2.4, 3.95), box(0.1, 0.14, 0.1, RED, -3, 1.94, 3.95), box(0.6, 0.5, 0.75, 0x6a7279, -3, 1.55, 3.95), cyl(0.12, 0.6, 0x4a5158, -3, 1.9, 3.95, Math.PI / 2));
+  // Narvon, o't o'chirgich, shlang
+  for (const s of [-1, 1]) p.push(box(0.05, 3.4, 0.07, WOOD, 3 + s * 0.24, 1.75, -Z + 0.32)); for (let i = 0; i < 9; i++) p.push(box(0.5, 0.045, 0.05, WOOD, 3, 0.35 + i * 0.36, -Z + 0.32));
+  p.push(cyl(0.1, 0.45, 0xe23d2c, 5.6, 1.4, -Z + 0.25), solid(new THREE.TorusGeometry(0.34, 0.07, 8, 20), 0xe8811a, 0.5, 2.1, -Z + 0.2), solid(new THREE.TorusGeometry(0.24, 0.06, 8, 20), 0xe8811a, 0.5, 2.1, -Z + 0.24));
+  return p;
+}
+const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+const merged = (p: Part[]): Model => [{ geo: mergeGeometries(p.map(q => q.geo)), mat: p[0].mat, name: 'plain' }];
+function sign() {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const c = cv.getContext('2d')!; c.fillStyle = '#1f5a60'; c.fillRect(0, 0, 512, 96); c.strokeStyle = '#ffc42e'; c.lineWidth = 7; c.strokeRect(6, 6, 500, 84);
+  c.fillStyle = '#fff6df'; c.font = '700 58px Rubik, sans-serif'; c.textAlign = 'center'; c.fillText('GARAJ', 256, 69); for (const s of [-1, 1]) { c.save(); c.translate(256 + s * 176, 48); c.rotate(s * 0.7); c.strokeStyle = '#ffc42e'; c.lineWidth = 11; c.beginPath(); c.moveTo(0, 24); c.lineTo(0, -12); c.stroke(); c.lineWidth = 9; c.beginPath(); c.arc(0, -22, 12, Math.PI * 0.72, Math.PI * 2.28); c.stroke(); c.restore(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.2).rotateY(Math.PI / 2), new THREE.MeshLambertMaterial({ map: t }));
+}
+export function buildGarage(scene: THREE.Scene, wall: (x: number, z: number, w: number, d: number) => void) {
+  const g = new THREE.Group(), { w, h } = GARAGE; g.position.set(GARAGE.x, 0, GARAGE.z); g.add(group(merged(inside())));
+  const roof: Part[] = []; for (const s of [-1, 1]) { const r = box(w + 1.6, 0.14, h / 2 + 1, s < 0 ? 0x8f3b2a : 0xa3462f); r.geo.rotateX(s * 0.24).translate(0.3, 5.85, s * (h / 4 + 0.15)); roof.push(r); for (let i = 0; i < 12; i++) { const k = box(0.07, 0.07, h / 2 + 1, 0x7c3021); k.geo.rotateX(s * 0.24).translate(-7 + i * 1.32, 5.95, s * (h / 4 + 0.15)); roof.push(k); } }
+  for (const x of [-w / 2, 0, w / 2]) { roof.push(box(0.2, 0.24, h, 0x7a5230, x, 4.8, 0), box(0.2, 1.7, 0.2, 0x7a5230, x, 5.7, 0)); for (const s of [-1, 1]) { const k = box(0.16, 0.18, h / 2 + 0.3, 0x7a5230); k.geo.rotateX(s * 0.24).translate(x, 5.68, s * (h / 4 + 0.05)); roof.push(k); } } g.add(group(merged(roof)));
+  // Uzun lampalar
+  const lamps = merged([[-3.6, -3.6], [2.4, -3.6], [-3.6, 3.8], [2.4, 3.8]].map(([x, z]) => box(2.2, 0.07, 0.2, 0xfffbe6, x, 4.55, z)))[0]; g.add(new THREE.Mesh(lamps.geo, lampMat));
+  for (const [x, z, y, flat, R] of [[-5.9, 7.25, 0.42, 1, 0.98], [-5.9, 7.25, 1.05, 1, 0.98], [-4.2, 7.3, 0.36, 1, 0.7], [-4.2, 7.3, 0.86, 1, 0.7], [-4.2, 7.3, 1.36, 1, 0.7], [0.4, -7.55, 1.05, 0, 0.98]] as number[][]) { const o = group(wheel(R, R > 0.8 ? 0.62 : 0.48, 18, 1)); o.position.set(x, y, z); if (flat) o.rotation.z = Math.PI / 2; else o.rotation.set(0.16, Math.PI / 2, 0, 'XYZ'); g.add(o); }
+  const s = sign(); s.position.set(w / 2 + 0.2, 4.75, 0); g.add(s); scene.add(g);
+  const X = GARAGE.x, Z = GARAGE.z; wall(X - w / 2, Z, 0.15, h / 2); wall(X, Z - h / 2, w / 2, 0.15); wall(X, Z + h / 2, w / 2, 0.15); wall(X + w / 2, Z, 0.2, 0.2);
+  wall(X - w / 2 + 0.7, Z + 2.4, 0.6, 4.4); wall(X - 5, Z + 7, 1.9, 0.9); wall(X - 3, Z + 5, 0.9, 1.4); wall(X + 4.6, Z + 7, 0.8, 0.5); wall(X - 6, Z - 7, 0.9, 0.7); wall(X + 0.4, Z - 7.6, 1, 0.3); wall(X + 1.6, Z + 2, 0.7, 0.8); wall(X + 3.5, Z + 1.7, 0.6, 0.8);
+
+  /* Ayvon: old tomoni ochiq, ichkarisida aravalar qatori */
+  const a: Part[] = [], A = AYVON, bay = A.w / 4; a.push(box(A.w, 0.08, A.h, 0xb9ad95, 0, 0.04, 0));
+  for (let i = 0; i <= 4; i++) { const x = -A.w / 2 + i * bay; a.push(box(0.3, 5.2, 0.3, 0x7a5230, x, 2.6, A.h / 2 - 0.2), box(0.3, 4.2, 0.3, 0x7a5230, x, 2.1, -A.h / 2 + 0.2)); const k = box(0.18, 0.24, A.h + 0.6, 0x7a5230); k.geo.rotateX(-0.078).translate(x, 4.75, 0); a.push(k); if (i < 4) a.push(box(0.1, 0.012, A.h - 6, 0xf4f1e6, x + bay, 0.09, 2.6)); }
+  a.push(box(A.w + 0.4, 0.26, 0.26, 0x7a5230, 0, 5.2, A.h / 2 - 0.2), box(A.w, 3.6, 0.1, 0xc19a68, 0, 1.8, -A.h / 2 + 0.05)); for (let x = -A.w / 2 + 0.5; x < A.w / 2; x += 1) a.push(box(0.05, 3.6, 0.06, 0xa07c4e, x, 1.8, -A.h / 2 + 0.12));
+  const top = box(A.w + 1.4, 0.12, A.h + 1.4, 0x3c86ae); top.geo.rotateX(-0.078).translate(0, 4.95, 0); a.push(top); for (let x = -A.w / 2 - 0.4; x <= A.w / 2 + 0.4; x += 1.1) { const k = box(0.08, 0.06, A.h + 1.4, 0x2f6f93); k.geo.rotateX(-0.078).translate(x, 5.03, 0); a.push(k); }
+  const y = group(merged(a)); y.position.set(A.x, 0, A.z); scene.add(y);
+  wall(A.x, A.z - A.h / 2, A.w / 2, 0.15); for (let i = 0; i <= 4; i++) wall(A.x - A.w / 2 + i * bay, A.z + A.h / 2 - 0.2, 0.16, 0.16); wall(A.x, A.z - A.h / 2 + 2.6, A.w / 2, 2.6);
+  return { slot: (i: number): [number, number] => [A.x - A.w / 2 + bay * (i + 0.5), A.z - A.h / 2] };
+}
+/** Tom ostida kamera pastga tushadi */
+export const roofed = (x: number, z: number, m = 0) => (Math.abs(x - GARAGE.x) < GARAGE.w / 2 + m && Math.abs(z - GARAGE.z) < GARAGE.h / 2 + m) || (Math.abs(x - AYVON.x) < AYVON.w / 2 + m && Math.abs(z - AYVON.z) < AYVON.h / 2 + m);
+export const inGarage = (x: number, z: number) => Math.abs(x - GARAGE.x) < GARAGE.w / 2 && Math.abs(z - GARAGE.z) < GARAGE.h / 2;

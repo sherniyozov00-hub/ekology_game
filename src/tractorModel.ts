@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { solid, type Model, type Part } from './models';
 
-const PAINT = 0x0f9aa0, PAINT2 = 0x0b6f78, DARK = 0x24282c, STEEL = 0x596069, LIGHT = 0xeceee8, RIM = 0xf3eee0, AMBER = 0xff9a1f;
-const paint = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9aa7ad, shininess: 70 });
+const PAINT = 0xffffff, PAINT2 = 0xb2b9ba, DARK = 0x24282c, STEEL = 0x596069, LIGHT = 0xeceee8, RIM = 0xf3eee0, AMBER = 0xff9a1f;
+export const paint = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9aa7ad, shininess: 70, color: 0x0f9aa0 });
+const trim = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 50 });
 const dull = new THREE.MeshLambertMaterial({ vertexColors: true });
 const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const glass = new THREE.MeshPhongMaterial({ color: 0x4f7f92, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
@@ -38,7 +39,7 @@ const RIMMAT = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x777
 export const WHEELS = { rear: { R: 0.98, W: 0.62, x: 1.0, z: 0, lugs: 20 }, front: { R: 0.7, W: 0.48, x: 0.95, z: 2.78, lugs: 17 } };
 
 export function tractorBody(): Model {
-  const P: Part[] = [], D: Part[] = [], L: Part[] = [], G: THREE.BufferGeometry[] = [];
+  const P: Part[] = [], W: Part[] = [], D: Part[] = [], L: Part[] = [], G: THREE.BufferGeometry[] = [];
   // Rama, uzatma qutisi, old o'q
   D.push(side([[-0.75, 0.62], [-0.75, 1.25], [0.9, 1.3], [3.3, 1.12], [3.42, 0.75], [2.2, 0.62]], 0.62, DARK, 0.04));
   D.push(rod(0.17, 1.6, STEEL, 0, 0.98, 0, 0, Math.PI / 2), box(1.5, 0.2, 0.26, STEEL, 0, 0.7, 2.78), rod(0.11, 1.7, DARK, 0, 0.7, 2.78, 0, Math.PI / 2));
@@ -53,7 +54,7 @@ export function tractorBody(): Model {
   for (const s of [-1, 1]) {
     D.push(side([[1.55, 1.36], [1.62, 1.72], [2.55, 1.66], [2.86, 1.3], [2.3, 1.3]], 0.03, 0x1a1d20, 0.005, s * 0.462));                // yon panjara
     for (let i = 0; i < 6; i++) D.push(box(0.02, 0.24, 0.035, STEEL, s * 0.482, 1.51, 1.76 + i * 0.13));
-    P.push(side([[2.62, 1.66], [2.98, 1.6], [3.3, 1.28], [3.16, 1.25], [2.86, 1.52]], 0.03, LIGHT, 0.006, s * 0.463));                 // bezak chizig'i
+    W.push(side([[2.62, 1.66], [2.98, 1.6], [3.3, 1.28], [3.16, 1.25], [2.86, 1.52]], 0.03, LIGHT, 0.006, s * 0.463));                 // bezak chizig'i
     L.push(side([[3.28, 1.58], [3.44, 1.5], [3.5, 1.36], [3.42, 1.38], [3.3, 1.48]], 0.12, 0xfdfbe8, 0.02, s * 0.385));                 // faralar
     L.push(box(0.16, 0.06, 0.03, 0xfff3c4, s * 0.24, 1.2, 3.5));
   }
@@ -69,7 +70,7 @@ export function tractorBody(): Model {
   quad([-A.x0, A.y0, A.fz], [A.x0, A.y0, A.fz], [A.x1, A.y1, A.fzt], [-A.x1, A.y1, A.fzt]); quad([A.x0, 1.9, A.bz], [-A.x0, 1.9, A.bz], [-A.x1, A.y1, A.bzt], [A.x1, A.y1, A.bzt]);
   for (const s of [-1, 1]) quad([s * A.x0, A.y0, A.fz], [s * A.x0, A.y0, A.bz], [s * A.x1, A.y1, A.bzt], [s * A.x1, A.y1, A.fzt]);
   P.push(side([[-0.55, 1.42], [-0.58, 1.9], [-0.5, 1.9], [-0.45, 1.42]], 1.5, PAINT2, 0.02));
-  P.push(side([[-0.82, 2.86], [-0.84, 2.98], [-0.7, 3.09], [0.7, 3.1], [1.02, 3.0], [1.08, 2.9], [0.98, 2.85]], 1.62, LIGHT, 0.08));
+  W.push(side([[-0.82, 2.86], [-0.84, 2.98], [-0.7, 3.09], [0.7, 3.1], [1.02, 3.0], [1.08, 2.9], [0.98, 2.85]], 1.62, LIGHT, 0.08));
   P.push(side([[-0.5, 3.09], [-0.4, 3.15], [0.4, 3.15], [0.52, 3.09]], 0.9, PAINT, 0.03));
   for (const s of [-1, 1]) for (const x of [0.32, 0.6]) { L.push(box(0.17, 0.075, 0.03, 0xfdfbe8, s * x, 2.94, 1.075)); L.push(box(0.17, 0.075, 0.03, 0xfdfbe8, s * x, 2.94, -0.845)); }
   L.push(rod(0.07, 0.14, AMBER, -0.6, 3.17, -0.45)); D.push(rod(0.08, 0.04, DARK, -0.6, 3.1, -0.45));
@@ -96,14 +97,14 @@ export function tractorBody(): Model {
   // Orqa osma
   D.push(box(0.5, 0.1, 0.35, STEEL, 0, 0.72, -0.98), rod(0.05, 0.3, STEEL, 0, 0.78, -1.12)); for (const s of [-1, 1]) D.push(solid(new THREE.BoxGeometry(0.07, 0.07, 0.75).rotateX(0.12), 0x343a40, s * 0.36, 0.78, -0.95), rod(0.035, 0.6, STEEL, s * 0.36, 1.08, -0.86));
   const gl = mergeGeometries(G);
-  return [one(P, paint), one(D, dull), one(L, lamp), { geo: gl, mat: glass, name: 'oyna' }];
+  return [one(P, paint), one(W, trim), one(D, dull), one(L, lamp), { geo: gl, mat: glass, name: 'oyna' }];
 }
 
 /** Rul alohida: buralganda aylanadi */
 export function steeringWheel(): Model {
-  const p = [solid(new THREE.TorusGeometry(0.19, 0.018, 8, 28), 0x191c1f), solid(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 14).rotateX(Math.PI / 2), 0x2a2f34)];
-  for (const a of [0, 2.1, 4.2]) p.push(solid(new THREE.BoxGeometry(0.028, 0.18, 0.014).translate(0, 0.095, 0).rotateZ(a + Math.PI), 0x2a2f34));
-  p.push(solid(new THREE.SphereGeometry(0.024, 10, 8), 0x0d0f10, -0.15, 0.12, -0.035)); return [one(p, dull)];
+  const p = [solid(new THREE.TorusGeometry(0.23, 0.02, 8, 32), 0x191c1f), solid(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 14).rotateX(Math.PI / 2), 0x2a2f34)];
+  for (const a of [0, 2.1, 4.2]) p.push(solid(new THREE.BoxGeometry(0.034, 0.22, 0.014).translate(0, 0.115, 0).rotateZ(a + Math.PI), 0x2a2f34));
+  p.push(solid(new THREE.SphereGeometry(0.024, 10, 8), 0x0d0f10, -0.18, 0.145, -0.035)); return [one(p, dull)];
 }
 /** Haydovchi: kabina ichidan qaralganda yashiriladi */
 export function driver(): Model {

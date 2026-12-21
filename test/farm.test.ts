@@ -1,38 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { CROPS, FIELDS, RULES, STORAGE } from '../src/config';
-import { cellPos, fieldAt, grow, nature, newFarm, nextTask, work, type Farm } from '../src/farm';
+import { BIG, CROPS, FIELDS, STORAGE, RULES, type ToolId } from '../src/config';
+import { cellAt, cellPos, fieldAt, grow, nature, newFarm, nextTask, upgrade, work, type Farm } from '../src/farm';
 
-/** Dalani boshidan oxirigacha yo'l-yo'l qilib o'tadi */
-const sweep = (fm: Farm, k = 0) => { const d = FIELDS[k]; let bales = 0; for (let z = d.z + 2.5; z < d.z + d.h + 2; z += 5) for (let x = d.x; x <= d.x + d.w; x += 0.5) if (work(fm, x, z, Math.PI / 2, 2.9).bale) bales++; return bales; };
+/** Yerni boshidan oxirigacha yo'l-yo'l qilib o'tadi */
+const sweep = (fm: Farm, k: number, tool: ToolId) => { fm.tool = tool; const d = FIELDS[k], before = fm.bales.length; for (let z = d.z + 3; z < d.z + d.h + 2; z += 6) for (let x = d.x - 1; x <= d.x + d.w + 1; x += 0.4) work(fm, x, z, Math.PI / 2, 3.5); return fm.bales.length - before; };
+const K = (c: string) => FIELDS.findIndex(f => f.crop === c);
 
-describe('dala', () => {
-  it('pishgan beda press bo\'ladi va qayta o\'sadi', () => {
-    const fm = newFarm(), n = fm.fields[0].s.length, b = sweep(fm);
-    expect(b).toBe(Math.floor(n / RULES.cellsPerBale)); expect(fm.bales.every(x => x.c === 'beda')).toBe(true);
+describe('katta dala', () => {
+  it("pishgan beda press bo'ladi va qayta o'sadi", () => {
+    const fm = newFarm(), n = fm.fields[0].s.length; expect(sweep(fm, 0, 'baler')).toBe(Math.floor(n / CROPS.beda.per));
     expect(fm.fields[0].s.every(s => s === 2)).toBe(true); grow(fm, CROPS.beda.grow * 1.3); expect(fm.fields[0].g.every(g => g === 1)).toBe(true);
   });
   it("borona, seyalka, press: bug'doydan somon chiqadi", () => {
-    const fm = newFarm(); fm.fields[1].own = true;
-    fm.tool = 'planter'; sweep(fm, 1); expect(fm.fields[1].s.every(s => s === 0)).toBe(true);
-    fm.tool = 'harrow'; sweep(fm, 1); expect(fm.fields[1].s.every(s => s === 1)).toBe(true);
-    fm.tool = 'planter'; sweep(fm, 1); expect(fm.fields[1].s.every(s => s === 2)).toBe(true);
-    fm.tool = 'baler'; expect(sweep(fm, 1)).toBe(0); grow(fm, CROPS.bugdoy.grow * 1.3); expect(sweep(fm, 1)).toBeGreaterThan(8);
-    expect(fm.bales[0].c).toBe('bugdoy'); expect(fm.fields[1].s.every(s => s === 0)).toBe(true);
+    const fm = newFarm(); fm.fields[1].own = true; sweep(fm, 1, 'planter'); expect(fm.fields[1].s.every(s => s === 0)).toBe(true);
+    sweep(fm, 1, 'harrow'); sweep(fm, 1, 'planter'); expect(fm.fields[1].s.every(s => s === 2)).toBe(true); expect(sweep(fm, 1, 'baler')).toBe(0);
+    grow(fm, CROPS.bugdoy.grow * 1.3); expect(sweep(fm, 1, 'baler')).toBeGreaterThan(8); expect(fm.bales.at(-1)!.c).toBe('bugdoy');
   });
-  it("sotib olinmagan yerda ishlab bo'lmaydi, pishayotgan ekin boronaga chidaydi", () => {
-    const fm = newFarm(); fm.tool = 'harrow'; sweep(fm, 1); expect(fm.fields[1].s.every(s => s === 0)).toBe(true);
-    sweep(fm, 0); expect(fm.fields[0].s.every(s => s === 2)).toBe(true);
-  });
-  it('katak joyi dala ichida', () => { FIELDS.forEach((_, k) => { const [x, z] = cellPos(k, 7); expect(fieldAt(x, z)).toBe(k); }); });
+  it("sotib olinmagan yerda ishlab bo'lmaydi", () => { const fm = newFarm(); sweep(fm, 1, 'harrow'); expect(fm.fields[1].s.every(s => s === 0)).toBe(true); });
 });
-describe('maslahat va tabiat', () => {
+describe('tomorqa', () => {
+  it("har bir ekinning o'z yeri bor va ular ustma-ust tushmaydi", () => {
+    for (const c of ['sabzi', 'kartoshka', 'piyoz', 'gul', 'olma', 'nihol']) expect(K(c), c).toBeGreaterThanOrEqual(BIG);
+    FIELDS.forEach((a, i) => FIELDS.forEach((b, j) => { if (i < j) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.z + a.h <= b.z || b.z + b.h <= a.z).toBe(true); }));
+  });
+  it("sabzi yashikka yig'iladi, so'ng yana yumshatib ekiladi", () => {
+    const fm = newFarm(), k = K('sabzi'); expect(sweep(fm, k, 'baler')).toBe(0); expect(sweep(fm, k, 'digger')).toBe(7); expect(fm.bales.every(b => b.box && b.c === 'sabzi')).toBe(true);
+    expect(fm.fields[k].s.every(s => s === 0)).toBe(true); sweep(fm, k, 'harrow'); sweep(fm, k, 'planter'); expect(fm.fields[k].c.every(c => c === 'sabzi')).toBe(true);
+  });
+  it("olma bog'i haydab tashlanmaydi, hosili qayta pishadi", () => {
+    const fm = newFarm(), k = K('olma'); expect(fm.fields[k].s).toHaveLength(12); expect(sweep(fm, k, 'digger')).toBe(4); sweep(fm, k, 'harrow'); expect(fm.fields[k].s.every(s => s === 2)).toBe(true);
+  });
+  it('nihol yeri ekish uchun nihol beradi', () => { const fm = newFarm(), k = K('nihol'); fm.fields[k].g.fill(1); expect(sweep(fm, k, 'digger')).toBe(0); expect(fm.saplings).toBe(10); });
+  it('katak joyi teskarisiga ham mos', () => { FIELDS.forEach((_, k) => { const [x, z] = cellPos(k, 7); expect(fieldAt(x, z)).toBe(k); expect(cellAt(k, x, z)).toBe(7); }); });
+});
+describe('maslahat, tabiat, saqlash', () => {
   it("press → arava → g'aramxona tartibida yetaklaydi", () => {
-    const fm = newFarm(); expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'baler', kind: 'work' });
-    sweep(fm); expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'cart', kind: 'bale' });
+    const fm = newFarm(); expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'baler' }); sweep(fm, 0, 'baler'); expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'cart', kind: 'bale' });
     fm.cart = Array(RULES.cartLoad).fill('beda'); expect(nextTask(fm, STORAGE)).toMatchObject({ kind: 'store' });
   });
-  it('axlat tabiatni kamaytiradi, daraxt oshiradi', () => {
-    const fm = newFarm(), a = nature(fm); fm.litter = [{ x: 0, z: 0, rot: 0 }]; expect(nature(fm)).toBeLessThan(a);
-    fm.litter = []; fm.trees = [{ x: 0, z: 0, g: 1, kind: 0 }]; expect(nature(fm)).toBeGreaterThan(a);
+  it("axlat tabiatni kamaytiradi, daraxt oshiradi", () => { const fm = newFarm(), a = nature(fm); fm.litter = [{ x: 0, z: 0, rot: 0 }]; expect(nature(fm)).toBeLessThan(a); fm.litter = []; fm.trees = [{ x: 0, z: 0, g: 1, kind: 0 }]; expect(nature(fm)).toBeGreaterThan(a); });
+  it("eski saqlangan o'yin yo'qolmaydi, yangi yerlar qo'shiladi", () => {
+    const now = newFarm(), old = { coins: 345, fields: now.fields.slice(0, 5).map(f => ({ ...f, own: true })), bales: [], cart: [], store: [], trees: [], litter: [], tool: 'cart' as const }, fm = upgrade(old);
+    expect(fm.coins).toBe(345); expect(fm.fields).toHaveLength(FIELDS.length); expect(fm.fields[4].own).toBe(true); expect(fm.saplings).toBe(0); expect(fm.fields[K('gul')].own).toBe(true);
   });
 });

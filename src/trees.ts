@@ -14,14 +14,14 @@ export const blow = (t: number, inside: boolean) => { wind.value = t; clear.valu
 
 /* ---------- Barg va po'stloq rasmlari ---------- */
 /** Shaffof joylarini ham barg rangiga bo'yaydi, aks holda chetlari qorayib ko'rinadi */
-function leafTexture(cv: HTMLCanvasElement, fill: [number, number, number]) {
+export function leafTexture(cv: HTMLCanvasElement, fill: [number, number, number]) {
   const im = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height), d = im.data, w = cv.width, h = cv.height, out = new Uint8Array(d.length);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((h - 1 - y) * w + x) * 4, k = d[a + 3]; for (let c = 0; c < 3; c++) out[b + c] = k > 110 ? d[a + c] : fill[c] * 0.62; out[b + 3] = k; }
   const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
   return t;
 }
-const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-function leaf(c: CanvasRenderingContext2D, x: number, y: number, a: number, len: number, wide: number, hue: number, sat: number, lum: number) {
+export const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+export function leaf(c: CanvasRenderingContext2D, x: number, y: number, a: number, len: number, wide: number, hue: number, sat: number, lum: number) {
   c.save(); c.translate(x, y); c.rotate(a);
   const g = c.createLinearGradient(0, -wide, 0, wide); g.addColorStop(0, `hsl(${hue} ${sat}% ${lum + 7}%)`); g.addColorStop(0.5, `hsl(${hue} ${sat}% ${lum}%)`); g.addColorStop(1, `hsl(${hue + 4} ${sat}% ${lum - 7}%)`);
   c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * 0.35, -wide, len, 0); c.quadraticCurveTo(len * 0.35, wide, 0, 0); c.fill();
@@ -146,10 +146,10 @@ const LOOK: Record<Species, { near: number; seeds: number[]; tint: [number, numb
 export const TRUNK: Record<Species, number> = { terak: 0.32, chinor: 0.5, tol: 0.5, orik: 0.24, archa: 0.34, buta: 0 };
 
 /* ---------- Materiallar ---------- */
-function leafMaterial(map: THREE.Texture, sway: number) {
+export function leafMaterial(map: THREE.Texture, sway: number, fade = true) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
   m.onBeforeCompile = s => {
-    s.uniforms.uTime = wind; s.uniforms.uClear = clear;
+    s.uniforms.uTime = wind; s.uniforms.uClear = fade ? clear : { value: new THREE.Vector2(0.1, 0.3) };
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       float ph = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .17, hg = max(0., position.y) * .1;
@@ -162,6 +162,7 @@ function leafMaterial(map: THREE.Texture, sway: number) {
       .replace('#include <map_fragment>', `#include <map_fragment>
       float gone = smoothstep(uClear.x, uClear.y, length(vViewPosition)); if (gone < .999 && gone < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;`);
   };
+  m.customProgramCacheKey = () => `barg${sway}`;
   return m;
 }
 const far = (map: THREE.Texture, light: { value: THREE.Color }, fog: THREE.Fog) => new THREE.ShaderMaterial({
@@ -233,7 +234,7 @@ export class Grass {
   constructor(scene: THREE.Scene, private height: (x: number, z: number) => number, private ok: (x: number, z: number) => boolean) {
     const cv = canvas(128, 128), c = cv.getContext('2d')!, r = rng(31);
     for (let i = 0; i < 46; i++) { const x = 8 + r() * 112, h = 50 + r() * 72, b = (r() - 0.5) * 44; c.strokeStyle = `hsl(${78 + r() * 24} ${42 + r() * 14}% ${27 + r() * 22}%)`; c.lineWidth = 2 + r() * 2.4; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x + b * 0.2, 128 - h * 0.6, x + b, 128 - h); c.stroke(); }
-    const m = leafMaterial(leafTexture(cv, [86, 124, 48]), 1.4), quads = [0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a)), g = mergeGeometries(quads), nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0);
+    const m = leafMaterial(leafTexture(cv, [86, 124, 48]), 1.4, false), quads = [0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a)), g = mergeGeometries(quads), nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0);
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(k * 3).fill(1), 3));
     const N = 1700; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
     for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: 0.55 + r() * 0.75, r: r() * 6 }); this.mesh.setColorAt(i, new THREE.Color().setHSL(0.24 + r() * 0.04, 0.32, 0.78 + r() * 0.2)); }

@@ -24,7 +24,7 @@ export class Vehicle {
   v = 0; u = 0; w = 0;            // bo'ylama, yon tezlik va burilish tezligi
   steer = 0; trail = 0; gas = 0;
   y = 0; vy = 0; pitch = 0; vp = 0; roll = 0; vr = 0;   // osma holati
-  ax = 0; spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
+  tune = 1; ax = 0; spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
   wheels = [0, 0, 0, 0];          // g'ildirak ostidagi yer: old chap/o'ng, orqa chap/o'ng
 
   place(p: Pose, env: Env) {
@@ -59,7 +59,7 @@ export class Vehicle {
     const grip = g.grip * m * G * 0.72;
     let f = 0;
     if (braking) f = -Math.sign(this.v) * Math.min(grip, m * 6.5) * Math.abs(this.gas);
-    else if (this.gas) { const lim = Math.max(0, Math.min(1, (top - Math.abs(this.v)) / 1.2)); f = this.gas * Math.min(POWER / Math.max(2.4, Math.abs(this.v)), grip) * lim; }
+    else if (this.gas) { const lim = Math.max(0, Math.min(1, (top - Math.abs(this.v)) / 1.2)); f = this.gas * Math.min(POWER * this.tune / Math.max(2.4, Math.abs(this.v)), grip) * lim; }
     this.spin = !braking && this.gas ? Math.max(0, Math.abs(f) / grip - 0.72) * (kind === 'road' ? 0.6 : 2.4) : 0;   // g'ildirak joyida aylanib ketishi
     let res = m * G * g.roll + 1.1 * this.v * this.v * 4 + (working ? rig.drag : 0);
     if (!this.gas) res += m * 1.15;                                    // gaz qo'yib yuborilsa dvigatel sekinlatadi
@@ -122,8 +122,8 @@ export class Vehicle {
   private bump(v: number) { if (v > 0.6) { this.bang = Math.max(this.bang, v); this.vp -= Math.sign(this.v) * Math.min(0.9, v * 0.12); this.vy += Math.min(0.8, v * 0.08); } }
 }
 
-/* ---------- Dumaloq press: o'qi bo'ylab sirpanmaydi, ko'ndalangiga dumalaydi ---------- */
-export interface Roller { x: number; z: number; rot: number; y?: number; vy?: number; vx?: number; vz?: number; turn?: number }
+/* ---------- Dumaloq press o'qiga ko'ndalang dumalaydi, yashik (box) faqat sirpanadi ---------- */
+export interface Roller { x: number; z: number; rot: number; y?: number; vy?: number; vx?: number; vz?: number; turn?: number; box?: boolean }
 export const BALE_R = 0.75;
 export function stepBale(b: Roller, env: Env, dt: number, pushers: { x: number; z: number; r: number; vx: number; vz: number }[]): boolean {
   b.vx ??= 0; b.vz ??= 0; b.vy ??= 0; b.turn ??= 0; b.y ??= env.height(b.x, b.z);
@@ -135,9 +135,9 @@ export function stepBale(b: Roller, env: Env, dt: number, pushers: { x: number; 
   const g = env.height(b.x, b.z), fx = Math.sin(b.rot), fz = Math.cos(b.rot);
   let roll = b.vx * fx + b.vz * fz, slip = b.vx * fz - b.vz * fx;
   const air = b.y > g + 0.02;
-  if (air) b.vy -= G * dt; else { const e = 0.5, tilt = (env.height(b.x + fx * e, b.z + fz * e) - env.height(b.x - fx * e, b.z - fz * e)) / (2 * e); if (Math.abs(tilt) > 0.09) roll -= tilt * G * 0.6 * dt; roll -= Math.sign(roll) * Math.min(Math.abs(roll), 1.1 * dt); slip -= Math.sign(slip) * Math.min(Math.abs(slip), 6 * dt); }
+  if (air) b.vy -= G * dt; else { const e = 0.5, tilt = (env.height(b.x + fx * e, b.z + fz * e) - env.height(b.x - fx * e, b.z - fz * e)) / (2 * e); if (!b.box && Math.abs(tilt) > 0.09) roll -= tilt * G * 0.6 * dt; roll -= Math.sign(roll) * Math.min(Math.abs(roll), (b.box ? 6 : 1.1) * dt); slip -= Math.sign(slip) * Math.min(Math.abs(slip), 6 * dt); }
   b.y += b.vy * dt; if (b.y <= g) { b.y = g; b.vy = b.vy < -0.8 ? -b.vy * 0.28 : 0; }
-  b.turn += roll / BALE_R * dt; b.vx = fx * roll + fz * slip; b.vz = fz * roll - fx * slip;
+  if (!b.box) b.turn += roll / BALE_R * dt; b.vx = fx * roll + fz * slip; b.vz = fz * roll - fx * slip;
   const x = b.x + b.vx * dt, z = b.z + b.vz * dt; if (env.allowed(x, z)) { b.x = x; b.z = z; } else b.vx = b.vz = 0;
   const h = env.hit(b.x, b.z, 0.8); if (h) { b.x += h.nx * h.depth; b.z += h.nz * h.depth; const vn = b.vx * h.nx + b.vz * h.nz; if (vn < 0) { b.vx -= h.nx * vn * 1.3; b.vz -= h.nz * vn * 1.3; } }
   return air || Math.abs(roll) + Math.abs(slip) > 0.01 || b.vy !== 0;
