@@ -1,34 +1,37 @@
-# Toza ferma
+# Toza ferma 3D
 
-Ferma simulyatori: yer ekasiz, traktor bilan beda va somonni press qilasiz, g'aramxonadan sotasiz, pulga daraxt ekib, fermani kengaytirasiz. Yo'lda axlat tashlovchi, tutun va zahar to'kuvchilar uchraydi. O'yin ekologik madaniyatni matnsiz, harakat orqali o'rgatadi.
+Three.js'dagi ferma simulyatori. Tog'lar o'ragan vodiyda traktor haydab yer yumshatasiz, ekasiz, beda va somonni press qilasiz, g'aramlaysiz, sotasiz, yangi yer olasiz, daraxt ekasiz. Yo'lda axlat tashlovchilar uchraydi: signal chalsangiz, ular yaxshilanib, axlatni o'zi terib beradi.
 
 ## Ishga tushirish
 
 ```bash
 npm install
 npm run dev      # brauzerda ochish
-npm test         # o'yin qoidalari testlari
-npm run build    # dist/index.html, bitta tayyor fayl
+npm test         # ferma qoidalari testlari
+npm run build    # dist papkasi: index.html va models.glb
 ```
 
-## O'yin nimani o'rgatadi
+## Boshqaruv
 
-| O'yindagi narsa | Ma'nosi |
-|---|---|
-| Ushlangan odam yaxshilanib, axlat teradi | Odam jazodan ko'ra yaxshi odat bilan o'zgaradi |
-| Axlat 4 rangli idishga tushadi, idish to'lsa foyda beradi | Saralash foydali |
-| Organik idish to'lsa, hamma ekin o'sadi | Kompost |
-| Daraxt tutunni yutadi va hosilni tezlashtiradi | Daraxt ekish hammaga foyda |
-| Yer ifloslansa, ferma xiralashadi, ekin quriydi | Ifloslanish oqibati |
+| Amal | Telefon | Kompyuter |
+|---|---|---|
+| Haydash | chapdagi joystik | WASD yoki strelkalar |
+| Kamera | ekranni surish | sichqoncha bilan surish |
+| Vosita almashtirish | o'ngdagi tugmalar | 1, 2, 3, 4 |
+| Beda yoki bug'doy tanlash | seyalkani yana bir bosish | 2 |
+| Nihol ekish / signal | tugmalar | T / H |
+| Sotish, yer olish | sariq katta tugma | Space |
 
 ## Fayllar
 
 | Fayl | Vazifasi |
 |---|---|
-| `src/config.ts` | Narx, vaqt, tezlik, darajalar. Balans uchun shu fayl yetadi |
-| `src/engine.ts` | O'yin qoidalari: ekin, traktor, sotish, buzg'unchilar |
-| `src/art.ts` | Barcha rasmlar (SVG) |
-| `src/main.ts` | Ekran, boshqaruv, tovush |
-| `test/engine.test.ts` | Qoidalar testlari |
+| `src/config.ts` | Narx, tezlik, dalalar joyi. Balans uchun shu fayl yetadi |
+| `src/farm.ts` | Ferma qoidalari |
+| `src/world.ts` | Tog'lar, daryo, yo'llar, qishloq, daraxtlar |
+| `src/tractorModel.ts` | Traktor modeli (o'zimizniki, kod bilan yasalgan) |
+| `src/actors.ts` | Haydash, aravalar, ekin, odamlar |
+| `src/main.ts` | Ekran, boshqaruv, kamera, karta |
+| `tools/pack.mjs` | Modellarni `public/models.glb` ga yig'adi |
 
-Oldingi jumboq versiyasi (Ecostan) `ecostan-v1` branchida.
+Oldingi versiyalar: `ferma-2d` va `ecostan-v1` branchlarida.
