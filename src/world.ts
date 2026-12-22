@@ -11,7 +11,7 @@ import { box, cut, joined, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
 import { buildStreets, type Soft } from './streets';
 import { buildFarmyard } from './farmyard';
-import { TRUNK, type Species, type Spot } from './trees';
+import { seeThrough, TRUNK, type Species, type Spot } from './trees';
 
 /* ---------- Shovqin ---------- */
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -209,6 +209,7 @@ function village(scene: THREE.Scene) {
   for (const [x, z, r] of [[0, 2 - END, 0], [0, END - 2, P], [2 - END, 0, P / 2], [END - 2, 0, -P / 2]]) { put('tunnel_portal', x, z, r, false); const u = Math.sign(x) * 2.6, v = Math.sign(z) * 2.6; still.add([box(x ? 0.2 : 11, 7.2, x ? 11 : 0.2, 0x050607, 0, 3.4, 0)], x + u, 0, z + v, 0, 1, false); }
   { const q = rng(41); for (let z = -300; z < 300; z += 5) for (const s of [-1, 1]) if (q() < 0.55 && roadGap(riverX(z), z) > 18 && !onBridge(riverX(z), z, 8) && Math.abs(z + 150) > 12) for (let k = 0; k < 3; k++) { const Z = z + q() * 3, X = riverX(Z) + s * (10.6 + q() * 1.6); b.add(model('reeds'), X, mesh(X, Z) - 0.1, Z, q() * 6, 0.9 + q() * 0.7, false); } }
   // Simyog'ochlar va dala orqasidagi simto'rlar
+  for (const p of model('wooden_utility_pole')) seeThrough(p.mat);
   const pole = (x: number, z: number, rot: number) => { put('wooden_utility_pole', x, z, rot, false); addPost(x, z, 0.16); };
   for (const v of POLES_EW) pole(v, 7.5, P / 2); for (const v of POLES_NS) pole(-7.5, v, 0);
   FIELDS.forEach(f => { if (f.crop || f.rig) return; const z = f.z < 0 ? f.z - 6 : f.z + f.h + 6; if (onDirt(f.x + f.w / 2, z, 3) || roadGap(f.x + f.w / 2, z) < 12) return; for (let x = f.x + 3; x < f.x + f.w; x += 6) put('wire_fence', x, z, 0, false); addWall(f.x + f.w / 2, z, f.w / 2 + 1, 0.12); });

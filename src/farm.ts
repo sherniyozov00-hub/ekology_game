@@ -49,7 +49,7 @@ export function useTool(fm: Farm, t: ToolId, big: boolean): boolean { if (big &&
 
 /** Shu vosita shu katakda ish qila oladimi */
 export function canWork(f: Field, i: number, t: ToolId): boolean {
-  if (t === 'plow') return f.c[i] !== 'olma' && (f.s[i] < 2 || (f.s[i] === 2 && f.g[i] < 0.25));   // unib chiqqan ekin haydalmaydi
+  if (t === 'plow') return f.c[i] !== 'olma' && (f.s[i] < 2 || (f.s[i] === 2 && (f.g[i] < 0.25 || f.c[i] === 'beda')));   // unib chiqqan ekin haydalmaydi. Beda o'zi qayta o'sadi, shuning uchun uni istalgan payt haydab, o'rniga boshqa ekin ekish mumkin
   if (t === 'harrow') return f.s[i] === 3;
   if (t === 'planter') return f.s[i] === 1;
   return f.s[i] === 2 && f.g[i] >= 1 && CROPS[f.c[i]].by === t;

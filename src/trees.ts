@@ -10,6 +10,11 @@ const rng = (seed: number) => { let a = seed * 7919 + 13; return () => { a = (a 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const wind = { value: 0 }, clear = { value: new THREE.Vector2(4, 12) };
 /** Vaqt va kameraga yaqin barglar shaffoflashadigan masofa */
+/** Kamera oldini to'sgan tana yoki ustun ham barg kabi yo'qoladi: traktor doim ko'rinib turadi */
+export function seeThrough<T extends THREE.Material>(m: T): T {
+  m.onBeforeCompile = s => { s.uniforms.uClear = clear; s.fragmentShader = 'uniform vec2 uClear;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat gone = smoothstep(uClear.x * .9, uClear.y * .86, length(vViewPosition)); if (gone < .999 && gone < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;'); };
+  m.customProgramCacheKey = () => 'shaffof'; return m;
+}
 export const blow = (t: number, inside: boolean) => { wind.value = t; clear.value.set(inside ? 0.6 : 4.5, inside ? 2 : 13); };
 
 /* ---------- Barg va po'stloq rasmlari ---------- */
@@ -189,7 +194,7 @@ export class Forest {
     const skin: Record<Species, [THREE.Texture, THREE.Texture, number]> = { chinor: [oak, brown, 1], terak: [pop, pale, 0.8], orik: [apr, red, 0.8], tol: [wil, brown, 1.7], archa: [ndl, red, 0.45], buta: [shrub, brown, 0.6] };
     const snap = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     for (const t of Object.keys(LOOK) as Species[]) {
-      const [lt, bt, sway] = skin[t], lm = leafMaterial(lt, sway), bm = new THREE.MeshLambertMaterial({ map: bt });
+      const [lt, bt, sway] = skin[t], lm = leafMaterial(lt, sway), bm = seeThrough(new THREE.MeshLambertMaterial({ map: bt }));
       this.by[t] = LOOK[t].seeds.map(seed => {
         const { bark, leaf } = GROW[t](seed), box = new THREE.Box3().setFromBufferAttribute(leaf.attributes.position as THREE.BufferAttribute), h = box.max.y * 1.02, w = Math.max(box.max.x, -box.min.x, box.max.z, -box.min.z) * 2.04;
         const near = [...(bark ? [new THREE.InstancedMesh(bark, bm, 130)] : []), new THREE.InstancedMesh(leaf, lm, 130)];

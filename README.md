@@ -49,7 +49,7 @@ Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda 
 ## Yerlar
 
 - **Katta dalalar:** bug'doy, beda, paxta, makkajo'xori, kungaboqar. Press bilan yig'iladi. Urug' seyalka ulanganda chiqadigan qatordan tanlanadi.
-- **Almashlab ekish:** bir ekin ketma-ket ekilsa yer charchaydi (20% sekin), boshqasi ekilsa 10%, bedadan keyin esa 25% tez o'sadi.
+- **Almashlab ekish:** bir ekin ketma-ket ekilsa yer charchaydi (20% sekin), boshqasi ekilsa 10%, bedadan keyin esa 25% tez o'sadi. Beda o'zi qayta o'sadi, uni istalgan payt plug bilan haydab, o'rniga boshqa ekin ekish mumkin.
 - **Tomorqa:** sabzi, kartoshka, piyoz, gul, olma, nihol, pomidor, tarvuz, qovun, karam. Har birining o'z yeri, panjarasi va taxta belgisi bor, yig'gich bilan yig'iladi va yashikka tushadi. Nihol yeri ekish uchun bepul nihol beradi.
 - **Qo'yxona va otxona:** beda yoki somon o'ramini aravada yo'ldagi oq halqaga olib borsangiz, oxur to'ladi. To'q qo'ylar jun beradi, to'q otlarning go'ngi esa hosilni 25% tezlatadi.
 - **Holat paneli:** yerga yaqinlashsangiz, chap tepada ekin nomi, o'sishi va qolgan vaqti chiqadi. Suv quyilsa, ekin 2 baravar tez o'sadi.
