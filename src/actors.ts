@@ -1,11 +1,12 @@
 // Harakatlanadigan narsalar: traktor va aravalarning ko'rinishi, presslar, dalalar, chang va tutun.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BIG_CART, CROPS, FIELDS, TRACTORS, type CropId, type ToolId } from './config';
 import { cellPos, ch, cw, isBig, type Farm } from './farm';
 import { APPLES, crate, fence, yardCorner, type Kit } from './plants';
 import { box, cut, group, joined, model, solid, type Model } from './models';
-import { Vehicle, type Rig } from './physics';
-import { Track, WHEELS, driver, steeringWheel, tractorBody, wheel } from './tractorModel';
+import { BALE_R, Vehicle, type Rig } from './physics';
+import { KLASS, SEAT, Track, WHEELS, driver, klass, klassLabels, steeringWheel, tractorBody, wheel } from './tractorModel';
 import { SHELTER, addWall, appleTree, groundY, rideY, rng } from './world';
 
 /** Har bir arava: og'irligi, o'qigacha masofa, ish paytidagi qarshilik, to'qnashuv nuqtalari */
@@ -25,12 +26,13 @@ export class Tractor {
   private bodies: { root: THREE.Group; wheels: { o: THREE.Object3D; r: number; front: boolean; right: boolean; track?: Track }[] }[] = []; kind = 0;
   /** v — oddiy va katta turi; wing — yo'lda yig'iladigan qanoti */
   tools = {} as Record<ToolId, { pivot: THREE.Group; axle: number; v: [THREE.Group, THREE.Group]; wing?: THREE.Object3D }>;
-  cartLoad: Goods; jack = 0; turned = 0;
+  /** seat — kabinasi baland traktorda o'rindiq, rul va ko'z shuncha yuqori va oldinda */
+  seat = 0; private column = new THREE.Group(); cartLoad: Goods; jack = 0; turned = 0;
 
   constructor(scene: THREE.Scene, goods: GoodsModel) {
     const F: [ToolId, string, number, number][] = [['planter', 'tractor_with_planter', 2.9, 4.1], ['harrow', 'tractor_with_disc_harrow', 6.3, 2.6], ['baler', 'tractor_with_round_baler', 6.8, 2.9]];
     this.man = group(driver()); this.root.add(this.man);
-    const column = new THREE.Group(); column.position.set(0, 2.08, 0.56); column.rotation.x = 0.72 - Math.PI; column.rotation.y = 0; this.helm.add(group(steeringWheel(), false)); column.add(this.helm); this.root.add(column);
+    const column = this.column; column.position.set(0, 2.08, 0.56); column.rotation.x = 0.72 - Math.PI; column.rotation.y = 0; this.helm.add(group(steeringWheel(), false)); column.add(this.helm); this.root.add(column);
     this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.19).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0x223322 })); this.screen.position.set(-0.42, 2.34, 0.483); this.root.add(this.screen);
     this.body(0);
     for (const [id, name, front, axle] of F) {
@@ -64,16 +66,17 @@ export class Tractor {
   /** Traktor turini almashtiradi: kuzov va g'ildiraklar birinchi ishlatilganda yasaladi */
   body(kind: number) {
     if (!this.bodies[kind]) {
-      const root = new THREE.Group(), spec = WHEELS[kind], b = { root, wheels: [] as Tractor['bodies'][number]['wheels'] }; root.add(group(tractorBody(kind)));
+      const root = new THREE.Group(), spec = WHEELS[kind], b = { root, wheels: [] as Tractor['bodies'][number]['wheels'] }; root.add(kind === KLASS ? group(klass('klass')) : group(tractorBody(kind))); if (kind === KLASS) root.add(klassLabels());
       for (const s of [-1, 1]) for (const front of [true, false]) {
         const w = front ? spec.front : spec.rear, hub = new THREE.Group(); hub.position.set(s * w.x, w.R, w.z);
-        if (!front && spec.track) { const t = new Track(s); hub.position.set(s * 1.04, 0, 0); hub.add(t.root); b.wheels.push({ o: hub, r: 0, front, right: s < 0, track: t }); }
+        if (kind === KLASS) { const axis = new THREE.Group(), o = group(klass(front ? 'klass_front' : 'klass_rear')); o.rotation.y = s < 0 ? Math.PI : 0; axis.add(o); hub.add(axis); b.wheels.push({ o: hub, r: w.R, front, right: s < 0 }); }
+        else if (!front && spec.track) { const t = new Track(s); hub.position.set(s * 1.04, 0, 0); hub.add(t.root); b.wheels.push({ o: hub, r: 0, front, right: s < 0, track: t }); }
         else { const axis = new THREE.Group(); axis.add(group(wheel(w.R, w.W, w.lugs, s))); if (!front && spec.dual) { const o = group(wheel(w.R, w.W * 0.95, w.lugs, s)); o.position.x = s * (w.W + 0.1); axis.add(o); } hub.add(axis); b.wheels.push({ o: hub, r: w.R, front, right: s < 0 }); }
         root.add(hub);
       }
       this.bodies[kind] = b; this.root.add(root);
     }
-    this.kind = kind; this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind], p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip; p.fat = WHEELS[kind].dual ? 0.45 : 0;
+    this.kind = kind; this.seat = SEAT[kind] ?? 0; this.man.position.set(0, this.seat, this.seat); this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind], p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip; p.fat = WHEELS[kind].dual ? 0.45 : 0;
   }
   look(kind: number) { const g = this.bodies[kind].root; g.visible = true; return g; }
   /** Oddiy yoki katta vositani ko'rsatadi */
@@ -109,6 +112,7 @@ export class Tractor {
 /* ---------- Presslar ---------- */
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
 const TINT = Object.fromEntries(Object.entries(CROPS).map(([k, c]) => [k, new THREE.Color(c.tint)])) as Record<CropId, THREE.Color>;
+const HAYTINT: Partial<Record<CropId, THREE.Color>> = { beda: new THREE.Color(0xc3cd73), bugdoy: new THREE.Color(0xf6d583) };
 export interface GoodsModel { bale: Model; wood: Model; heap: Model }
 export const goodsModel = (): GoodsModel => ({ bale: baleModel(), ...crate() });
 /** Press va yashiklar to'plami: at(i) → [x, pastki y, z, burilish, dumalash] */
@@ -124,7 +128,7 @@ export class Goods {
     let a = 0, b = 0;
     list.slice(0, this.max).forEach((c, i) => {
       const [x, y, z, r, t = 0] = at(i), round = CROPS[c].by === 'baler'; M.compose(V.set(x, y + (round ? 0.75 : 0), z), Q.setFromEuler(E.set(round ? t : 0, r, 0, 'YXZ')), ONE);
-      for (const o of round ? this.bale : [...this.wood, ...this.heap]) { o.setMatrixAt(round ? a : b, M); if (o.instanceColor) o.setColorAt(round ? a : b, TINT[c]); }
+      for (const o of round ? this.bale : [...this.wood, ...this.heap]) { o.setMatrixAt(round ? a : b, M); if (o.instanceColor) o.setColorAt(round ? a : b, HAYTINT[c] ?? TINT[c]); }
       if (round) a++; else b++;
     });
     for (const [set, n] of [[this.bale, a], [this.wood, b], [this.heap, b]] as [THREE.InstancedMesh[], number][]) for (const o of set) { o.count = n; o.visible = n > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
@@ -140,11 +144,14 @@ function diggerModel(k = 1): Model {
   const belt = box(1.8, 0.1, 3.1, D); belt.geo.rotateX(0.42).translate(0, 1.25, -3.1); p.push(belt); for (let i = 0; i < 9; i++) { const k = box(1.75, 0.09, 0.06, Y); k.geo.rotateX(0.42).translate(0, 0.78 + i * 0.135, -1.9 - i * 0.305); p.push(k); }
   p.push(box(2.2, 0.14, 1.3, R, 0, 0.72, -3.6), box(2, 0.9, 0.12, R, 0, 1.75, -4.65), box(1.5, 0.08, 1.5, D, 0, 0.32, -5.1), box(0.1, 1.2, 0.1, D, 0.95, 1, -4.6), box(0.1, 1.2, 0.1, D, -0.95, 1, -4.6), box(0.7, 0.5, 0.6, Y, 0, 1.15, -1.35)); return p;
 }
-/** Press modeli: markazi (0, 0, 0), o'qi x bo'ylab */
+/** O'ralgan pichan: markazi (0, 0, 0), o'qi x bo'ylab. Rangi ekinga qarab beriladi */
 export function baleModel(): Model {
-  const m = cut(model('tractor_with_round_baler'), (_x, _y, z, mat) => z < 6.8 - 9.1 && (mat === 'lona' || mat === 'liso'));
-  for (const p of m) { p.geo.translate(0, -0.75, 3); const c = p.geo.attributes.color.array as Float32Array; if (p.name === 'lona') c.fill(0.92); }
-  return m;
+  const R = BALE_R, W = 1.26, r = rng(5), art = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshLambertMaterial({ map: t, vertexColors: true }); }, tone = () => { const v = 158 + r() * 97; return `rgb(${v},${v * 0.96},${v * 0.82})`; };
+  const wrap = art(256, 128, c => { c.fillStyle = '#cfc8b2'; c.fillRect(0, 0, 256, 128); c.lineCap = 'round'; for (let k = 0; k < 2600; k++) { c.strokeStyle = r() < 0.12 ? '#8f8668' : tone(); c.lineWidth = 0.7 + r() * 1.5; const x = r() * 256, y = r() * 128; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 8 + r() * 22, y + (r() - 0.5) * 6); c.stroke(); } c.strokeStyle = '#7a7058aa'; c.lineWidth = 1; for (let y = 8; y < 128; y += 13) { c.beginPath(); c.moveTo(0, y); c.lineTo(256, y + 1); c.stroke(); } });
+  const face = art(128, 128, c => { c.fillStyle = '#d2cab4'; c.fillRect(0, 0, 128, 128); c.lineCap = 'round'; for (let k = 0; k < 1100; k++) { const d = 2 + Math.sqrt(r()) * 62, a = r() * 6.28; c.strokeStyle = tone(); c.lineWidth = 0.8 + r() * 1.5; c.beginPath(); c.arc(64, 64, d, a, a + 0.2 + r() * 0.5); c.stroke(); } c.strokeStyle = '#6b6248a8'; c.lineWidth = 1.7; c.beginPath(); for (let k = 0; k < 440; k++) { const a = k * 0.1, d = 2 + k * 0.142; c.lineTo(64 + Math.cos(a) * d, 64 + Math.sin(a) * d); } c.stroke(); });
+  const g = new THREE.CylinderGeometry(R, R, W, 26, 3, true), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k), e = Math.abs(y) > W * 0.45 ? 0.955 : 1; p.setX(k, p.getX(k) * e); p.setZ(k, p.getZ(k) * e); } g.computeVertexNormals(); const u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setX(k, u.getX(k) * 3);
+  const side = solid(g.rotateZ(Math.PI / 2), 0xffffff), ends = solid(mergeGeometries([1, -1].map(s => new THREE.CircleGeometry(R * 0.955, 26).rotateY(s * Math.PI / 2).translate(s * W / 2, 0, 0))), 0xffffff);
+  return [{ geo: side.geo, mat: wrap, name: 'pichan' }, { geo: ends.geo, mat: face, name: 'pichan' }];
 }
 /** G'aramxonada mahsulotlar piramida bo'lib teriladi */
 export const storeSlot = (i: number): [number, number, number, number] => {
@@ -170,7 +177,7 @@ export class FieldView {
     const p = new THREE.Mesh(geo, this.soil); p.position.set(cx, 0.06, cz); p.receiveShadow = true; scene.add(p);
     const n = Math.round(d.w * d.h / cw(k) / ch(k)), add = (g: THREE.BufferGeometry, m: THREE.Material, max: number, cast: boolean) => { const o = new THREE.InstancedMesh(g, m, max); o.setColorAt(0, new THREE.Color()); o.count = 0; o.frustumCulled = false; o.receiveShadow = true; o.castShadow = cast; scene.add(o); return o; };
     if (d.crop === 'olma') this.apples = add(new THREE.IcosahedronGeometry(0.15, 1), new THREE.MeshPhongMaterial({ specular: 0x666666, shininess: 40 }), n * APPLES.length, true);
-    else for (const c of d.crop ? [d.crop as Exclude<CropId, 'olma'>] : (['beda', 'bugdoy'] as const)) { const q = kit[c]; this.plants.set(c, add(q.geo, q.mat, n * (q.single ? 4 : 1), false)); if (q.fruit) this.fruit = add(q.fruit.geo, q.fruit.mat, n * 4, true); }
+    else for (const c of d.crop ? [d.crop as Exclude<CropId, 'olma' | 'jun'>] : (['beda', 'bugdoy'] as const)) { const q = kit[c]; this.plants.set(c, add(q.geo, q.mat, n * (q.single ? 4 : 1), false)); if (q.fruit) this.fruit = add(q.fruit.geo, q.fruit.mat, n * 4, true); }
     if (d.crop) { // panjara ikki uzun tomonda, uchlari traktor kirishi uchun ochiq
       const f = fence(d.w + 1.4); for (const s of [-1, 1]) { const g = group(f); g.position.set(cx, 0, cz + s * (d.h / 2 + 1)); scene.add(g); addWall(cx, cz + s * (d.h / 2 + 1), d.w / 2 + 0.7, 0.1, 0, true); }
       const left = d.x < -100, b = yardCorner(d.crop); b.position.set(left ? d.x + d.w - 2.6 : d.x + 2.6, 0, d.z + d.h + 1.35); b.rotation.y = 0; scene.add(b); addWall(b.position.x, b.position.z + 0.5, 2.4, 0.9, 0, true); this.sign.visible = false;
@@ -201,7 +208,7 @@ export class FieldView {
       if (f.s[i] !== 2) continue;
       const c = f.c[i], g = f.g[i], [x, z] = cellPos(this.k, i), o = this.plants.get(c); if (!o) continue;
       let j = n.get(c) ?? 0;
-      if (this.kit[c as Exclude<CropId, 'olma'>].single) for (let q = 0; q < 4; q++) { // har pushtada metriga bittadan o'simlik
+      if (this.kit[c as Exclude<CropId, 'olma' | 'jun'>].single) for (let q = 0; q < 4; q++) { // har pushtada metriga bittadan o'simlik
         const h = Math.abs(Math.sin(i * 12.9 + q * 78.2) * 43758.5) % 1, v = (0.2 + 0.8 * Math.pow(g, 0.75)) * (0.88 + h * 0.24), px = x + (q % 2 ? 0.5 : -0.5) + (h - 0.5) * 0.24, pz = z + (q > 1 ? 0.5 : -0.5) + (h * 7 % 1 - 0.5) * 0.08;
         Q.setFromAxisAngle(UP, h * 6.28); o.setMatrixAt(j, M.compose(V.set(px, 0.29, pz), Q, S.setScalar(v))); o.setColorAt(j++, col.copy(YOUNG).lerp(RIPE, Math.min(1, g * 1.3)).multiplyScalar(0.9 + h * 0.16));
         if (this.fruit) { const u = Math.max(0, (g - 0.45) / 0.55); if (u > 0.02) { this.fruit.setMatrixAt(nf, M.compose(V.set(px, 0.27, pz), Q, S.setScalar(v * (0.3 + u * 0.7)))); this.fruit.setColorAt(nf++, col.set(0x9fcf5a).lerp(RIPE, Math.max(0, u * 1.8 - 0.8))); } }

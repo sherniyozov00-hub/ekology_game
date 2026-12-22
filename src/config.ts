@@ -1,5 +1,5 @@
 // O'yin raqamlari: narx, vaqt, dalalar va binolar joyi. Masofa metrda, +x sharq, +z janub.
-export type CropId = 'beda' | 'bugdoy' | 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' | 'pomidor' | 'tarvuz' | 'qovun' | 'karam';
+export type CropId = 'beda' | 'bugdoy' | 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' | 'pomidor' | 'tarvuz' | 'qovun' | 'karam' | 'jun';
 export type ToolId = 'harrow' | 'planter' | 'baler' | 'digger' | 'cart';
 
 /** by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
@@ -16,6 +16,7 @@ export const CROPS: Record<CropId, CropDef> = {
   tarvuz: { name: 'Tarvuz', grow: 70, price: 22, by: 'digger', per: 12, tint: 0x2f7d3a },
   qovun: { name: 'Qovun', grow: 65, price: 20, by: 'digger', per: 12, tint: 0xf2c53d },
   karam: { name: 'Karam', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xa9d06a },
+  jun: { name: 'Jun', grow: 60, price: 26, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
   nihol: { name: 'Nihollar', grow: 60, price: 0, by: 'digger', per: 8, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
 };
 export const TOOLS: Record<ToolId, { name: string; hint: string; half: number }> = {
@@ -44,12 +45,25 @@ export const STORAGE = { x: -26, z: -20, r: 10 };
 export const MARKET = { x: 188, z: -9, r: 12 };
 /** Garaj sharqqa ochiq, ayvon janubga ochiq */
 export const GARAGE = { x: -72, z: -44, w: 14, h: 16 };
+/** Garaj yonidagi zal: boshqa traktorlar shu yerda turadi */
+export const HALL = { x: -72, z: -28, w: 14, h: 16 };
+/** O'yin doim shu yerdan, garaj ichidan boshlanadi */
+export const START = { x: -68.7, z: -47.6, a: Math.PI / 2 };
+/** Qo'yxona va otxona: qo'ra chegarasi, bino va pichan tushiriladigan joy */
+export interface Pen { name: string; x0: number; z0: number; x1: number; z1: number; barn: { x: number; z: number; w: number; h: number }; drop: { x: number; z: number }; count: number }
+export type Beast = 'sheep' | 'horse';
+export const PENS: Record<Beast, Pen> = {
+  sheep: { name: "Qo'yxona", x0: -148, z0: -37, x1: -126, z1: -13, barn: { x: -137, z: -41.5, w: 22, h: 9 }, drop: { x: -118, z: -20 }, count: 10 },
+  horse: { name: 'Otxona', x0: -111, z0: -40, x1: -89, z1: -21, barn: { x: -100, z: -44, w: 22, h: 8 }, drop: { x: -118, z: -37 }, count: 4 },
+};
+export const HAY = { x: -118, z0: -60, z1: -4 };   // qo'ralar orasidagi yo'l
 export const AYVON = { x: -80, z: -64, w: 30, h: 13 };
 export const VALLEY = 236;          // tog'lar shu radiusdan boshlanadi
 export const RULES = {
   coins: 20,
   water: 100, waterEvery: 2, waterYard: 15, waterField: 30, dryIn: 45, // suv zaxirasi; sug'orilgan yer shuncha soniya nam turadi va 2 baravar tez o'sadi
   cartLoad: 8, pickRadius: 6,
+  feedBale: 0.25, feedTime: 240, woolTime: 70, woolMax: 6, manure: 0.25,   // bitta o'ram ozuqaning choragi; to'la oxur 4 daqiqaga yetadi
   storage: 36, marketBonus: 1.5,
   treeCost: 10, treeGrow: 45,
   litterStart: 9, litterMax: 12, litterCoins: 3, litterRadius: 4.5, litterEvery: 30,
@@ -62,6 +76,7 @@ export const TRACTORS: TractorDef[] = [
   { name: 'Chaqmoq', price: 300, about: 'Yengil va juda tez', power: 1.2, top: 1.35, turn: 1.15, grip: 1.05, paint: 3 },
   { name: 'Polvon', price: 700, about: "Qo'sh g'ildirak, og'ir ishga", power: 1.7, top: 1.12, turn: 1, grip: 1.25, paint: 2 },
   { name: 'Alpomish', price: 1500, about: "Zanjirli, eng kuchlisi", power: 2.4, top: 1.2, turn: 1.08, grip: 1.6, paint: 1 },
+  { name: 'Klass Arion 631', price: 0, about: "O'rta kuchli, hamma ishga", power: 1.15, top: 1.08, turn: 1.03, grip: 1.1, paint: 6 },
 ];
 /** Vositalarning katta turi: keng ishlaydi, arava esa ko'proq oladi */
 export const BIGGER: Record<ToolId, { name: string; price: number; about: string }> = {
@@ -72,7 +87,7 @@ export const BIGGER: Record<ToolId, { name: string; price: number; about: string
   cart: { name: 'Katta arava', price: 200, about: '14 ta press yoki yashik sig\'adi' },
 };
 export const WIDE = 5, BIG_CART = 14;
-export const PAINTS = [0x0f9aa0, 0xc8321f, 0x2460b8, 0xe8811a, 0xe9b41c, 0x414a53];
+export const PAINTS = [0x0f9aa0, 0xc8321f, 0x2460b8, 0xe8811a, 0xe9b41c, 0x414a53, 0x9dbe23];
 /** Simyog'ochlar: yo'l kirishlarini to'smasligi uchun ba'zilari surilgan */
 export const POLES_EW = [-210, -180, -150, -120, -84, -56, -28, 30, 68, 98, 122, 180, 210], POLES_NS = [-210, -180, -150, -120, -90, -62, -38, 30, 60, 90, 120, 150, 180, 210];
 export const riverX = (z: number) => 150 + Math.sin(z / 60) * 10;

@@ -8,6 +8,7 @@ const TICK = svg('<circle cx="24" cy="24" r="21" fill="#4ea63a"/><path d="M14 25
 /** Ko'rgazmada turgan narsa: qaysi traktor, qaysi vosita va u kattami */
 export interface Look { tractor: number; tool: ToolId | null; big: boolean }
 type Item = { kind: 'tractor'; i: number } | { kind: 'tool'; t: ToolId; big: boolean };
+const ORDER = TRACTORS.map((_, i) => i).sort((a, b) => TRACTORS[a].price - TRACTORS[b].price);
 const IDS = Object.keys(TOOLS) as ToolId[];
 
 export class Shop {
@@ -23,7 +24,7 @@ export class Shop {
     q('.sh-do').onclick = () => this.act(); q('.sh-play').onclick = () => { this.open = false; this.el.hidden = true; on.play(); };
   }
   start() { this.open = true; this.el.hidden = false; this.tab = 'tractor'; this.show({ kind: 'tractor', i: this.fm().tractor }); }
-  private items(): Item[] { return this.tab === 'tractor' ? TRACTORS.map((_, i) => ({ kind: 'tractor', i })) : IDS.flatMap((t): Item[] => [{ kind: 'tool', t, big: false }, { kind: 'tool', t, big: true }]); }
+  private items(): Item[] { return this.tab === 'tractor' ? ORDER.map((i): Item => ({ kind: 'tractor', i })) : IDS.flatMap((t): Item[] => [{ kind: 'tool', t, big: false }, { kind: 'tool', t, big: true }]); }
   private has(it: Item) { const f = this.fm(); return it.kind === 'tractor' ? f.garage.includes(it.i) : !it.big || f.big.includes(it.t); }
   private inUse(it: Item) { const f = this.fm(); return it.kind === 'tractor' ? f.tractor === it.i : isBig(f, it.t) === it.big; }
   private price(it: Item) { return it.kind === 'tractor' ? TRACTORS[it.i].price : BIGGER[it.t].price; }

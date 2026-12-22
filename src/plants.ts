@@ -21,7 +21,7 @@ const FIELD: Record<'beda' | 'bugdoy', (c: C2, r: () => number) => void> = {
   bugdoy(c, r) { for (let i = 0; i < 74; i++) { const x = r() * 256, h = 74 + r() * 30, b = (r() - 0.5) * 20; line(c, `hsl(${42 + r() * 8} 55% ${48 + r() * 12}%)`, 1.7, x, 128, x + b * 0.2, 128 - h / 2, x + b, 128 - h); if (i % 2) leaf(c, x + b * 0.2, 128 - h * 0.45, -Math.PI / 2 + (r() - 0.5) * 2, 24, 2.4, 46, 48, 54); const a = Math.atan2(-h / 2, b * 0.8); for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { const px = x + b + Math.cos(a) * k * 3, py = 128 - h + Math.sin(a) * k * 3; dot(c, px + s * 1.8, py, 2.6, `hsl(${40 + r() * 6} 72% ${54 + r() * 14}%)`, 1.7, a); line(c, 'hsl(46 60% 66%)', 0.8, px, py, px + Math.cos(a + s * 0.35) * 11, py + Math.sin(a + s * 0.35) * 11); } } },
 };
 /* ---------- Tomorqa: har bir o'simlik alohida, 256×256, ildizi pastda ---------- */
-type YardCrop = Exclude<CropId, 'beda' | 'bugdoy' | 'olma'>;
+type YardCrop = Exclude<CropId, 'beda' | 'bugdoy' | 'olma' | 'jun'>;
 const bush = (c: C2, r: () => number, o: { n: number; w: number; h: number; L: number; W: number; hue: number; sat: number; lum: number }) => {
   for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i / 8 - 0.5) * 1.9; line(c, `hsl(${o.hue - 6} 40% 30%)`, 5, 128, 252, 128 + Math.cos(a) * o.w * 0.4, 252 + Math.sin(a) * o.h * 0.5, 128 + Math.cos(a) * o.w * 0.85, 252 + Math.sin(a) * o.h * 0.86); }
   for (let i = 0; i < o.n; i++) { const t = i / o.n, a = -Math.PI * (0.04 + r() * 0.92), d = Math.sqrt(r()) * 0.9, x = 128 + Math.cos(a) * o.w * d, y = 244 + Math.sin(a) * o.h * d; broad(c, x, y, a + (r() - 0.5) * 1.8, o.L * (0.75 + r() * 0.5), o.W * (0.8 + r() * 0.4), o.hue + (r() - 0.5) * 12, o.sat, o.lum - 9 + t * 15 + (r() - 0.5) * 7); }
@@ -51,7 +51,7 @@ const FRUIT: Partial<Record<YardCrop, () => THREE.BufferGeometry>> = {
   qovun: () => mergeGeometries([[0.42, 0.2, 0.26], [-0.4, -0.22, 0.22]].map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, 18))),
   karam: () => ball(0.27, 0.24, 0.27, 0, 0.27, 0, (n, c) => c.set(Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5 + n.y * 2)) < 0.16 ? 0xe6f2c0 : 0x9ccc68), 14),
 };
-export type Kit = Record<Exclude<CropId, 'olma'>, Plant>;
+export type Kit = Record<Exclude<CropId, 'olma' | 'jun'>, Plant>;
 export function plants(): Kit {
   const out = {} as Kit, finish = (quads: THREE.BufferGeometry[], cv: HTMLCanvasElement, sway: number, wrap: boolean) => {
     const geo = mergeGeometries(quads), N = geo.attributes.normal, P = geo.attributes.position, col = new Float32Array(P.count * 3);

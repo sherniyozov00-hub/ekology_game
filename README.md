@@ -27,14 +27,28 @@ npm run build    # dist papkasi: index.html va models.glb
 
 ## Do'kon
 
-O'yin do'kondan boshlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS` va `BIGGER` da.
+O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS` va `BIGGER` da.
 
 ## Yerlar
 
 - **Katta dalalar:** beda va bug'doy. Press bilan yig'iladi.
 - **Tomorqa:** sabzi, kartoshka, piyoz, gul, olma, nihol, pomidor, tarvuz, qovun, karam. Har birining o'z yeri, panjarasi va taxta belgisi bor, yig'gich bilan yig'iladi va yashikka tushadi. Nihol yeri ekish uchun bepul nihol beradi.
+- **Qo'yxona va otxona:** beda yoki somon o'ramini aravada yo'ldagi oq halqaga olib borsangiz, oxur to'ladi. To'q qo'ylar jun beradi, to'q otlarning go'ngi esa hosilni 25% tezlatadi.
 - **Holat paneli:** yerga yaqinlashsangiz, chap tepada ekin nomi, o'sishi va qolgan vaqti chiqadi. Suv quyilsa, ekin 2 baravar tez o'sadi.
 - **Garaj:** traktor kiradi, domkratda ko'tarilib ta'mirlanadi, rangi almashtiriladi. Yonidagi ayvonda ulanmagan aravalar turadi.
+
+## Ovozlar
+
+`src/sounds` dagi hamma ovoz haqiqiy yozuv. O'zingiz yozgan ovozni shu nom bilan `.mp3` qilib almashtirsangiz, o'yin uni ishlatadi.
+
+| Fayl | Nima |
+|---|---|
+| `idle`, `run` | dvigatel: joyida turgani va gaz bosilgani (aylanma, uzunligi `src/sound.ts` dagi `LENGTH` da) |
+| `horn` | signal |
+| `hitch`, `clang`, `door` | arava ulanishi, zarba, yuk tushishi |
+| `sheep1`–`sheep3`, `neigh`, `snort1`, `snort2` | qo'y va ot |
+| `rooster`, `hen`, `cow`, `dog`, `birds` | qishloq va tabiat |
+| `tyres`, `water`, `coin` | g'ildirak shovqini, suv, tanga |
 
 ## Fayllar
 
@@ -45,7 +59,9 @@ O'yin do'kondan boshlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan 
 | `src/physics.ts` | Traktor fizikasi: dvigatel kuchi, tishlashish, osma, to'qnashuv, dumaloq presslar |
 | `src/world.ts` | Tog'lar, daryo, yo'llar, qishloq, daraxtlar joylashuvi |
 | `src/streets.ts` | Ko'chalar: asfalt, chorraha, yo'lak, belgilar, chiroqlar |
-| `src/shop.ts` | O'yin oldidagi do'kon |
+| `src/shop.ts` | Garajdagi tanlov va xarid |
+| `src/farmyard.ts` | Qo'yxona, otxona, hayvonlar, pichan g'aramlari |
+| `src/sound.ts` | Ovozlar: dvigatel aralashmasi, masofa va yo'nalish |
 | `src/trees.ts` | Terak, chinor, majnuntol, o'rik, archa, buta va o't: kod bilan o'stiriladi |
 | `src/plants.ts` | Ekinlar, yashiklar, yer belgilari |
 | `src/garage.ts` | Garaj, asboblar, domkratlar, ayvon |
@@ -53,5 +69,7 @@ O'yin do'kondan boshlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan 
 | `src/actors.ts` | Traktor va aravalar ko'rinishi, ekin, presslar, chang |
 | `src/main.ts` | Ekran, boshqaruv, kamera, karta |
 | `tools/pack.mjs` | Modellarni `public/models.glb` ga yig'adi |
+| `tools/animals.py`, `tools/extra.mjs` | Ot, qo'y va Klass modelini tayyorlab, `models.glb` ga qo'shadi (`pack.mjs` dan keyin, shu tartibda) |
+| `tools/sounds.py` | Yozuvlardan o'yin ovozlarini tayyorlaydi |
 
 Oldingi versiyalar: `ferma-2d` va `ecostan-v1` branchlarida.

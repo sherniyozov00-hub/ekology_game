@@ -1,11 +1,12 @@
 // Hudud: relyef, tog'lar, daryo, yo'llar, qishloq va daraxtlar.
 import * as THREE from 'three';
-import { POLES_EW, POLES_NS, BIG, FIELDS, LANE, MARKET, STORAGE, VALLEY, riverX } from './config';
+import { HAY, PENS, POLES_EW, POLES_NS, BIG, FIELDS, LANE, MARKET, STORAGE, VALLEY, riverX } from './config';
 import { cellPos } from './farm';
 import { buildGarage } from './garage';
 import { Batch, box, cut, joined, model, type Model } from './models';
 import type { Hit, Surface } from './physics';
 import { ROAD, buildStreets, onRoad, onWalk, type Lane, type Soft } from './streets';
+import { buildFarmyard } from './farmyard';
 import { TRUNK, type Species, type Spot } from './trees';
 
 /* ---------- Shovqin ---------- */
@@ -26,7 +27,7 @@ function land(x: number, z: number): number {
   const road = Math.min(Math.abs(x), Math.abs(z));
   if (Math.hypot(x, z) < VALLEY + 14) m *= smooth(9, 26, road);
   const peaks = ridge(120, 7) ** 2 * 105 + ridge(48, 31) * 34 + noise(x / 17, z / 17) * 9;
-  const bumps = (noise(x / 26, z / 26) - 0.5) * 2.2 * smooth(125, 200, Math.hypot(x, z)) * smooth(8, 24, road) * smooth(0, 14, Math.max(-134 - x, x + 54, 16 - z, z - 128));
+  const bumps = (noise(x / 26, z / 26) - 0.5) * 2.2 * smooth(125, 200, Math.hypot(x, z)) * smooth(8, 24, road) * smooth(0, 14, Math.max(-134 - x, x + 54, 16 - z, z - 128)) * smooth(0, 14, Math.max(-154 - x, x + 84, -64 - z, z + 2));
   return m * (14 + peaks) + bumps - 4.2 * (1 - smooth(5, 13, river));
 }
 /* Ekrandagi yer uchburchaklari bilan bir xil to'r: g'ildirak yerga botmaydi va muallaq turmaydi */
@@ -42,7 +43,9 @@ export const groundY = (x: number, z: number) => (onRoad(x, z, 0.1) ? 0.07 : onW
 
 /* ---------- Yer turi va mayda notekislik ---------- */
 const DIRT: [number, number, number, number][] = [[56, -75, 62, 60], [-50, -33, -4, -27], [STORAGE.x - 13, STORAGE.z - 13, STORAGE.x + 13, STORAGE.z + 13], [-59, -41, -37, -27], [MARKET.x - 17, MARKET.z - 11, MARKET.x + 17, MARKET.z + 5],
-  [STORAGE.x - 4, -7.5, STORAGE.x + 4, -4], [-65, -53, -58, -35], [-95, -57.4, -56, -52.2], [-59, -57.4, -37, -41], [LANE.x - 3.6, LANE.z0, LANE.x + 3.6, LANE.z1], ...LANE.rows.map((z): [number, number, number, number] => [-127, z - 3, -61, z + 3])];
+  [STORAGE.x - 4, -7.5, STORAGE.x + 4, -4], [-65, -53, -58, -35], [-95, -57.4, -56, -52.2], [-59, -57.4, -37, -41], [LANE.x - 3.6, LANE.z0, LANE.x + 3.6, LANE.z1], ...LANE.rows.map((z): [number, number, number, number] => [-127, z - 3, -61, z + 3]), [HAY.x - 3, HAY.z0, HAY.x + 3, HAY.z1], [-65, -35, -57, -20], [-59, -41, -54, -20]];
+/** Qo'yxona va otxona hududi */
+export const inPen = (x: number, z: number, m = 0) => Object.values(PENS).some(p => x > p.x0 - m && x < p.x1 + m && z > p.barn.z - p.barn.h / 2 - m && z < p.z1 + m);
 export const onDirt = (x: number, z: number, m = 0) => DIRT.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
 export const inField = (x: number, z: number, m = 0) => FIELDS.some(f => x > f.x - m && x < f.x + f.w + m && z > f.z - m && z < f.z + f.h + m);
 export const surfaceAt = (x: number, z: number): Surface => (onRoad(x, z, 0.6) || onWalk(x, z) ? 'road' : inField(x, z) ? 'soil' : onDirt(x, z) ? 'dirt' : 'grass');
@@ -129,7 +132,8 @@ function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
   return t;
 }
 /** Asfaltga ulanadigan tuproq yo'llar */
-const LANES: Lane[] = [{ x: 59, z: -ROAD, dir: 'n', half: 3 }, { x: 59, z: ROAD, dir: 's', half: 3 }, { x: LANE.x, z: ROAD, dir: 's', half: 3.6 }, { x: STORAGE.x, z: -ROAD, dir: 'n', half: 4 }, { x: -ROAD, z: -30, dir: 'w', half: 3 }];
+const LANES: Lane[] = [{ x: 59, z: -ROAD, dir: 'n', half: 3 }, { x: 59, z: ROAD, dir: 's', half: 3 }, { x: LANE.x, z: ROAD, dir: 's', half: 3.6 }, { x: STORAGE.x, z: -ROAD, dir: 'n', half: 4 }, { x: -ROAD, z: -30, dir: 'w', half: 3 }, { x: HAY.x, z: -ROAD, dir: 'n', half: 3 }];
+let earth: THREE.Material;
 export let soft: Soft;
 function roads(scene: THREE.Scene) {
   const opt = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
@@ -145,8 +149,9 @@ function roads(scene: THREE.Scene) {
   }), tm = new THREE.MeshLambertMaterial({ map: track, transparent: true, depthWrite: false, ...opt });
   const lane = (pts: [number, number][], half: number) => { const L: [number, number][] = []; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let k = i > 1 ? 1 : 0; k <= n; k++) L.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } strip(scene, L, half + 0.35, 0.05, tm, 7).renderOrder = 1; };
   lane([[59, -4.2], [59, -76]], 3); lane([[59, 4.2], [59, 61]], 3); lane([[-4.2, -30], [-14, -30]], 3); lane([[LANE.x, 4.2], [LANE.x, LANE.z1 + 1]], 3.6); for (const z of LANE.rows) { lane([[LANE.x - 3.2, z], [-127, z]], 3); lane([[LANE.x + 3.2, z], [-61, z]], 3); }
+  earth = dm; lane([[HAY.x, -4.2], [HAY.x, HAY.z0]], 3);
   const pad = (x: number, z: number, w: number, h: number) => { const g = new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 7, u.getY(i) * h / 7); const m = new THREE.Mesh(g, dm); m.position.set(x, 0.045, z); m.receiveShadow = true; scene.add(m); };
-  pad(STORAGE.x, STORAGE.z, 26, 26); pad(-48, -34, 22, 14); for (const [a, b, c, d] of DIRT.slice(5, 9)) pad((a + c) / 2, (b + d) / 2, c - a, d - b); pad(MARKET.x, MARKET.z - 3, 34, 16);
+  pad(STORAGE.x, STORAGE.z, 26, 26); pad(-48, -34, 22, 14); for (const [a, b, c, d] of DIRT.slice(5, 9)) pad((a + c) / 2, (b + d) / 2, c - a, d - b); pad(MARKET.x, MARKET.z - 3, 34, 16); pad(-61.5, -27.5, 7, 15); pad(-57.5, -28, 3, 16);
 }
 
 function water(scene: THREE.Scene) {
@@ -179,7 +184,7 @@ function village(scene: THREE.Scene) {
   // Hovli
   b.add(shelter(), SHELTER.x, 0, SHELTER.z); addWall(SHELTER.x, SHELTER.z, 7.8, 4.2);
   put('farmhouse_with_veranda', -48, -66, 0, true, cut(model('farmhouse_with_veranda'), (x, _y, z) => Math.abs(x) < 9.7 && Math.abs(z) < 7.6));
-  put('barn', -66, -26, P / 2); garage = buildGarage(scene, (x, z, w, d) => addWall(x, z, w, d)); put('rural_water_tower', -14, -56); put('chicken_coop', -66, -12, P / 2); put('nelore_cattle_herd', -84, -28);
+  put('barn', -106, -68, P / 2); yard = buildFarmyard(scene, addWall, addPost, earth); garage = buildGarage(scene, (x, z, w, d) => addWall(x, z, w, d)); put('rural_water_tower', -14, -56); put('chicken_coop', -66, -12, P / 2); put('nelore_cattle_herd', -84, -28);
   // Qishloq
   const homes: [string, number, number, number][] = [
     ['small_farmhouse', 15, -62, -P / 2], ['small_farmhouse_blue', 15, -82, -P / 2], ['small_farmhouse', -15, -92, P / 2], ['small_farmhouse_blue', 15, -102, -P / 2], ['small_farmhouse', -15, -114, P / 2],
@@ -200,14 +205,14 @@ function village(scene: THREE.Scene) {
   b.build(scene);
 }
 const HOMES: [number, number][] = [];
-let garage: ReturnType<typeof buildGarage>;
+let garage: ReturnType<typeof buildGarage>, yard: ReturnType<typeof buildFarmyard>;
 
 function stones(scene: THREE.Scene) {
   const r = rng(11);
   const scatter = (name: string, n: number, from: number, to: number, s0: number, s1: number, ymin: number, ymax: number) => {
     const at: THREE.Matrix4[] = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (let k = 0; at.length < n && k < n * 20; k++) {
-      const a = r() * 6.283, d = Math.sqrt(from * from + r() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = mesh(x, z); if (onRoad(x, z, 7) || inField(x, z, 9) || onDirt(x, z, 4) || y < ymin || y > ymax || hitAt(x, z, 4)) continue;
+      const a = r() * 6.283, d = Math.sqrt(from * from + r() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = mesh(x, z); if (onRoad(x, z, 7) || inField(x, z, 9) || inPen(x, z, 4) || onDirt(x, z, 4) || y < ymin || y > ymax || hitAt(x, z, 4)) continue;
       const s = s0 + r() * (s1 - s0); at.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.12 * s, z), q.setFromAxisAngle(up, r() * 7).clone(), new THREE.Vector3(s, s * 0.85, s))); if (d < VALLEY) addPost(x, z, (name === 'rock' ? 0.8 : 1.7) * s);
     }
     for (const { geo, mat } of model(name)) { const m = new THREE.InstancedMesh(geo, mat, at.length); at.forEach((k, i) => m.setMatrixAt(i, k)); m.castShadow = m.receiveShadow = true; scene.add(m); m.computeBoundingSphere(); }
@@ -224,7 +229,7 @@ function plantTrees(): Spot[] {
   /** gap — boshqa daraxtgacha eng kam masofa */
   const put = (t: Species, x: number, z: number, s: number, gap: number, road = 6.5): boolean => {
     const y = mesh(x, z), i = Math.floor(x / C), j = Math.floor(z / C);
-    if (onRoad(x, z, road) || onDirt(x, z, 2.5) || inField(x, z, t === 'buta' ? 6.6 : 8) || y < -0.75 || hitAt(x, z, t === 'buta' ? 1.4 : t === 'chinor' ? 3.4 : 2.2)) return false;
+    if (onRoad(x, z, road) || onDirt(x, z, 2.5) || inField(x, z, t === 'buta' ? 6.6 : 8) || inPen(x, z, 3) || y < -0.75 || hitAt(x, z, t === 'buta' ? 1.4 : t === 'chinor' ? 3.4 : 2.2)) return false;
     if (Math.hypot(x - STORAGE.x, z - STORAGE.z) < 19 || Math.hypot(x - MARKET.x, z - MARKET.z) < 21) return false;
     const R = Math.ceil(gap / C); for (let a = i - R; a <= i + R; a++) for (let b = j - R; b <= j + R; b++) for (const o of near.get(`${a},${b}`) ?? []) if (Math.hypot(o.x - x, o.z - z) < (o.t === 'buta' ? Math.min(gap, 2.2) : gap)) return false;
     const o = { t, x, y: y - 0.06, z, s }, k = `${i},${j}`, l = near.get(k); if (l) l.push(o); else near.set(k, [o]); out.push(o); return true;
@@ -264,5 +269,5 @@ function plantTrees(): Spot[] {
 
 export function buildWorld(scene: THREE.Scene) {
   terrain(scene); roads(scene); const tex = water(scene); village(scene); stones(scene);
-  return { garage, spots: plantTrees(), flow: (dt: number) => { tex.offset.y -= dt * 0.12; } };
+  return { garage, yard, spots: plantTrees(), flow: (dt: number) => { tex.offset.y -= dt * 0.12; } };
 }

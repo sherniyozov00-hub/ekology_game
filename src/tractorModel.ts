@@ -1,7 +1,9 @@
 // O'zimizning zamonaviy traktorimiz: to'liq kod bilan yasalgan. Orqa o'q z = 0 da, old tomoni +z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { solid, type Model, type Part } from './models';
+import label1 from '../assets/klass-label-1.png?inline';
+import label2 from '../assets/klass-label-2.png?inline';
+import { model, solid, type Model, type Part } from './models';
 
 const PAINT = 0xffffff, PAINT2 = 0xb2b9ba, DARK = 0x24282c, STEEL = 0x596069, LIGHT = 0xeceee8, RIM = 0xf3eee0, AMBER = 0xff9a1f;
 export const paint = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9aa7ad, shininess: 70, color: 0x0f9aa0 });
@@ -42,7 +44,20 @@ const WR: WheelSpec = { R: 0.98, W: 0.62, x: 1.0, z: 0, lugs: 20 }, WF: WheelSpe
 export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?: boolean }[] = [
   { rear: WR, front: WF }, { rear: { ...WR, W: 0.54, lugs: 22 }, front: { ...WF, W: 0.42, R: 0.68 } },
   { rear: { ...WR, R: 1.02, W: 0.6 }, front: { ...WF, R: 0.76, W: 0.56 }, dual: true }, { rear: WR, front: { ...WF, R: 0.8, W: 0.62, x: 0.98 }, track: true },
+  { rear: { ...WR, R: 1.02, x: 0.892 }, front: { ...WF, R: 0.74, x: 0.892 } },
 ];
+/** Foydalanuvchi bergan Klass Arion modeli (assets/klass-arion.glb) */
+export const KLASS = 4, SEAT: Record<number, number> = { [KLASS]: 0.42 };
+export const klass = (name: string): Model => model(name).map(p => ({ ...p, mat: p.mat.name === 'k_paint' ? paint : p.mat.name === 'k_glass' ? glass : p.mat.name === 'k_lamp' ? lamp : dull }));
+/** Modelning o'z fayldagi yorliqlari: joyi va o'lchami fayldagidek */
+export function klassLabels(): THREE.Group {
+  const g = new THREE.Group(), S = 2.78 / 2.43; for (const [url, x0, x1, y0, y1, side] of [[label1, -1.58, -0.52, 1.45, 1.75, 0.612], [label2, -1.39, -0.44, 1.17, 1.39, 0.622]] as [string, number, number, number, number, number][]) {
+    const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshLambertMaterial({ map: t });
+    for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0) * S, (y1 - y0) * S).rotateY(s * Math.PI / 2), m); o.position.set(s * side * S, (y0 + y1) / 2 * S, (1.18 - (x0 + x1) / 2) * S); g.add(o); }
+  } return g;
+}
+/** Tutun chiqadigan joy */
+export const PIPE = (kind: number): [number, number, number] => (kind === KLASS ? [-0.555, 3.45, 3.24] : [-0.86, 3.15, 1.12]);
 /** Zanjir: uchburchak tasma, ustidagi tishlar yurganda siljiydi. Pastki nuqtasi y = 0 */
 export class Track {
   root = new THREE.Group(); drive = new THREE.Group(); private pads: THREE.InstancedMesh; private path: [number, number, number][] = []; private len = 0; private at = 0;
