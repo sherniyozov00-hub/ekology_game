@@ -84,6 +84,8 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/world.ts` | Tog'lar, daryo, yo'llar, qishloq, daraxtlar joylashuvi |
 | `src/map.ts` | Yo'llar, kanallar, bazalar, qishloqlar joylashuvi |
 | `src/irrigation.ts` | To'g'on, kanal, lotok, nasos, purkagich va yomg'irlatgich mashina |
+| `src/water.ts` | Suv yuzasi: to'lqin, osmon aksi, ko'pik |
+| `src/life.ts` | Qushlar, o'rdaklar, kapalaklar, yaltiroqqo'ng'izlar |
 | `src/weather.ts` | Kun va tun, yomg'ir, kamalak, chiroqlar |
 | `src/soil.ts` | Tuproq: har bir vositaning izi, rang va balandlik kartasi |
 | `src/streets.ts` | Ko'chalar: asfalt, chorraha, yo'lak, belgilar, chiroqlar |

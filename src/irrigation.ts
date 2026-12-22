@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELDS, isYard, riverX } from './config';
 import { board } from './garage';
+import { metres, waterMaterial } from './water';
 import { CANALS, DAM_Z, FLUMES, POND, PUMPS, type P2 } from './map';
 import { box, group, model, solid, still, type Model, type Part } from './models';
 
@@ -23,7 +24,7 @@ function sweep(line: P2[], cut: Cut[], closed = false): THREE.BufferGeometry {
   for (let i = 0; i < (closed ? n : n - 1); i++) { const A = at[i], B = at[(i + 1) % n]; for (let k = 1; k < cut.length; k++) { const [u, y, h] = cut[k - 1], [v, w] = cut[k], P = (o: number[], s: number, t: number) => [o[0] + o[2] * s, t, o[1] + o[3] * s]; c.set(h).multiplyScalar(0.96 + (i * 7 % 5) * 0.02); for (const q of [P(A, u, y), P(B, u, y), P(A, v, w), P(A, v, w), P(B, u, y), P(B, v, w)]) { pos.push(...q); col.push(c.r, c.g, c.b); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
 }
-function sheet(line: P2[], w: number, y: number, len: number): THREE.BufferGeometry { const pos: number[] = [], uv: number[] = [], ix: number[] = []; let L = 0; line.forEach(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / d, nz = -(b[0] - a[0]) / d; if (i) L += Math.hypot(x - line[i - 1][0], z - line[i - 1][1]); pos.push(x + nx * w, y, z + nz * w, x - nx * w, y, z - nz * w); uv.push(0, L / len, w / 1.6, L / len); if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; }
+function sheet(line: P2[], w: number, y: number): THREE.BufferGeometry { const pos: number[] = [], uv: number[] = [], ix: number[] = []; let L = 0; line.forEach(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / d, nz = -(b[0] - a[0]) / d; if (i) L += Math.hypot(x - line[i - 1][0], z - line[i - 1][1]); pos.push(x + nx * w, y, z + nz * w, x - nx * w, y, z - nz * w); uv.push(0, L, w * 2, L); if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; }
 
 const BANK: Cut[] = [[5.2, -0.12, 0x6d9643], [3.7, 1.02, 0xb79c6e], [2.8, 1.04, GREY], [1.5, 0.12, DARK], [-1.5, 0.12, GREY], [-2.8, 1.04, 0xb79c6e], [-3.7, 1.02, 0x6d9643], [-5.2, -0.12, 0]];
 const LOTOK: Cut[] = [[0.62, 1.32, GREY], [0.58, 0.98, GREY], [0.34, 0.72, 0xa9aaa2], [-0.34, 0.72, GREY], [-0.58, 0.98, GREY], [-0.62, 1.32, 0xd0d1c9], [-0.5, 1.32, DARK], [-0.46, 1.02, DARK], [-0.26, 0.82, DARK], [0.26, 0.82, DARK], [0.46, 1.02, DARK], [0.5, 1.32, 0xd0d1c9], [0.62, 1.32, 0]];
@@ -38,14 +39,14 @@ export function jetsOf(k: number): Jet[] {
 }
 interface Rig { k: number; o: THREE.Group; wheels: THREE.Object3D[]; x: number; run: number }
 
-export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number, w: number, d: number, rot?: number, low?: boolean) => void, post: (x: number, z: number, r: number) => void, flow: THREE.Texture) {
-  const tex = flow.clone(); tex.repeat.set(1, 1); tex.needsUpdate = true; const wet = new THREE.MeshPhongMaterial({ map: tex, specular: 0xbfe6f5, shininess: 90, transparent: true, opacity: 0.93 }), plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number, w: number, d: number, rot?: number, low?: boolean) => void, post: (x: number, z: number, r: number) => void) {
+  const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const block = (l: P2[], w: number) => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], dx = b[0] - a[0], dz = b[1] - a[1]; wall((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(dx) / 2 + (dx ? 0 : w), Math.abs(dz) / 2 + (dz ? 0 : w)); } };
   const lay = (l: P2[], cut: Cut[], step: number) => { for (let i = 0; i < l.length - 1; i += step) { const part = l.slice(i, i + step + 1); if (part.length > 1) still.put(sweep(part, cut), plain, part[0][0], part[0][1], false); } };
-  const water: THREE.BufferGeometry[] = [];
+  const water: [THREE.BufferGeometry, THREE.Material][] = [], wide = waterMaterial(4.7, 1.1), thin = waterMaterial(0.86, 1.5, 0.97), calm = waterMaterial(0, 0.12);
 
   /* Bosh kanal */
-  for (const c of CANALS) { const l = chop(smooth(c, 9), 14); lay(l, BANK, 6); water.push(sheet(l, 2.35, 0.7, 6)); block(c, 4.4); }
+  for (const c of CANALS) { const l = chop(smooth(c, 9), 14); lay(l, BANK, 6); water.push([sheet(l, 2.35, 0.7), wide]); block(c, 4.4); }
   // Yo'l ostidan o'tish joylari: beton devor, qorong'i quvur, temir panjara
   const head = (x: number, z: number, a: number) => still.add(one([box(6.4, 1.5, 0.5, GREY, 0, 0.62, 0), box(6.8, 0.16, 0.8, 0xcfd0c8, 0, 1.42, 0), cyl(0.62, 0.06, 0x14181b, -0.8, 0.7, 0.27, Math.PI / 2, 0, 18), cyl(0.62, 0.06, 0x14181b, 0.8, 0.7, 0.27, Math.PI / 2, 0, 18), ...[-1, 1].flatMap(s => [box(0.07, 0.9, 0.07, STEEL, s * 3.1, 1.95, 0), box(0.07, 0.9, 0.07, STEEL, s * 1.1, 1.95, 0)]), box(6.3, 0.06, 0.06, STEEL, 0, 2.35, 0), box(6.3, 0.05, 0.05, STEEL, 0, 1.95, 0)]), x, 0, z, a);
   for (const [x, z, a] of [[10.5, DAM_Z, Math.PI / 2], [-10.5, DAM_Z, -Math.PI / 2], [-215, -10.5, Math.PI], [-215, 10.5, 0]]) head(x, z, a);
@@ -62,7 +63,7 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
   /* Lotoklar: har besh metrda beton tirgak, uchlarida quduq */
   const well = (x: number, z: number) => { still.add(one([box(1.9, 1.5, 1.9, GREY, 0, 0.7, 0), box(1.4, 0.05, 1.4, 0x3f93b8, 0, 1.38, 0), box(2.1, 0.14, 0.3, 0xcfd0c8, 0, 1.48, -0.9), box(2.1, 0.14, 0.3, 0xcfd0c8, 0, 1.48, 0.9), box(0.3, 0.14, 2.1, 0xcfd0c8, 0.9, 1.48, 0), box(0.3, 0.14, 2.1, 0xcfd0c8, -0.9, 1.48, 0)]), x, 0, z); wall(x, z, 0.95, 0.95); };
   const leg = one([box(0.34, 0.75, 0.24, DARK, 0, 0.34, 0), box(1.05, 0.2, 0.3, DARK, 0, 0.72, 0)]);
-  for (const f of FLUMES) { const l = chop(f, 15); lay(l, LOTOK, 5); water.push(sheet(l, 0.43, 1.12, 3)); for (let i = 1; i < f.length; i++) { const [a, b] = [f[i - 1], f[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 5), rot = Math.atan2(b[0] - a[0], b[1] - a[1]); for (let k = 0; k <= n; k++) still.add(leg, a[0] + (b[0] - a[0]) * k / n, 0, a[1] + (b[1] - a[1]) * k / n, rot, 1, false); well(b[0], b[1]); } well(f[0][0], f[0][1]); block(f, 0.7); }
+  for (const f of FLUMES) { const l = chop(f, 15); lay(l, LOTOK, 5); water.push([sheet(l, 0.43, 1.12), thin]); for (let i = 1; i < f.length; i++) { const [a, b] = [f[i - 1], f[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 5), rot = Math.atan2(b[0] - a[0], b[1] - a[1]); for (let k = 0; k <= n; k++) still.add(leg, a[0] + (b[0] - a[0]) * k / n, 0, a[1] + (b[1] - a[1]) * k / n, rot, 1, false); well(b[0], b[1]); } well(f[0][0], f[0][1]); block(f, 0.7); }
 
   /* Nasos stansiyalari */
   for (const u of PUMPS) {
@@ -74,8 +75,8 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
   /* Hovuz: kanal oxiridagi suv zaxirasi */
   { const { x, z, w, d } = POND, ring: P2[] = []; for (const [sx, sz, a] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 5; i++) { const t = (a + i / 5) * Math.PI / 2; ring.push([x + sx * (w - 5) + Math.cos(t) * 5, z + sz * (d - 5) + Math.sin(t) * 5]); }
     still.put(sweep(ring, [[-3.6, -0.1, 0x6d9643], [-1.2, 1.5, 0xb79c6e], [0.4, 1.52, GREY], [2.4, 0.2, GREY], [2.9, 0.1, 0]], true), plain, x, z, false); still.put(sweep(ring, [[3.6, -0.1, 0x6d9643], [1.2, 1.5, 0xb79c6e], [-0.4, 1.52, GREY], [-2.4, 0.2, GREY], [-2.9, 0.1, 0]], true), plain, x, z, false);
-    const g = new THREE.PlaneGeometry(w * 2 - 0.6, d * 2 - 0.6).rotateX(-Math.PI / 2).translate(x, 0.98, z), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 7, u.getY(i) * 6); water.push(g); wall(x, z, w + 2.6, d + 2.6); still.add(one([box(1.6, 0.14, 7, 0xa5733f, 0, 1.6, 0), ...[-1, 1].flatMap(s => [-3, 0, 3].map(q => box(0.14, 1.9, 0.14, 0x7a5230, s * 0.7, 0.9, q)))]), x + w - 5, 0, z, Math.PI / 2); }
-  const all = water.map(g => { g.deleteAttribute('normal'); g.computeVertexNormals(); return g; }); for (const g of all) { const o = new THREE.Mesh(g, wet); o.receiveShadow = true; o.matrixAutoUpdate = false; o.renderOrder = 1; scene.add(o); }
+    const g = new THREE.PlaneGeometry(w * 2 - 0.6, d * 2 - 0.6).rotateX(-Math.PI / 2).translate(x, 0.98, z); water.push([metres(g, w * 2, d * 2), calm]); wall(x, z, w + 2.6, d + 2.6); still.add(one([box(1.6, 0.14, 7, 0xa5733f, 0, 1.6, 0), ...[-1, 1].flatMap(s => [-3, 0, 3].map(q => box(0.14, 1.9, 0.14, 0x7a5230, s * 0.7, 0.9, q)))]), x + w - 5, 0, z, Math.PI / 2); }
+  for (const [g, m] of water) { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = 1; scene.add(o); }
 
   /* Dala chetidagi suv to'plari va tomorqa purkagichlari */
   const gun = one([...[0, 2.09, 4.18].map(a => { const l = box(0.06, 1.5, 0.06, 0x8b959c); l.geo.rotateZ(0.42).rotateY(a).translate(Math.cos(a) * 0.3, 0.68, -Math.sin(a) * 0.3); return l; }), cyl(0.09, 0.5, 0x2b72b8, 0, 1.4, 0), (() => { const b = cyl(0.06, 1.3, 0xe8811a, 0, 0, 0); b.geo.rotateX(Math.PI / 2 - 0.5).translate(0, 1.85, 0.5); return b; })()]), head1 = one([cyl(0.03, 1.2, 0x59646c, 0, 0.6, 0, 0, 0, 6), cyl(0.06, 0.12, 0xe8811a, 0, 1.22, 0, 0, 0, 8)]);
@@ -89,7 +90,6 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
     /** Mashinani ishga tushiradi: bir chetdan ikkinchisiga boradi */
     launch(k: number) { const r = rigs.find(q => q.k === k); if (r) r.run = 1; return !!r; },
     step(dt: number, spray: (x: number, z0: number, z1: number, dt: number) => void) {
-      tex.offset.y -= dt * 0.35;
       for (const r of rigs) { const d = FIELDS[r.k]; if (r.run > 0) { r.run = Math.max(0, r.run - dt / 15); r.x = r.run > 0.5 ? (1 - r.run) * 2 : r.run * 2; spray(d.x + 2 + r.x * (d.w - 4), d.z + 0.5, d.z + d.h - 0.5, dt); } r.o.position.x = d.x + 2 + r.x * (d.w - 4); }
     },
   };

@@ -4,6 +4,7 @@ import { PENS, POLES_EW, POLES_NS, FIELDS, MARKET, STORAGE, VALLEY, riverX } fro
 import { cellPos } from './farm';
 import { buildGarages } from './garage';
 import { buildIrrigation } from './irrigation';
+import { metres, waterMaterial } from './water';
 import { BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
 import { box, cut, joined, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
@@ -155,9 +156,7 @@ for (const t of TRACKS) lane(t.pts, t.half);
 
 function water(scene: THREE.Scene) {
   const pts = Array.from({ length: 115 }, (_, i): [number, number] => { const z = -800 + i * 14; return [riverX(z), z]; });
-  const tex = canvasTex(128, 128, c => { c.fillStyle = '#3f9fc9'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#8fd0e8'; c.lineWidth = 2; const r = rng(3); for (let i = 0; i < 16; i++) { const x = r() * 110, y = r() * 128; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 8, y - 5, x + 18, y); c.stroke(); } });
-  strip(scene, pts, 11.5, -1.5, new THREE.MeshLambertMaterial({ map: tex, transparent: true, opacity: 0.9 }), 14);
-  return tex;
+  const o = strip(scene, pts, 11.5, -1.5, waterMaterial(23, 1.6), 1); metres(o.geometry, 23, 1); o.receiveShadow = false; o.renderOrder = 1;
 }
 
 /* ---------- Binolar ---------- */
@@ -280,6 +279,6 @@ function plantTrees(): Spot[] {
 }
 
 export function buildWorld(scene: THREE.Scene) {
-  terrain(scene); roads(scene); const tex = water(scene); village(scene); const irrigation = buildIrrigation(scene, addWall, addPost, tex); stones(scene);
-  return { irrigation, garage, yard, spots: plantTrees(), flow: (dt: number) => { tex.offset.y -= dt * 0.12; } };
+  terrain(scene); roads(scene); water(scene); village(scene); const irrigation = buildIrrigation(scene, addWall, addPost); stones(scene);
+  return { irrigation, garage, yard, spots: plantTrees() };
 }

@@ -30,6 +30,8 @@ export class Weather {
   }
   /** Belgi uchun: hozir nima ko'rinadi */
   get sign(): 'sun' | 'moon' | 'rain' { return this.rain > 0.15 ? 'rain' : this.night > 0.5 ? 'moon' : 'sun'; }
+  /** Yo'l qanchalik ho'l: 0…1 */
+  get wet() { return this.damp; }
   /** Vaqtni yurgizadi. Yomg'ir kuchini qaytaradi */
   tick(dt: number): number {
     this.t += dt; const was = this.time; this.time = (this.time + dt / DAY) % 1; if (this.time < was) this.on.dawn();
@@ -51,7 +53,7 @@ export class Weather {
     const f = (0.82 + eco * 0.3) * (1 - gl * 0.28); leaf.setRGB(mix(f, 0.2, n) * mix(1, 1.05, warm), mix(f, 0.27, n) * mix(1, 0.86, warm), mix(f, 0.44, n) * mix(1, 0.7, warm)).multiplyScalar(1 + blitz);
     // Quyosh sharqdan chiqib g'arbga botadi. Juda past tushmaydi, aks holda soyalar cheksiz cho'ziladi
     const h = Math.max(0.34, el); sun.position.set(x + Math.cos(a) * 88, 105 * h, z + 44); sun.target.position.set(tx, 0, tz);
-    lamp.intensity = Math.max(n, this.gloom * 0.3) * 330; pools.opacity = Math.max(n * 0.5, this.gloom * 0.12); for (const m of wet) m.color.setScalar(1 - this.damp * 0.34);
+    lamp.intensity = Math.max(n, this.gloom * 0.3) * 240; pools.opacity = Math.max(n * 0.5, this.gloom * 0.12); for (const m of wet) m.color.setScalar(1 - this.damp * 0.34);
     this.uni.t.value = this.t; this.uni.at.value.copy(eye); this.uni.amt.value = this.rain; this.uni.light.value = mix(1, 0.4, n); this.drops.visible = this.rain > 0.02 && roof < 0.6;
     const sees = this.damp > 0.12 && this.rain < 0.35 && this.cast === 'clear' && lit && el > 0.12 ? 1 : 0; this.bow += (sees - this.bow) * Math.min(1, dt * 0.5); const am = this.arc.material as THREE.MeshBasicMaterial; am.opacity = this.bow * 0.42; this.arc.visible = this.bow > 0.02;
     if (this.arc.visible) { this.arc.position.set(eye.x - Math.cos(a) * 700, eye.y - 90, eye.z - 350); this.arc.lookAt(eye.x, eye.y - 90, eye.z); }

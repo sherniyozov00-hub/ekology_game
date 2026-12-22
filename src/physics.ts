@@ -27,7 +27,8 @@ export class Vehicle {
   steer = 0; trail = 0; gas = 0;
   y = 0; vy = 0; pitch = 0; vp = 0; roll = 0; vr = 0;   // osma holati
   cap = 99;                      // vosita yerga tushganda tezlik chegarasi
-  tune = 1; power = 1; fast = 1; agile = 1; hold = 1; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
+  /** slick — yomg'irda yo'l sirpanchiq: tishlashish shuncha ulushga kamayadi */
+  tune = 1; power = 1; fast = 1; agile = 1; hold = 1; slick = 0; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
    spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
   jam = 0; free = 0;             // qisilib qolish vaqti va undan chiqarib yuborish muddati
   wheels = [0, 0, 0, 0];          // g'ildirak ostidagi yer: old chap/o'ng, orqa chap/o'ng
@@ -52,7 +53,7 @@ export class Vehicle {
     for (let i = 0; i < n; i++) this.sub(p, env, rig, gas, turn, dt / n, working);
   }
   private sub(p: Pose, env: Env, rig: Rig, gas: number, turn: number, dt: number, working: boolean) {
-    const s = Math.sin(p.a), c = Math.cos(p.a), kind = env.surface(p.x, p.z), base = GROUND[kind], g = { roll: base.roll, grip: Math.min(0.98, base.grip * this.hold), top: base.top * this.fast }, m = MASS + rig.mass;
+    const s = Math.sin(p.a), c = Math.cos(p.a), kind = env.surface(p.x, p.z), base = GROUND[kind], g = { roll: base.roll, grip: Math.min(0.98, base.grip * this.hold * (1 - this.slick)), top: base.top * this.fast }, m = MASS + rig.mass;
     this.surface = kind;
     // Pedal va rul bir zumda emas, yumshoq harakat qiladi
     this.gas += clamp(gas - this.gas, dt * 4.5);
