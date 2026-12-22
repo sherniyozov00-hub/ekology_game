@@ -1,12 +1,18 @@
 // O'yin raqamlari: narx, vaqt, dalalar va binolar joyi. Masofa metrda, +x sharq, +z janub.
-export type CropId = 'beda' | 'bugdoy' | 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' | 'pomidor' | 'tarvuz' | 'qovun' | 'karam' | 'jun';
+export type CropId = 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' | 'pomidor' | 'tarvuz' | 'qovun' | 'karam' | 'jun' | FieldCrop;
+/** Katta dalaga ekiladiganlar */
+export type FieldCrop = 'bugdoy' | 'beda' | 'paxta' | 'makka' | 'kungaboqar';
+export const SEEDS: FieldCrop[] = ['bugdoy', 'beda', 'paxta', 'makka', 'kungaboqar'];
 export type ToolId = 'plow' | 'harrow' | 'planter' | 'baler' | 'digger' | 'cart';
 
-/** by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
-export interface CropDef { name: string; grow: number; price: number; by: 'baler' | 'digger'; per: number; again?: boolean; tint: number }
+/** feed — hayvonlar yeydi; by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
+export interface CropDef { name: string; grow: number; price: number; by: 'baler' | 'digger'; per: number; again?: boolean; feed?: boolean; tint: number }
 export const CROPS: Record<CropId, CropDef> = {
-  beda: { name: 'Beda', grow: 40, price: 8, by: 'baler', per: 22, again: true, tint: 0x9fd35a },
-  bugdoy: { name: "Bug'doy", grow: 50, price: 13, by: 'baler', per: 22, tint: 0xffe08a },
+  beda: { name: 'Beda', grow: 40, price: 8, by: 'baler', per: 22, again: true, feed: true, tint: 0x9fd35a },
+  bugdoy: { name: "Bug'doy", grow: 50, price: 13, by: 'baler', per: 22, feed: true, tint: 0xffe08a },
+  paxta: { name: 'Paxta', grow: 75, price: 24, by: 'baler', per: 22, tint: 0xf6f4ee },
+  makka: { name: "Makkajo'xori", grow: 60, price: 17, by: 'baler', per: 20, feed: true, tint: 0xe9d24a },
+  kungaboqar: { name: 'Kungaboqar', grow: 65, price: 19, by: 'baler', per: 22, tint: 0xf5b81e },
   sabzi: { name: 'Sabzi', grow: 45, price: 10, by: 'digger', per: 12, tint: 0xff8a2a },
   kartoshka: { name: 'Kartoshka', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xd9b27a },
   piyoz: { name: 'Piyoz', grow: 50, price: 11, by: 'digger', per: 12, tint: 0xd98a4a },
@@ -69,7 +75,7 @@ export const AYVON = { x: -80, z: -64, w: 37.5, h: 13 };
 export const VALLEY = 400;          // tog'lar shu radiusdan boshlanadi
 export const RULES = {
   coins: 20,
-  water: 100, waterEvery: 2, waterYard: 15, waterField: 30, pumpWater: 300, pumpEvery: 0.8, dryIn: 45, // suv zaxirasi; sug'orilgan yer shuncha soniya nam turadi va 2 baravar tez o'sadi
+  water: 100, waterEvery: 2, waterYard: 15, waterField: 30, pumpWater: 300, pumpEvery: 0.8, dryIn: 45, sameCrop: 0.8, newCrop: 1.1, afterBeda: 1.25, // suv zaxirasi; sug'orilgan yer shuncha soniya nam turadi va 2 baravar tez o'sadi
   cartLoad: 8, pickRadius: 6,
   feedBale: 0.25, feedTime: 240, woolTime: 70, woolMax: 6, manure: 0.25,   // bitta o'ram ozuqaning choragi; to'la oxur 4 daqiqaga yetadi
   storage: 36, marketBonus: 1.5,

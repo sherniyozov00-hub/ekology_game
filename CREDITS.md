@@ -25,6 +25,9 @@ Freesound yozuvlari, ESC-50 to'plamidagi CC0 belgisi bor kliplardan olingan:
 - Chickens & Hens, musicradiocreative: http://www.freesound.org/people/musicradiocreative/sounds/197103/
 - Cow mooing in south of France (Limousin), felix.blume: http://www.freesound.org/people/felix.blume/sounds/163727/
 - Barking Dog, Suprasummun: http://www.freesound.org/people/Suprasummun/sounds/180977/
+- 1 Minute Rain (Medium), yzhamua: http://www.freesound.org/people/yzhamua/sounds/188655/
+- Soft, Chilled Crickets Field Recording, rayjensen: http://www.freesound.org/people/rayjensen/sounds/202749/
+- 20120202 Bangkok Thunderstorm, kijjaz: http://www.freesound.org/people/kijjaz/sounds/144891/
 
 AntumMT/mod-sounds to'plamidagi CC0 yozuvlar: horse_neigh_02 (foxen10), horse_snort_01 (madklown), horse_snort_02 (0_ciz), coin (greenvwbeetle), door_open (skyumori), dug_metal (qubodup), step_metal (mypantsfelldown).
 

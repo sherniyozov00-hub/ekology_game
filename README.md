@@ -22,7 +22,7 @@ npm run build    # dist papkasi: index.html va models.glb
 | Kabina yoki tashqi ko'rinish | rul tugmasi | C |
 | Kamera | ekranni surish | sichqoncha bilan surish |
 | Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–6 |
-| Beda yoki bug'doy tanlash | seyalkani yana bir bosish | 3 |
+| Urug' tanlash | seyalka ulanganda chiqadigan qator | 3 |
 | Nihol ekish | daraxt tugmasi | T |
 | Sotish, yer olish, ta'mirlash | sariq katta tugma | Space |
 | Katta karta va manzil qo'yish | kichik kartani bosish | kichik kartani bosish |
@@ -48,11 +48,16 @@ Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda 
 
 ## Yerlar
 
-- **Katta dalalar:** beda va bug'doy. Press bilan yig'iladi.
+- **Katta dalalar:** bug'doy, beda, paxta, makkajo'xori, kungaboqar. Press bilan yig'iladi. Urug' seyalka ulanganda chiqadigan qatordan tanlanadi.
+- **Almashlab ekish:** bir ekin ketma-ket ekilsa yer charchaydi (20% sekin), boshqasi ekilsa 10%, bedadan keyin esa 25% tez o'sadi.
 - **Tomorqa:** sabzi, kartoshka, piyoz, gul, olma, nihol, pomidor, tarvuz, qovun, karam. Har birining o'z yeri, panjarasi va taxta belgisi bor, yig'gich bilan yig'iladi va yashikka tushadi. Nihol yeri ekish uchun bepul nihol beradi.
 - **Qo'yxona va otxona:** beda yoki somon o'ramini aravada yo'ldagi oq halqaga olib borsangiz, oxur to'ladi. To'q qo'ylar jun beradi, to'q otlarning go'ngi esa hosilni 25% tezlatadi.
 - **Holat paneli:** yerga yaqinlashsangiz, chap tepada ekin nomi, o'sishi va qolgan vaqti chiqadi. Suv quyilsa, ekin 2 baravar tez o'sadi.
 - **Garaj:** traktor kiradi, domkratda ko'tarilib ta'mirlanadi, rangi almashtiriladi. Yonidagi ayvonda ulanmagan aravalar turadi.
+
+## Vaqt va ob-havo
+
+Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yonadi. Vaqti-vaqti bilan yomg'ir yog'adi: hamma yerni bepul sug'oradi va suv zaxirasini to'ldiradi, keyin kamalak chiqadi. Hammasi `src/weather.ts` da.
 
 ## Ovozlar
 
@@ -67,6 +72,7 @@ Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda 
 | `sheep1`–`sheep3`, `neigh`, `snort1`, `snort2` | qo'y va ot |
 | `rooster`, `hen`, `cow`, `dog`, `birds` | qishloq va tabiat |
 | `tyres`, `water`, `coin` | g'ildirak shovqini, suv, tanga |
+| `rain`, `thunder`, `night` | yomg'ir, momaqaldiroq, tungi chigirtkalar |
 
 ## Fayllar
 
@@ -78,6 +84,7 @@ Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda 
 | `src/world.ts` | Tog'lar, daryo, yo'llar, qishloq, daraxtlar joylashuvi |
 | `src/map.ts` | Yo'llar, kanallar, bazalar, qishloqlar joylashuvi |
 | `src/irrigation.ts` | To'g'on, kanal, lotok, nasos, purkagich va yomg'irlatgich mashina |
+| `src/weather.ts` | Kun va tun, yomg'ir, kamalak, chiroqlar |
 | `src/soil.ts` | Tuproq: har bir vositaning izi, rang va balandlik kartasi |
 | `src/streets.ts` | Ko'chalar: asfalt, chorraha, yo'lak, belgilar, chiroqlar |
 | `src/shop.ts` | Garajdagi tanlov va xarid |

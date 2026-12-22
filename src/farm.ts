@@ -1,15 +1,16 @@
 // Ferma mantiqi (3D ga bog'liq emas): dala kataklari, press va yashiklar, pul, tabiat.
-import { START as HOME, isYard, BIGGER, PENS, UPS, BIG_CART, CROPS, FIELDS, RULES, TOOLS, TRACTORS, type Beast, type CropId, type ToolId, type UpId } from './config';
+import { START as HOME, isYard, BIGGER, PENS, UPS, BIG_CART, CROPS, FIELDS, RULES, TOOLS, TRACTORS, type Beast, type CropId, type FieldCrop, type ToolId, type UpId } from './config';
 import type { Roller } from './physics';
 
 /** s: 0 — o'rilgan yer, 1 — boronalangan, 2 — ekin bor, 3 — shudgor. look — tuproq ko'rinishi (soil.ts LOOKS), dir — vosita yurgan yo'nalish */
-export interface Field { own: boolean; look: number[]; dir: number[]; s: number[]; g: number[]; c: CropId[]; cols: number; rows: number }
+/** prev — shu yerda undan oldin o'sgan ekin: almashlab ekish uchun */
+export interface Field { prev?: CropId; own: boolean; look: number[]; dir: number[]; s: number[]; g: number[]; c: CropId[]; cols: number; rows: number }
 export interface Bale extends Roller { c: CropId }
 export interface Tree { x: number; z: number; g: number; kind: number }
 export interface Litter { x: number; z: number; rot: number }
 export interface Farm {
   coins: number; fields: Field[]; bales: Bale[]; cart: CropId[]; store: CropId[]; trees: Tree[]; litter: Litter[];
-  part: Partial<Record<CropId, number>>; saplings: number; seed: 'beda' | 'bugdoy'; tool: ToolId; x: number; z: number; a: number; cleaned: number; water: number; wet: number[]; feed: Record<Beast, number>; wool: number; up: UpId[]; sun: number; wear: number; tractor: number; garage: number[]; paints: number[]; big: ToolId[]; use: ToolId[]; done: Record<string, number>;
+  part: Partial<Record<CropId, number>>; saplings: number; seed: FieldCrop; tool: ToolId; x: number; z: number; a: number; cleaned: number; water: number; wet: number[]; feed: Record<Beast, number>; wool: number; up: UpId[]; sun: number; wear: number; tractor: number; garage: number[]; paints: number[]; big: ToolId[]; use: ToolId[]; done: Record<string, number>;
 }
 export const cw = (k: number) => FIELDS[k].cw ?? 2;
 export const ch = (k: number) => FIELDS[k].ch ?? 2;
@@ -66,6 +67,7 @@ export function work(fm: Farm, x: number, z: number, a: number, half: number): D
     const [cx, cz] = cellPos(k, i), dx = cx - x, dz = cz - z;
     if (Math.abs(dx * fx + dz * fz) > 1.1 || Math.abs(dx * fz - dz * fx) > half || !canWork(f, i, fm.tool)) continue;
     out.cells++; out.list.push(i); f.look[i] = lookOf(k, fm.tool, f.c[i]); f.dir[i] = Math.round(a * 20);
+    if (!FIELDS[k].crop && (fm.tool === 'baler' || (fm.tool === 'plow' && (f.s[i] === 0 || CROPS[f.c[i]].again)))) f.prev = f.c[i];
     if (fm.tool === 'plow') { f.s[i] = 3; f.g[i] = 0; }
     else if (fm.tool === 'harrow') { f.s[i] = 1; f.g[i] = 0; }
     else if (fm.tool === 'planter') { f.s[i] = 2; f.g[i] = 0; f.c[i] = FIELDS[k].crop ?? fm.seed; }
@@ -84,14 +86,18 @@ export function work(fm: Farm, x: number, z: number, a: number, half: number): D
 /** Daraxtlar va otxona go'ngi hosilni tezlatadi */
 export const growBoost = (fm: Farm) => 1 + Math.min(0.5, fm.trees.filter(t => t.g >= 1).length * 0.02) + (fm.feed.horse > 0 ? RULES.manure : 0);
 /** Aravadagi beda va somon oxurga tushadi. Nechta o'ram tushganini qaytaradi */
-export function giveFeed(fm: Farm, k: Beast): number { let n = 0; for (let i = fm.cart.length - 1; i >= 0 && fm.feed[k] <= 1 - RULES.feedBale * 0.6; i--) if (CROPS[fm.cart[i]].by === 'baler') { fm.cart.splice(i, 1); fm.feed[k] = Math.min(1, fm.feed[k] + RULES.feedBale); n++; } return n; }
+export function giveFeed(fm: Farm, k: Beast): number { let n = 0; for (let i = fm.cart.length - 1; i >= 0 && fm.feed[k] <= 1 - RULES.feedBale * 0.6; i--) if (CROPS[fm.cart[i]].feed) { fm.cart.splice(i, 1); fm.feed[k] = Math.min(1, fm.feed[k] + RULES.feedBale); n++; } return n; }
+/** Almashlab ekish: bir xil ekin yerni charchatadi, beda esa tuproqqa azot beradi */
+export function turn(fm: Farm, k: number, c: CropId): number { const p = fm.fields[k].prev; return !p || FIELDS[k].crop || (p === c && c === 'beda') ? 1 : p === c ? RULES.sameCrop : p === 'beda' ? RULES.afterBeda : RULES.newCrop; }
+/** Yomg'ir: hamma yer nam bo'ladi, suv zaxirasi to'ladi */
+export function rainOn(fm: Farm, dt: number, level: number) { if (level < 0.3) return; fm.water = Math.min(waterMax(fm), fm.water + dt * 2.5 * level); fm.fields.forEach((f, k) => { if (f.own) fm.wet[k] = Math.min(1, fm.wet[k] + dt * 0.12 * level); }); }
 export function grow(fm: Farm, dt: number) {
   const boost = growBoost(fm);
   for (const k of ['sheep', 'horse'] as Beast[]) fm.feed[k] = Math.max(0, fm.feed[k] - dt / RULES.feedTime);
   if (fm.feed.sheep > 0 && (fm.wool += dt / RULES.woolTime) >= 1) { const n = fm.bales.filter(b => b.c === 'jun').length; if (n < RULES.woolMax) { fm.wool = 0; fm.bales.push({ x: PENS.sheep.x1 + 2.6, z: PENS.sheep.z1 - 3 - n * 2.2, rot: 0, c: 'jun', y: 0.4, vx: 0, vz: 0, box: true }); } else fm.wool = 1; }
   fm.water = Math.min(waterMax(fm), fm.water + dt / (fm.up.includes('pump') ? RULES.pumpEvery : RULES.waterEvery));
   if (fm.up.includes('solar') && (fm.sun += dt / 20) >= 1) { fm.coins += Math.floor(fm.sun); fm.sun %= 1; }
-  fm.fields.forEach((f, k) => { if (!f.own) return; const wet = fm.wet[k] > 0 ? 2 : 1; fm.wet[k] = Math.max(0, fm.wet[k] - dt / RULES.dryIn); for (let i = 0; i < f.s.length; i++) if (f.s[i] === 2 && f.g[i] < 1) f.g[i] = Math.min(1, f.g[i] + dt * boost * wet / CROPS[f.c[i]].grow * (0.9 + (i * 7 % 5) * 0.05)); });
+  fm.fields.forEach((f, k) => { if (!f.own) return; const wet = fm.wet[k] > 0 ? 2 : 1; fm.wet[k] = Math.max(0, fm.wet[k] - dt / RULES.dryIn); for (let i = 0; i < f.s.length; i++) if (f.s[i] === 2 && f.g[i] < 1) f.g[i] = Math.min(1, f.g[i] + dt * boost * wet * turn(fm, k, f.c[i]) / CROPS[f.c[i]].grow * (0.9 + (i * 7 % 5) * 0.05)); });
   let grown = 0;
   for (const t of fm.trees) if (t.g < 1 && (t.g += dt / RULES.treeGrow) >= 1) { t.g = 1; grown++; }
   return grown;
@@ -105,7 +111,7 @@ export function info(fm: Farm, k: number): Info {
   const f = fm.fields[k], n = f.s.length, live = f.s.filter(v => v === 2).length, tilled = f.s.filter(v => v === 1).length, plowed = f.s.filter(v => v === 3).length, i0 = f.s.indexOf(2), crop = FIELDS[k].crop ?? (i0 >= 0 ? f.c[i0] : fm.seed);
   if (live < n * 0.15) return { crop, state: tilled > n * 0.4 && tilled >= plowed ? 'tilled' : plowed > n * 0.4 ? 'plowed' : 'empty', grown: 0, left: 0, stage: -1 };
   let sum = 0; f.s.forEach((v, i) => { if (v === 2) sum += f.g[i]; }); const grown = sum / live, boost = growBoost(fm);
-  return { crop, state: grown > 0.985 ? 'ripe' : 'grow', grown, left: Math.ceil((1 - grown) * CROPS[crop].grow / boost / (fm.wet[k] > 0 ? 2 : 1)), stage: grown > 0.985 ? 4 : grown > 0.65 ? 3 : grown > 0.32 ? 2 : grown > 0.08 ? 1 : 0 };
+  return { crop, state: grown > 0.985 ? 'ripe' : 'grow', grown, left: Math.ceil((1 - grown) * CROPS[crop].grow / boost / turn(fm, k, crop) / (fm.wet[k] > 0 ? 2 : 1)), stage: grown > 0.985 ? 4 : grown > 0.65 ? 3 : grown > 0.32 ? 2 : grown > 0.08 ? 1 : 0 };
 }
 export const worth = (list: CropId[]) => list.reduce((s, c) => s + CROPS[c].price, 0);
 /** Tabiat holati 0…1: daraxt va tozalik oshiradi, yerdagi axlat kamaytiradi */
@@ -117,7 +123,7 @@ export function nextTask(fm: Farm, store: { x: number; z: number }): Task | null
   const far = (x: number, z: number) => Math.hypot(x - fm.x, z - fm.z);
   const bale = fm.bales.length ? fm.bales.reduce((m, b) => (far(b.x, b.z) < far(m.x, m.z) ? b : m)) : null;
   const hungry = (['sheep', 'horse'] as Beast[]).filter(k => fm.feed[k] < 0.3).sort((a, b) => fm.feed[a] - fm.feed[b])[0];
-  if (hungry && fm.cart.some(c => CROPS[c].by === 'baler') && (fm.cart.length >= loadMax(fm) || !bale || fm.cart.length >= 4)) return { tool: 'cart', ...PENS[hungry].drop, kind: 'feed' };
+  if (hungry && fm.cart.some(c => CROPS[c].feed) && (fm.cart.length >= loadMax(fm) || !bale || fm.cart.length >= 4)) return { tool: 'cart', ...PENS[hungry].drop, kind: 'feed' };
   if (fm.cart.length >= loadMax(fm) || (fm.cart.length && !bale)) return { tool: 'cart', ...store, kind: 'store' };
   if (fm.tool === 'cart' && bale) return { tool: 'cart', x: bale.x, z: bale.z, kind: 'bale' };
   const jobs = (['baler', 'digger', 'planter', 'harrow', 'plow'] as ToolId[]).map(tool => {
