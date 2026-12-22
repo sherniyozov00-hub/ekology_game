@@ -661,6 +661,9 @@ async function start() {
   }
   if (test) Object.assign(window, { G: { icons, TRACKS, ROADS, BARN, doriSheet, get sunk() { return sunk; }, buses, get ratio() { return ratio; }, govern, THREE, onRoad, onWalk, onDirt, farShade, weather, soak, waterSheet, seedSheet, endDay, take, closeSheet, get sheet() { return sheet; }, posts, get task() { return task; }, hoist, F: FIELDS, splash, forest, herds, snd, scene, camera, get fm() { return fm; }, shop, openShop, exhibit, pour, rain, soft, info, tractor, car, env, keys, press, rul, hubAt, fix, garage: world.garage, look, update, present, hud, renderer, views, plant, pick, nextView, spots: world.spots, act: () => act?.(), showAll: () => { views.forEach(v => { v.ground(fm); v.crops(fm); }); showBales(); showTrees(); showLitter(); } } });
   else requestAnimationFrame(loop);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); last = 0; } });
+  // Ilova orqaga o'tsa: saqlanadi va ovoz to'xtaydi
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); last = 0; keys.clear(); press.gas = press.brake = false; } snd.rest(document.hidden); if (ac) void (document.hidden ? ac.suspend() : ac.resume()); });
+  // Android'dagi "orqaga" tugmasi: ochiq oyna bo'lsa yopadi, bo'lmasa false qaytaradi va ilova chiqishni so'raydi
+  Object.assign(window, { ortga: () => { if (sheet) { closeSheet(); return true; } if (!$('#rack').hidden) { $('#rack').hidden = true; return true; } save(); return false; } });
 }
 start().catch(e => { console.error(e); $('#load').innerHTML = "<b>Ochilmadi</b><span>Sahifani yangilab ko'ring</span>"; });

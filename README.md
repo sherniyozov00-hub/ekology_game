@@ -150,3 +150,11 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `tools/sounds.py` | Yozuvlardan o'yin ovozlarini tayyorlaydi |
 
 Oldingi versiyalar: `ferma-2d` va `ecostan-v1` branchlarida.
+
+## Android ilovasi (APK)
+
+`./tools/apk.sh 1.0` buyrug'i o'yinni yig'ib, `build/Toza-ferma-1.0.apk` faylini chiqaradi. Gradle ham, internet ham kerak emas, faqat Ubuntu paketlari: `aapt apksigner zipalign dalvik-exchange libandroid-23-java` va JDK.
+
+- `android/java/.../Main.java`: o'yinni to'liq ekranli WebView ichida ochadi, fayllar APK ichidan o'qiladi. Yotiq holat, ekran o'chmaydi, kamera o'yig'idan tugmalar chetda turadi, "orqaga" ikki marta bosilganda chiqadi.
+- Android 7 va undan yangi telefonlar uchun. Google Play'dagi "Android System WebView" yangi bo'lishi kerak.
+- Imzo kaliti `android/kalit/` da turadi va GitHub'ga qo'yilmaydi. Yangi versiya eskisining ustiga o'rnatilishi uchun har doim shu kalit kerak.

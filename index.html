@@ -9,6 +9,10 @@
 </head>
 <body>
 <div id="app"><div id="load"><b>Toza ferma</b><div class="track"><i></i></div></div></div>
+<script>
+// Telefondagi WebView juda eski bo'lsa, qora ekran o'rniga nima qilish kerakligi yoziladi
+(function () { var ok = false; try { new Function('let a; a ??= {}?.b'); ok = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {} if (!ok) document.getElementById('load').innerHTML = "<b>Ochilmadi</b><span>Google Play'da «Android System WebView» va «Chrome»ni yangilang</span>"; })();
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -3,6 +3,8 @@ const FILES = import.meta.glob('./sounds/*.mp3', { eager: true, query: '?inline'
 type Name = 'idle' | 'run' | 'tyres' | 'water' | 'birds' | 'horn' | 'sheep1' | 'sheep2' | 'sheep3' | 'neigh' | 'snort1' | 'snort2' | 'rooster' | 'hen' | 'cow' | 'dog' | 'coin' | 'clang' | 'hitch' | 'door' | 'lift' | 'rain' | 'night' | 'thunder';
 interface Loop { src: AudioBufferSourceNode; g: GainNode }
 export class Sound {
+  /** Ilova yashirilganda hamma ovoz to'xtaydi */
+  rest(on: boolean) { if (this.ac) void (on ? this.ac.suspend() : this.ac.resume()); }
   mute = false; private ac: AudioContext | null = null; private buf = new Map<string, AudioBuffer>(); private out!: GainNode; private cabin!: BiquadFilterNode; private loops: Partial<Record<Name, Loop>> = {}; private crank = 0; private wet = 0; private ear = { x: 0, z: 0, a: 0 };
   /** Brauzer ovozni faqat ekranga tegilgandan keyin yoqadi */
   wake() {

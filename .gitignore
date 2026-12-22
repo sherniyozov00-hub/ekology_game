@@ -3,3 +3,7 @@ dist
 *.log
 .DS_Store
 assets/animals.json
+build
+android/kalit
+*.jks
+*.apk
