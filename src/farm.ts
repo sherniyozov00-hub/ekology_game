@@ -26,7 +26,7 @@ export const ch = (k: number) => FIELDS[k].ch ?? 2;
 const START: Partial<Record<CropId, number>> = { nihol: 0.75, piyoz: 0.7, kartoshka: 0.85 };
 export function newField(k: number): Field {
   const d = FIELDS[k], cols = Math.round(d.w / cw(k)), rows = Math.round(d.h / ch(k)), n = cols * rows, live = !!d.crop, crop = d.crop ?? 'beda';
-  return { fert: RULES.fert, sum: 0, time: 0, soft: 0, drip: 0, own: d.price === 0, bug: Array(n).fill(0), hit: 9, look: Array(n).fill(crop === 'olma' ? 4 : d.crop ? 2 : live ? 6 : 0), dir: Array(n).fill(31), cols, rows, s: Array(n).fill(live ? 2 : 0), g: Array(n).fill(live ? START[crop] ?? 1 : 0), c: Array(n).fill(crop) };
+  return { fert: RULES.fert, sum: 0, time: 0, soft: 0, drip: 0, own: !d.wild, bug: Array(n).fill(0), hit: 9, look: Array(n).fill(crop === 'olma' ? 4 : d.crop ? 2 : live ? 6 : 0), dir: Array(n).fill(31), cols, rows, s: Array(n).fill(live ? 2 : 0), g: Array(n).fill(live ? START[crop] ?? 1 : 0), c: Array(n).fill(crop) };
 }
 const FREE = TRACTORS.flatMap((t, i) => (t.price ? [] : [i]));
 export const newFarm = (): Farm => ({ coins: RULES.coins, fields: FIELDS.map((_, k) => newField(k)), bales: [], cart: [], store: [], trees: [], litter: [], part: {}, saplings: 0, seed: 'bugdoy', tool: 'plow', ...HOME, cleaned: 0, water: RULES.water, wet: FIELDS.map(d => (d.crop ? 0.55 : 0.3)), wear: 0, tractor: 0, garage: FREE.slice(), feed: { sheep: 0.35, horse: 0.35 }, wool: 0.4, up: [], sun: 0, seeds: { ...RULES.seeds }, dung: 2, log: newLog(), day: 1, paints: TRACTORS.map(t => t.paint), big: [], use: [], done: {}, don: 0, dori: { bio: RULES.sprayPack, chem: 0 }, kind: 'bio', chem: 0 });
@@ -83,10 +83,12 @@ export const pest = (f: Field) => { let n = 0, live = 0; for (let i = 0; i < f.s
 /** Yangi ekin mavsumi: zararkunanda qachon tushishi oldindan belgilanadi */
 export function season(f: Field, k: number, rnd = Math.random) { f.bug.fill(0); f.hit = isYard(k) && rnd() > RULES.bugYard ? 9 : RULES.bugAt[0] + rnd() * (RULES.bugAt[1] - RULES.bugAt[0]); }
 /** Shu dalada shu vositaga ish bormi: bo'lsa, dalaga kirganda o'zi yerga tushadi. Plug o'sayotgan ekinni buzmasligi uchun faqat bo'sh yerda */
-export const useful = (fm: Farm, k: number, t: ToolId): boolean => { const f = fm.fields[k]; if (!f?.own || t === 'cart') return false; if (t === 'plow' && f.s.some((v, i) => v === 5 || (v === 2 && f.g[i] > 0.02))) return false; if (t === 'sprayer') return pest(f) > 0; return f.s.some((v, i) => (t === 'plow' ? v === 0 : canWork(f, i, t))); };
+export const useful = (fm: Farm, k: number, t: ToolId): boolean => { const f = fm.fields[k]; if (!f || t === 'cart') return false; if (!f.own) return t === 'plow'; if (t === 'plow' && f.s.some((v, i) => v === 5 || (v === 2 && f.g[i] > 0.02))) return false; if (t === 'sprayer') return pest(f) > 0; return f.s.some((v, i) => (t === 'plow' ? v === 0 : canWork(f, i, t))); };
+/** Bo'sh yer: plug tushirib kirilsa, shu ondan o'zingizniki bo'ladi */
+export function claimLand(fm: Farm, k: number): boolean { const f = fm.fields[k]; if (!f || f.own || fm.tool !== 'plow') return false; f.own = true; return true; }
 /** Vosita ishlamayotgan bo'lsa, avval qaysi vosita kerakligi */
 export function before(fm: Farm, k: number, t: ToolId): ToolId | 'wait' | null {
-  const f = fm.fields[k]; if (!f?.own || t === 'cart' || useful(fm, k, t)) return null; const N = f.s.length, many = (fn: (v: number, i: number) => boolean) => f.s.filter(fn).length > N * 0.12;
+  const f = fm.fields[k]; if (!f || t === 'cart' || useful(fm, k, t)) return null; if (!f.own) return 'plow'; const N = f.s.length, many = (fn: (v: number, i: number) => boolean) => f.s.filter(fn).length > N * 0.12;
   if (many(v => v === 5)) return 'baler'; if (many((v, i) => v === 2 && f.g[i] >= 1)) { const by = CROPS[f.c[f.s.indexOf(2)]].by; return by === 'baler' ? 'mower' : by; } if (many(v => v === 2)) return t === 'sprayer' ? null : 'wait';
   return many(v => v === 0) ? 'plow' : many(v => v === 3) ? 'leveler' : 'planter';
 }
@@ -227,13 +229,14 @@ export function nextTask(fm: Farm, store: { x: number; z: number }): Task | null
     fm.fields.forEach((f, k) => { if (f.own) for (let i = 0; i < f.s.length; i++) {
       if (!canWork(f, i, tool) || (tool === 'plow' && f.s[i] !== 0) || (tool === 'leveler' && f.s[i] !== 3) || (tool === 'baler' && !f.g[i])) continue;
       n += cw(k) * ch(k) / 4 * (tool === 'baler' ? 3 : isYard(k) ? 1.6 : 1); const [cx, cz] = cellPos(k, i), d = far(cx, cz); if (d < best) { best = d; x = cx; z = cz; }
-    } });
+    } else if (tool === 'plow' && fm.tool === 'plow' && FIELDS[k].wild) { const d = FIELDS[k], cx = Math.max(d.x + 1, Math.min(d.x + d.w - 1, fm.x)), cz = Math.max(d.z + 1, Math.min(d.z + d.h - 1, fm.z)), q = far(cx, cz); if (q < 14 && q < best) { best = q; x = cx; z = cz; n += 99; } } });   // ro'parasida turgan bo'sh yer ham haydaladi
     return { tool, n, x, z };
   });
   const now = jobs.find(j => j.tool === fm.tool && j.n > 20), job = now ?? (bale ? undefined : jobs.find(j => j.n > 20));
   if (job) return { tool: job.tool, x: job.x, z: job.z, kind: 'work' };
   if (bale) return { tool: 'cart', x: bale.x, z: bale.z, kind: 'bale' };
   if (fm.litter.length) { const l = fm.litter.reduce((m, b) => (far(b.x, b.z) < far(m.x, m.z) ? b : m)); return { x: l.x, z: l.z, kind: 'litter' }; }
+  { let b: Task | null = null, bd = Infinity; FIELDS.forEach((d, k) => { if (fm.fields[k].own || !d.wild) return; const x = Math.max(d.x + 1, Math.min(d.x + d.w - 1, fm.x)), z = Math.max(d.z + 1, Math.min(d.z + d.h - 1, fm.z)), q = far(x, z); if (q < bd) { bd = q; b = { tool: 'plow', x, z, k, kind: 'work' }; } }); if (b) return b; }
   return null;
 }
 

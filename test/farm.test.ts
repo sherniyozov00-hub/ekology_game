@@ -2,7 +2,7 @@ import { HALTS, LOOP, route } from '../src/bus';
 import { BAY, BAYS, ROAD, fromBay, inBay, onRoad } from '../src/map';
 import { describe, expect, it } from 'vitest';
 import { isYard, CROPS, FIELDS, STORAGE, RULES, type CropId, type ToolId } from '../src/config';
-import { before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, grow, nature, newFarm, nextTask, pack, upgrade, work, type Farm } from '../src/farm';
+import { before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, grow, nature, newFarm, nextTask, pack, upgrade, work, type Farm, claimLand } from '../src/farm';
 
 /** Yerni boshidan oxirigacha yo'l-yo'l qilib o'tadi */
 const sweep = (fm: Farm, k: number, tool: ToolId) => { fm.tool = tool; const d = FIELDS[k], before = fm.bales.length; for (let z = d.z + 3; z < d.z + d.h + 2; z += 6) for (let x = d.x - 1; x <= d.x + d.w + 1; x += 0.4) work(fm, x, z, Math.PI / 2, 3.5); return fm.bales.length - before; };
@@ -152,7 +152,13 @@ describe('saqlash', () => {
     const text = JSON.stringify({ fm: pack(fm) }), back = upgrade(JSON.parse(text).fm); expect(text.length).toBeLessThan(110000); expect(text.length).toBeLessThan(JSON.stringify(fm).length / 2.7);
     expect(back.coins).toBe(777); expect(back.up).toEqual(['drip']); expect(back.bales.length).toBe(fm.bales.length); fm.fields.forEach((f, k) => { const b = back.fields[k]; expect(b.own).toBe(true); expect(b.s).toEqual(f.s); expect(b.look).toEqual(f.look); expect(b.bug).toEqual(f.bug); expect(b.hit).toBeCloseTo(f.hit, 2); expect(b.c).toEqual(f.c); expect(b.prev).toBe(f.prev); expect(b.fert).toBeCloseTo(f.fert, 2); b.g.forEach((g, i) => expect(Math.abs(g - f.g[i])).toBeLessThan(0.01)); b.dir.forEach((d, i) => expect(((d - Math.round(f.dir[i])) % 126 + 126) % 126).toBe(0)); });
   });
-  it("sotib olinmagan yer sotuvda qoladi", () => { const back = upgrade(JSON.parse(JSON.stringify(pack(newFarm())))); expect(back.fields[1].own).toBe(false); expect(back.fields[0].own).toBe(true); });
+  it("bo'sh yer saqlanganda ham bo'sh qoladi", () => { const back = upgrade(JSON.parse(JSON.stringify(pack(newFarm())))); expect(back.fields[1].own).toBe(false); expect(back.fields[0].own).toBe(true); });
+  it("har qanday bo'sh yer plug bilan tangasiz ochiladi va haydaladi", () => {
+    const fm = newFarm(); fm.coins = 0; let n = 0;
+    FIELDS.forEach((d, k) => { if (!d.wild) return; n++; expect(fm.fields[k].own).toBe(false); fm.tool = 'planter'; expect(claimLand(fm, k)).toBe(false); expect(before(fm, k, 'planter')).toBe('plow'); fm.tool = 'plow'; expect(useful(fm, k, 'plow')).toBe(true); expect(claimLand(fm, k)).toBe(true); sweep(fm, k, 'plow'); expect(fm.fields[k].s.filter(s => s === 3).length).toBeGreaterThan(fm.fields[k].s.length * 0.95); });
+    expect(n).toBe(FIELDS.filter(d => !d.crop).length - 1); expect(fm.coins).toBe(0);
+  });
+  it("plug ulangan bo'lsa, yonidagi bo'sh yerga yo'l ko'rsatiladi", () => { const fm = newFarm(), d = FIELDS[1]; fm.tool = 'plow'; fm.fields[0].s.fill(2); fm.fields[0].g.fill(0.2); fm.wet[0] = 0.8; fm.x = d.x - 5; fm.z = d.z + 5; const t = nextTask(fm, STORAGE)!; expect(t.tool).toBe('plow'); expect(fieldAt(t.x, t.z)).toBe(1); });
 });
 describe("yo'llar va avtobus", () => {
   it("avtobus yo'nalishi uzluksiz, doim asfaltda va to'rtta bekatda to'xtaydi", () => {

@@ -276,7 +276,7 @@ export class FieldView {
     if (d.crop) { // panjara ikki uzun tomonda, uchlari traktor kirishi uchun ochiq
       const f = fence(d.w + 1.4); for (const s of [-1, 1]) { still.add(f, cx, 0, cz + s * (d.h / 2 + 1)); addWall(cx, cz + s * (d.h / 2 + 1), d.w / 2 + 0.7, 0.1, 0, true); }
       const left = d.x < -100, b = yardCorner(d.crop); b.position.set(left ? d.x + d.w - 2.6 : d.x + 2.6, 0, d.z + d.h + 1); b.rotation.y = 0; scene.add(b); addWall(b.position.x, b.position.z, 1.6, 0.2, 0, true); this.sign.visible = false;
-    } else { this.sign.add(group(model('farm_sign'))); this.sign.position.set(cx, 0, d.z < 0 ? d.z + d.h + 1.6 : d.z - 1.6); this.sign.rotation.y = d.z < 0 ? 0 : Math.PI; if (roadGap(cx, d.z + d.h + 1.6) > 30 && d.price > 420) { this.sign.position.set(d.jet === 'w' ? d.x + d.w + 1.6 : d.x - 1.6, 0, cz); this.sign.rotation.y = d.jet === 'w' ? Math.PI / 2 : -Math.PI / 2; } scene.add(this.sign); }
+    } else { this.sign.add(group(model('farm_sign'))); this.sign.position.set(cx, 0, d.z < 0 ? d.z + d.h + 1.6 : d.z - 1.6); this.sign.rotation.y = d.z < 0 ? 0 : Math.PI; if (roadGap(cx, d.z + d.h + 1.6) > 30 && d.lone) { this.sign.position.set(d.jet === 'w' ? d.x + d.w + 1.6 : d.x - 1.6, 0, cz); this.sign.rotation.y = d.jet === 'w' ? Math.PI / 2 : -Math.PI / 2; } scene.add(this.sign); }
   }
   /** Ekinlar faqat yer olinganda yaratiladi va ekranda ko'rinmasa chizilmaydi */
   private sow() {

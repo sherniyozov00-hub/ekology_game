@@ -1,6 +1,6 @@
 # Toza ferma 3D
 
-Three.js'dagi ferma simulyatori. Tog'lar o'ragan vodiyda traktor bilan yerni shudgor qilasiz, tekislaysiz, urug' ekasiz, sug'orasiz, zararkunandaga dori sepasiz, ekinni o'rasiz, somonni press qilib somonxonaga olib borasiz, sotasiz, yangi yer olasiz, daraxt ekasiz. Yo'l bo'yidagi axlatni terib, tabiatni tozalaysiz.
+Three.js'dagi ferma simulyatori. Tog'lar o'ragan vodiyda traktor bilan yerni shudgor qilasiz, tekislaysiz, urug' ekasiz, sug'orasiz, zararkunandaga dori sepasiz, ekinni o'rasiz, somonni press qilib somonxonaga olib borasiz, sotasiz, bo'sh yerlarni ochasiz, daraxt ekasiz. Yo'l bo'yidagi axlatni terib, tabiatni tozalaysiz.
 
 ## Ishga tushirish
 
@@ -26,7 +26,7 @@ npm run build    # dist papkasi: index.html va models.glb
 | Sug'orish | chap paneldagi ko'k tugma, keyin tomchilatib yoki oddiy | sichqoncha |
 | Suv sotib olish | tepadagi suv belgisi | sichqoncha |
 | Nihol ekish | daraxt tugmasi | T |
-| Sotish, yer olish, ta'mirlash | sariq katta tugma | Space |
+| Sotish, urug' olish, ta'mirlash | sariq katta tugma | Space |
 | Katta karta va manzil qo'yish | kichik kartani bosish | M yoki kichik kartani bosish |
 
 ## Do'kon
@@ -54,6 +54,8 @@ Daryodagi to'g'ondan magistral kanal boshlanadi va hovuzga boradi. Nasos stansiy
 Tomorqada hosilni **yig'gich**, olmani **olma tergich** oladi.
 
 **Borona** shart emas: shudgor yoki o'rilgan poyadan keyin yursangiz, hosil ko'payadi.
+
+**Hamma yer haydaladi.** Bo'sh dalalar bepul: plug bilan kirib, hayday boshlasangiz, o'sha dala sizniki bo'ladi. Dala tashqarisidagi o'tloqda ham plug, borona va dlinnabaza iz qoldiradi, buning uchun vositani richag bilan tushirasiz. O'tloqqa ekib bo'lmaydi, u yerdagi iz o'yin yopilganda saqlanmaydi. Bu qism `src/soil.ts` dagi `Furrow` da.
 
 Vosita dalaga kirganda, unga ish bo'lsa, o'zi tushadi va daladan chiqqanda o'zi ko'tariladi. Richag bilan qo'lda ham boshqariladi. Navbati kelmagan vosita ulansa, tepada "Avval: ..." degan yozuv chiqadi. Vosita faqat tushirilganda ishlaydi va aynan traktor yurgan yo'lda iz qoldiradi. Yo'lda uni ko'tarib yurish kerak: tushirilgan holda traktor sekinlashadi va tezroq eskiradi. G'ildiraklar ham yumshoq tuproqda iz qoldiradi.
 

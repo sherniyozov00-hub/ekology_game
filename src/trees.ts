@@ -282,6 +282,8 @@ export class Grass {
     this.pack = !!blooms; const N = blooms ? 300 : 2600; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
     for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: 0.55 + r() * 0.75, r: r() * 6 }); this.mesh.setColorAt(i, blooms ? new THREE.Color(0xffffff) : new THREE.Color().setHSL(0.24 + r() * 0.04, 0.32, 0.78 + r() * 0.2)); }
   }
+  /** Vosita o'tgan joydagi o't yo'qoladi */
+  mow(x: number, z: number, r: number) { const m = new THREE.Matrix4().makeScale(0, 0, 0), L = this.span; let any = false; this.seat.forEach((e, i) => { if (Math.hypot(e.x + e.ix * L - x, e.z + e.iz * L - z) > r) return; if (this.pack) { if (e.on && !this.ok(e.x + e.ix * L, e.z + e.iz * L)) { e.ix = 1e9; any = true; } } else if (!this.ok(e.x + e.ix * L, e.z + e.iz * L)) { this.mesh.setMatrixAt(i, m); any = true; } }); if (any && !this.pack) this.mesh.instanceMatrix.needsUpdate = true; }
   thin() { this.part /= 2; if (!this.pack) this.mesh.count = Math.floor(this.mesh.count / 2); }
   update(x: number, z: number) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), p = V(0, 0, 0), s = V(1, 1, 1), L = this.span; let any = false;

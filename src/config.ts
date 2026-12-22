@@ -39,22 +39,23 @@ export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; s
   cart: { name: 'Arava', hint: 'Aravaga yuklang', half: 0, speed: 99 },
 };
 /** x, z — shimoli-g'arbiy burchak; w, h — metr; cw, ch — katak o'lchami; crop — shu yerning doimiy ekini */
+/** wild — bo'sh yer: plug bilan kirilsa, o'zingizniki bo'ladi; lone — to'rt tomoni terakzor */
 /** jet — sug'orish quroli turgan tomon; rig — dalani bosib o'tadigan yomg'irlatgich mashina */
-export interface FieldDef { x: number; z: number; w: number; h: number; price: number; crop?: CropId; cw?: number; ch?: number; jet?: 'n' | 's' | 'e' | 'w'; rig?: boolean }
-const yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: col ? -90 : -122, z: 26 + row * 20, w: 24, h: 12, price: 0, crop, ...o });
+export interface FieldDef { x: number; z: number; w: number; h: number; wild?: boolean; lone?: boolean; crop?: CropId; cw?: number; ch?: number; jet?: 'n' | 's' | 'e' | 'w'; rig?: boolean }
+const yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: col ? -90 : -122, z: 26 + row * 20, w: 24, h: 12, crop, ...o });
 export const FIELDS: FieldDef[] = [
-  { x: 12, z: -44, w: 40, h: 30, price: 0 },
-  { x: 18, z: 14, w: 34, h: 30, price: 110 },
-  { x: -48, z: 14, w: 30, h: 30, price: 220 },
-  { x: 66, z: -44, w: 40, h: 30, price: 420 },
-  { x: 66, z: 14, w: 40, h: 30, price: 600 },
+  { x: 12, z: -44, w: 40, h: 30 },
+  { x: 18, z: 14, w: 34, h: 30, wild: true },
+  { x: -48, z: 14, w: 30, h: 30, wild: true },
+  { x: 66, z: -44, w: 40, h: 30, wild: true },
+  { x: 66, z: 14, w: 40, h: 30, wild: true, lone: true },
   // Tomorqa: har bir ekinning o'z yeri
   yard(1, 0, 'sabzi'), yard(0, 0, 'kartoshka'), yard(1, 1, 'gul'), yard(0, 1, 'piyoz'), yard(1, 2, 'olma', { cw: 4, ch: 6 }), yard(0, 2, 'nihol'),
   yard(1, 3, 'pomidor'), yard(0, 3, 'tarvuz'), yard(1, 4, 'qovun'), yard(0, 4, 'karam'),
   // Kengaygan karta: janubi-g'arb, janub, shimol va daryo ortidagi katta dalalar
-  { x: -118, z: 134, w: 52, h: 40, price: 450, jet: 'n' }, { x: -196, z: 134, w: 64, h: 40, price: 550, jet: 'n' }, { x: -118, z: 184, w: 52, h: 36, price: 600, jet: 's' }, { x: -190, z: 184, w: 58, h: 36, price: 650, jet: 's' },
-  { x: 30, z: 132, w: 58, h: 42, price: 700, jet: 'n' }, { x: 30, z: 184, w: 58, h: 36, price: 750, jet: 's' }, { x: -58, z: -214, w: 42, h: 44, price: 600, jet: 's' }, { x: -138, z: -214, w: 64, h: 44, price: 800, jet: 's' },
-  { x: 22, z: -214, w: 54, h: 44, price: 800, jet: 's' }, { x: 88, z: -214, w: 38, h: 44, price: 650, jet: 's' }, { x: 182, z: 44, w: 62, h: 46, price: 1200, rig: true }, { x: 182, z: 122, w: 62, h: 46, price: 1300, rig: true },
+  { x: -118, z: 134, w: 52, h: 40, wild: true, lone: true, jet: 'n' }, { x: -196, z: 134, w: 64, h: 40, wild: true, lone: true, jet: 'n' }, { x: -118, z: 184, w: 52, h: 36, wild: true, lone: true, jet: 's' }, { x: -190, z: 184, w: 58, h: 36, wild: true, lone: true, jet: 's' },
+  { x: 30, z: 132, w: 58, h: 42, wild: true, lone: true, jet: 'n' }, { x: 30, z: 184, w: 58, h: 36, wild: true, lone: true, jet: 's' }, { x: -58, z: -214, w: 42, h: 44, wild: true, lone: true, jet: 's' }, { x: -138, z: -214, w: 64, h: 44, wild: true, lone: true, jet: 's' },
+  { x: 22, z: -214, w: 54, h: 44, wild: true, lone: true, jet: 's' }, { x: 88, z: -214, w: 38, h: 44, wild: true, lone: true, jet: 's' }, { x: 182, z: 44, w: 62, h: 46, wild: true, lone: true, rig: true }, { x: 182, z: 122, w: 62, h: 46, wild: true, lone: true, rig: true },
 ];
 /** Tomorqa — doimiy ekini bor kichik yer, qolgani katta dala */
 export const isYard = (k: number) => !!FIELDS[k].crop;

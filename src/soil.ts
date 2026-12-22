@@ -100,3 +100,49 @@ export class SoilMap {
   /** Kartani videokartaga har kadrda emas, soniyasiga 14 martagacha yuboradi */
   flush(dt: number, now = false) { this.wait -= dt; if (this.dirty && (now || this.wait < 0)) { this.dirty = false; this.wait = 0.07; this.map.needsUpdate = this.tall.needsUpdate = true; } }
 }
+
+/* ---------- Daladan tashqaridagi yer: plug, borona va dlinnabaza o'tloqni ham ag'daradi ---------- */
+/** Vosita eni bo'ylab kesim: [u, balandlik]. Plugda har korpus bitta jo'yak ochadi, qolganida metrli yo'laklar */
+const CUT: Partial<Record<Look, [number, number][]>> = { plow: [[0, 0.05], [0.33, 0.21], [0.5, 0.05]] };
+const STEP = 0.55, CELL = 0.5, KEY = (x: number, z: number) => (Math.floor(x / CELL) + 4096) * 8192 + Math.floor(z / CELL) + 4096;
+interface Band { mesh: THREE.Mesh; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; uv: THREE.BufferAttribute; n: number; at: number; keys: number[]; age: number[]; id: number }
+/** Yer relyefi ustiga yopishgan yo'lak. Joyi cheklangan: to'lganda eng eski iz yo'qoladi, u yerda yana o't chiqadi */
+export class Furrow {
+  private bands: Partial<Record<Look, Band>> = {}; private map = new Map<number, number[]>(); private last: { p: Spot3; q: Spot3; half: number }[] | null = null; private look: Look = 'plow'; private s = 0; private turn = 0;
+  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number, private soft: (x: number, z: number) => boolean) {}
+  has(x: number, z: number): boolean { for (const a of [-0.4, 0, 0.4]) for (const b of [-0.4, 0, 0.4]) if (this.map.has(KEY(x + a, z + b))) return true; return false; }
+  /** Vosita ko'tarildi: keyingi iz yangi joydan boshlanadi */
+  lift() { this.last = null; }
+  private band(l: Look): Band {
+    return this.bands[l] ??= (() => {
+      const n = l === 'plow' ? 16000 : 5000, at = (k: number) => { const a = new THREE.BufferAttribute(new Float32Array(n * 4 * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; }, pos = at(3), nor = at(3), uv = at(2), g = new THREE.BufferGeometry(), ix = new Uint32Array(n * 6);
+      for (let i = 0; i < n; i++) ix.set([0, 1, 2, 0, 2, 3].map(v => i * 4 + v), i * 6); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', uv); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, 0);
+      const b = brush(l), t = new THREE.CanvasTexture(b.color), h = new THREE.CanvasTexture(b.tall); t.colorSpace = THREE.SRGBColorSpace; for (const o of [t, h]) { o.wrapS = o.wrapT = THREE.RepeatWrapping; o.anisotropy = ANI; }
+      const mesh = new THREE.Mesh(g, gritty(new THREE.MeshLambertMaterial({ map: t, bumpMap: h, bumpScale: 5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'dirt', 0.6)); mesh.receiveShadow = true; mesh.frustumCulled = false; this.scene.add(mesh);
+      return { mesh, pos, nor, uv, n, at: 0, keys: new Array(n).fill(0), age: new Array(n).fill(0), id: LOOKS.indexOf(l) * 1e6 };
+    })();
+  }
+  private drop(b: Band, i: number) { const k = b.keys[i]; if (!k) return; b.keys[i] = 0; const l = this.map.get(k); if (l) { const j = l.indexOf(b.id + i); if (j >= 0) l.splice(j, 1); if (!l.length) this.map.delete(k); } for (let v = 0; v < 12; v++) b.pos.array[i * 12 + v] = 0; b.pos.addUpdateRange(i * 12, 12); b.pos.needsUpdate = true; }
+  /** Shu nuqtadagi eski izni o'chiradi: ustidan boshqa vosita yurdi. Shu yurishdagi qo'shni jo'yaklarga tegmaydi */
+  private wipe(x: number, z: number, now: Band) { const l = this.map.get(KEY(x, z)); if (l) for (const id of l.slice()) { const b = Object.values(this.bands).find(o => o!.id === Math.floor(id / 1e6) * 1e6); if (b && (b !== now || this.turn - b.age[id - b.id] > 24)) this.drop(b, id - b.id); } }
+  /** Yangi bo'lak chizilgan bo'lsa, true */
+  step(look: Look, runs: { q: Spot3; half: number }[]): boolean {
+    if (!this.last || look !== this.look || this.last.length !== runs.length) { this.look = look; this.last = runs.map(r => ({ p: r.q, q: r.q, half: r.half })); return false; }
+    const go = Math.hypot(runs[0].q.x - this.last[0].q.x, runs[0].q.z - this.last[0].q.z); if (go < STEP) return false; if (go > 3) { this.last = null; return false; }
+    this.turn++; const b = this.band(look), s0 = this.s, s1 = this.s += go, first = b.at, V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e1 = new THREE.Vector3(), e2 = new THREE.Vector3(); let made = 0;
+    runs.forEach(({ q, half }, r) => {
+      const p = this.last![r].q, cut = CUT[look], lanes = cut ? Math.round(half * 2 / 0.5) : Math.round(half * 2), w = half * 2 / lanes, prof: [number, number][] = cut ?? [[0, 0.07], [w, 0.07]];
+      for (let l = 0; l < lanes; l++) for (let j = 0; j + 1 < prof.length; j++) {
+        const u0 = l * w + prof[j][0], u1 = l * w + prof[j + 1][0], put = (v: THREE.Vector3, o: Spot3, u: number, h: number) => { const a = half - u, x = o.x + Math.cos(o.a) * a, z = o.z - Math.sin(o.a) * a; v.set(x, this.height(x, z) + h, z); };
+        put(V[0], p, u0, prof[j][1]); put(V[1], p, u1, prof[j + 1][1]); put(V[2], q, u1, prof[j + 1][1]); put(V[3], q, u0, prof[j][1]); const cx = (V[0].x + V[2].x) / 2, cz = (V[0].z + V[2].z) / 2; if (!this.soft(cx, cz)) continue;
+        const i = b.at; this.drop(b, i); b.at = (b.at + 1) % b.n; b.age[i] = this.turn; made++; e1.subVectors(V[1], V[0]); e2.subVectors(V[3], V[0]); e1.cross(e2).normalize(); if (e1.y < 0) e1.negate();
+        const U = [u0, u1, u1, u0], T = [s0, s0, s1, s1]; for (let v = 0; v < 4; v++) { b.pos.setXYZ(i * 4 + v, V[v].x, V[v].y, V[v].z); b.nor.setXYZ(i * 4 + v, e1.x, e1.y, e1.z); b.uv.setXY(i * 4 + v, ((cut ? r * 0.5 : 0) + U[v]) / M, T[v] / M); }
+        const len = Math.max(1, Math.ceil(w / CELL)); for (let c = 0; c < len; c++) for (let d = 0; d < 2; d++) { const t = (c + 0.5) / len, f = d * 0.5 + 0.25; this.wipe(V[0].x + (V[1].x - V[0].x) * t + (V[3].x - V[0].x) * f, V[0].z + (V[1].z - V[0].z) * t + (V[3].z - V[0].z) * f, b); }
+        const k = KEY(cx, cz); b.keys[i] = k; const o = this.map.get(k); if (o) o.push(b.id + i); else this.map.set(k, [b.id + i]);
+      }
+    });
+    this.last = runs.map(r => ({ p: r.q, q: r.q, half: r.half })); if (!made) return false;
+    const end = first + made; for (const [a, k] of [[b.pos, 12], [b.nor, 12], [b.uv, 8]] as [THREE.BufferAttribute, number][]) { a.addUpdateRange(first * k, Math.min(made, b.n - first) * k); if (end > b.n) a.addUpdateRange(0, (end - b.n) * k); a.needsUpdate = true; }
+    const g = b.mesh.geometry; g.setDrawRange(0, Math.max(g.drawRange.count, Math.min(b.n, end) * 6)); return true;
+  }
+}
