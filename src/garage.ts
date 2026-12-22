@@ -1,4 +1,5 @@
 // Garaj (asboblar, domkratlar, dastgoh) va aravalar turadigan ayvon.
+import { gable } from './village';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AYVON, GARAGE, HALL } from './config';
@@ -94,6 +95,7 @@ function buildBase(scene0: THREE.Scene, wall0: Wall, B: Base, main: boolean) {
   const g = new THREE.Group(), { w, h } = GARAGE; g.add(group(merged(inside())));
   const roof: Part[] = []; for (const s of [-1, 1]) { const r = box(w + 1.6, 0.14, h / 2 + 1, s < 0 ? 0x8f3b2a : 0xa3462f); r.geo.rotateX(s * 0.24).translate(0.3, 5.85, s * (h / 4 + 0.15)); roof.push(r); for (let i = 0; i < 12; i++) { const k = box(0.07, 0.07, h / 2 + 1, 0x7c3021); k.geo.rotateX(s * 0.24).translate(-7 + i * 1.32, 5.95, s * (h / 4 + 0.15)); roof.push(k); } }
   for (const x of [-w / 2, 0, w / 2]) { roof.push(box(0.2, 0.24, h, 0x7a5230, x, 4.8, 0), box(0.2, 1.7, 0.2, 0x7a5230, x, 5.7, 0)); for (const s of [-1, 1]) { const k = box(0.16, 0.18, h / 2 + 0.3, 0x7a5230); k.geo.rotateX(s * 0.24).translate(x, 5.68, s * (h / 4 + 0.05)); roof.push(k); } } g.add(group(merged(roof)));
+  g.add(group(merged([gable(h, 1.86, 0.12, 0xd9cdb4, -w / 2, 4.8), gable(h - 0.5, 1.75, 0.08, 0xc9b48c, w / 2 - 0.05, 4.92)])));
   // Uzun lampalar
   const lamps = merged([[-3.6, -3.6], [2.4, -3.6], [-3.6, 3.8], [2.4, 3.8]].map(([x, z]) => box(2.2, 0.07, 0.2, 0xfffbe6, x, 4.55, z)))[0]; g.add(new THREE.Mesh(lamps.geo, lampMat));
   for (const [x, z, y, flat, R] of [[-5.9, 7.25, 0.42, 1, 0.98], [-5.9, 7.25, 1.05, 1, 0.98], [-4.2, 7.3, 0.36, 1, 0.7], [-4.2, 7.3, 0.86, 1, 0.7], [-4.2, 7.3, 1.36, 1, 0.7], [0.4, -7.55, 1.05, 0, 0.98]] as number[][]) { const o = group(wheel(R, R > 0.8 ? 0.62 : 0.48, 18, 1)); o.position.set(x, y, z); if (flat) o.rotation.z = Math.PI / 2; else o.rotation.set(0.16, Math.PI / 2, 0, 'XYZ'); g.add(o); }
@@ -117,6 +119,7 @@ function hall(scene: THREE.Object3D, main: boolean) {
   const { w, h } = HALL, X = w / 2, Z = h / 2, p: Part[] = [box(w, 0.08, h, 0x9ba0a2, 0, 0.05, 0), box(0.2, 4.7, h, 0xd9cdb4, -X, 2.35, 0), box(w, 4.7, 0.2, 0xd2c5aa, 0, 2.35, Z), box(0.03, 1.1, h - 0.3, 0x3f7f86, -X + 0.12, 0.55, 0), box(w - 0.3, 1.1, 0.03, 0x3f7f86, 0, 0.55, Z - 0.12)];
   for (let i = 0; i <= 4; i++) p.push(box(w - 1.6, 0.012, 0.12, 0xf0b51e, 0.6, 0.096, -Z + i * h / 4)); for (const z of [0, Z]) p.push(box(0.34, 4.7, 0.34, 0x7a5230, X, 2.35, z)); p.push(box(0.3, 0.4, h + 0.3, 0x7a5230, X, 4.72, 0));
   for (const s of [-1, 1]) { const r = box(w + 1.6, 0.14, h / 2 + 1, s < 0 ? 0x8f3b2a : 0xa3462f); r.geo.rotateX(s * 0.24).translate(0.3, 5.85, s * (h / 4 + 0.15)); p.push(r); for (let i = 0; i < 12; i++) { const k = box(0.07, 0.07, h / 2 + 1, 0x7c3021); k.geo.rotateX(s * 0.24).translate(-7 + i * 1.32, 5.95, s * (h / 4 + 0.15)); p.push(k); } } for (const x of [-X, 0, X]) p.push(box(0.2, 0.24, h, 0x7a5230, x, 4.8, 0), box(0.2, 1.7, 0.2, 0x7a5230, x, 5.7, 0));
+  p.push(gable(h, 1.86, 0.12, 0xd9cdb4, -X, 4.8), gable(h - 0.5, 1.75, 0.08, 0xc9b48c, X - 0.05, 4.92));
   if (!main) { // boshqa bazalarda omborcha: qoplar, yashiklar, moy bochkalari
     for (let k = 0; k < 4; k++) { const z = -5.6 + k * 2.3; p.push(box(1.7, 0.14, 1.7, 0x8a5c33, -X + 1.5, 0.16, z)); for (let y = 0; y < 3; y++) for (let q = 0; q < 2; q++) p.push(box(1.5, 0.3, 0.72, y % 2 ? 0xcbb185 : 0xbfa372, -X + 1.5 + (y % 2) * 0.06, 0.4 + y * 0.31, z - 0.38 + q * 0.76)); }
     for (let k = 0; k < 5; k++) p.push(...at(barrel([0x2b72b8, 0xc93326, 0x4a5158, 0x43a04a, 0xf0b51e][k]), -X + 0.8 + (k % 2) * 0.75, 0.09, 4.2 + Math.floor(k / 2) * 0.8)); p.push(...at(trolleyJack(), 3.6, 0.09, 6.4, 0.4));

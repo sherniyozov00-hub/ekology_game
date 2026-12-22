@@ -115,6 +115,9 @@ export class Batch {
   }
   /** Yig'ilgan bo'laklar: soya beradiganlari qaytariladi */
   build(scene: THREE.Object3D): THREE.Mesh[] {
+    // Kam uchburchakli material butun karta uchun bitta bo'lak bo'ladi: mayda chaqiruvlar kamayadi
+    const whole = new Map<string, [string, number][]>(); for (const [k, b] of this.buckets) { const p = k.split('|'); p.splice(p.length - 1, 1, k.slice(k.lastIndexOf(',') + 1)); const id = p.join('|'), n = b.geos.reduce((s, g) => s + g.attributes.position.count, 0), l = whole.get(id); if (l) l.push([k, n]); else whole.set(id, [[k, n]]); }
+    for (const l of whole.values()) if (l.length > 1 && l.reduce((s, e) => s + e[1], 0) < 9000) { const first = this.buckets.get(l[0][0])!; for (const [k] of l.slice(1)) { first.geos.push(...this.buckets.get(k)!.geos); this.buckets.delete(k); } }
     const out: THREE.Mesh[] = []; for (const { mat, geos, shade } of this.buckets.values()) { const o = new THREE.Mesh(mergeGeometries(geos), mat); o.castShadow = shade; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); if (shade && !mat.transparent) out.push(o); } this.buckets.clear(); return out;
   }
 }
@@ -125,6 +128,17 @@ export function bake(root: THREE.Object3D) {
   root.updateWorldMatrix(true, true); const list: THREE.Mesh[] = [], c = new THREE.Vector3(); root.traverse(o => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) list.push(o); });
   for (const o of list) { const g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld); if (o.matrixWorld.determinant() < 0) { if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); const ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t); } } g.computeBoundingSphere(); c.copy(g.boundingSphere!.center); still.put(g, o.material as THREE.Material, c.x, c.z, o.castShadow); }
   root.removeFromParent();
+}
+/** Yerga yopishgan mayda, qimirlamaydigan bo'laklar (maydoncha chetlari, dala yo'llari): bir xil materiallisi bitta to'rga qo'shiladi */
+export function gather(scene: THREE.Scene) {
+  const sets = new Map<string, THREE.Mesh[]>(); for (const o of scene.children) if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !o.castShadow && !o.children.length && !Array.isArray(o.material)) { const g = o.geometry as THREE.BufferGeometry; if ((g.index ? g.index.count : g.attributes.position.count) > 900) continue; const k = `${o.material.uuid}|${o.renderOrder}|${o.receiveShadow}|${!!g.index}|${Object.keys(g.attributes).sort()}`; const l = sets.get(k); if (l) l.push(o); else sets.set(k, [o]); }
+  for (const l of sets.values()) if (l.length > 1) { const o = new THREE.Mesh(mergeGeometries(l.map(q => { q.updateMatrixWorld(); return (q.geometry as THREE.BufferGeometry).clone().applyMatrix4(q.matrixWorld); })), l[0].material); o.renderOrder = l[0].renderOrder; o.receiveShadow = l[0].receiveShadow; o.matrixAutoUpdate = false; for (const q of l) { q.removeFromParent(); q.geometry.dispose(); } scene.add(o); }
+}
+/** Ko'p bo'lakli, lekin yaxlit turadigan modelni (zaldagi traktor, ayvondagi vosita) har material uchun bitta to'rga yig'adi. Ko'rinmaydigan bo'laklar tashlanadi */
+export function fused(root: THREE.Object3D): THREE.Group {
+  root.updateWorldMatrix(true, true); const inv = root.matrixWorld.clone().invert(), sets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[]; shade: boolean }>(), out = new THREE.Group();
+  const walk = (o: THREE.Object3D) => { if (!o.visible) return; if (o instanceof THREE.Mesh) { let g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)); if (o.matrixWorld.determinant() < 0) { if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); const ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t); } } if (g.index) g = g.toNonIndexed(); const m = o.material as THREE.Material, k = `${m.uuid}|${Object.entries(g.attributes).map(([n, a]) => n + a.itemSize + a.array.constructor.name + a.normalized).sort()}`, e = sets.get(k); if (e) { e.geos.push(g); e.shade ||= o.castShadow; } else sets.set(k, { mat: m, geos: [g], shade: o.castShadow }); } o.children.forEach(walk); };
+  root.children.forEach(walk); for (const { mat, geos, shade } of sets.values()) { const o = new THREE.Mesh(mergeGeometries(geos), mat); o.castShadow = shade; o.receiveShadow = true; out.add(o); } return out;
 }
 const plain = new THREE.MeshLambertMaterial({ vertexColors: true });
 /** Rangli oddiy shakl (arava, odam, shiypon uchun) */

@@ -13,17 +13,17 @@ export const CROPS: Record<CropId, CropDef> = {
   paxta: { seed: 14, hunger: 0.2, name: 'Paxta', grow: 75, price: 24, by: 'baler', per: 22, tint: 0xf6f4ee },
   makka: { seed: 10, hunger: 0.16, name: "Makkajo'xori", grow: 60, price: 17, by: 'baler', per: 20, feed: true, tint: 0xe9d24a },
   kungaboqar: { seed: 11, hunger: 0.16, name: 'Kungaboqar', grow: 65, price: 19, by: 'baler', per: 22, tint: 0xf5b81e },
-  sabzi: { seed: 8, hunger: 0.1, name: 'Sabzi', grow: 45, price: 10, by: 'digger', per: 12, tint: 0xff8a2a },
-  kartoshka: { seed: 10, hunger: 0.12, name: 'Kartoshka', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xd9b27a },
-  piyoz: { seed: 9, hunger: 0.1, name: 'Piyoz', grow: 50, price: 11, by: 'digger', per: 12, tint: 0xd98a4a },
-  gul: { seed: 12, hunger: 0.06, name: 'Gullar', grow: 45, price: 16, by: 'digger', per: 12, again: true, tint: 0xff6fa0 },
+  sabzi: { seed: 8, hunger: 0.1, name: 'Sabzi', grow: 45, price: 10, by: 'digger', per: 10, tint: 0xff8a2a },
+  kartoshka: { seed: 10, hunger: 0.12, name: 'Kartoshka', grow: 55, price: 12, by: 'digger', per: 10, tint: 0xd9b27a },
+  piyoz: { seed: 9, hunger: 0.1, name: 'Piyoz', grow: 50, price: 11, by: 'digger', per: 10, tint: 0xd98a4a },
+  gul: { seed: 12, hunger: 0.06, name: 'Gullar', grow: 45, price: 16, by: 'digger', per: 10, again: true, tint: 0xff6fa0 },
   olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 60, price: 18, by: 'digger', per: 3, again: true, tint: 0xe5342a },
-  pomidor: { seed: 11, hunger: 0.12, name: 'Pomidor', grow: 50, price: 14, by: 'digger', per: 12, tint: 0xe8402f },
-  tarvuz: { seed: 14, hunger: 0.13, name: 'Tarvuz', grow: 70, price: 22, by: 'digger', per: 12, tint: 0x2f7d3a },
-  qovun: { seed: 13, hunger: 0.12, name: 'Qovun', grow: 65, price: 20, by: 'digger', per: 12, tint: 0xf2c53d },
-  karam: { seed: 10, hunger: 0.12, name: 'Karam', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xa9d06a },
+  pomidor: { seed: 11, hunger: 0.12, name: 'Pomidor', grow: 50, price: 14, by: 'digger', per: 10, tint: 0xe8402f },
+  tarvuz: { seed: 14, hunger: 0.13, name: 'Tarvuz', grow: 70, price: 22, by: 'digger', per: 10, tint: 0x2f7d3a },
+  qovun: { seed: 13, hunger: 0.12, name: 'Qovun', grow: 65, price: 20, by: 'digger', per: 10, tint: 0xf2c53d },
+  karam: { seed: 10, hunger: 0.12, name: 'Karam', grow: 55, price: 12, by: 'digger', per: 10, tint: 0xa9d06a },
   jun: { seed: 0, hunger: 0, name: 'Jun', grow: 60, price: 26, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
-  nihol: { seed: 6, hunger: 0.06, name: 'Nihollar', grow: 60, price: 0, by: 'digger', per: 8, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
+  nihol: { seed: 6, hunger: 0.06, name: 'Nihollar', grow: 60, price: 0, by: 'digger', per: 7, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
 };
 /** half — yarim eni (m), speed — ish paytidagi eng katta tezlik (m/s) */
 export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; speed: number }> = {
@@ -38,20 +38,20 @@ export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; s
 /** x, z — shimoli-g'arbiy burchak; w, h — metr; cw, ch — katak o'lchami; crop — shu yerning doimiy ekini */
 /** jet — sug'orish quroli turgan tomon; rig — dalani bosib o'tadigan yomg'irlatgich mashina */
 export interface FieldDef { x: number; z: number; w: number; h: number; price: number; crop?: CropId; cw?: number; ch?: number; jet?: 'n' | 's' | 'e' | 'w'; rig?: boolean }
-const yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: col ? -90 : -126, z: 26 + row * 20, w: 28, h: 12, price: 0, crop, ...o });
+const yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: col ? -90 : -122, z: 26 + row * 20, w: 24, h: 12, price: 0, crop, ...o });
 export const FIELDS: FieldDef[] = [
   { x: 12, z: -44, w: 40, h: 30, price: 0 },
-  { x: 12, z: 14, w: 40, h: 30, price: 120 },
-  { x: -52, z: 14, w: 40, h: 30, price: 260 },
+  { x: 18, z: 14, w: 34, h: 30, price: 110 },
+  { x: -48, z: 14, w: 30, h: 30, price: 220 },
   { x: 66, z: -44, w: 40, h: 30, price: 420 },
   { x: 66, z: 14, w: 40, h: 30, price: 600 },
   // Tomorqa: har bir ekinning o'z yeri
-  yard(1, 0, 'sabzi'), yard(0, 0, 'kartoshka'), yard(1, 1, 'gul'), yard(0, 1, 'piyoz'), yard(1, 2, 'olma', { cw: 28 / 6, ch: 6 }), yard(0, 2, 'nihol'),
+  yard(1, 0, 'sabzi'), yard(0, 0, 'kartoshka'), yard(1, 1, 'gul'), yard(0, 1, 'piyoz'), yard(1, 2, 'olma', { cw: 4, ch: 6 }), yard(0, 2, 'nihol'),
   yard(1, 3, 'pomidor'), yard(0, 3, 'tarvuz'), yard(1, 4, 'qovun'), yard(0, 4, 'karam'),
   // Kengaygan karta: janubi-g'arb, janub, shimol va daryo ortidagi katta dalalar
-  { x: -118, z: 134, w: 58, h: 40, price: 450, jet: 'e' }, { x: -196, z: 134, w: 64, h: 40, price: 550, jet: 'w' }, { x: -118, z: 184, w: 58, h: 36, price: 600, jet: 'e' }, { x: -196, z: 184, w: 64, h: 36, price: 650, jet: 'w' },
-  { x: 30, z: 132, w: 60, h: 42, price: 700, jet: 'e' }, { x: 30, z: 184, w: 60, h: 36, price: 750, jet: 'e' }, { x: -58, z: -214, w: 44, h: 44, price: 600, jet: 's' }, { x: -138, z: -214, w: 64, h: 44, price: 800, jet: 's' },
-  { x: 20, z: -214, w: 56, h: 44, price: 800, jet: 's' }, { x: 88, z: -214, w: 44, h: 44, price: 650, jet: 's' }, { x: 178, z: 44, w: 66, h: 46, price: 1200, rig: true }, { x: 178, z: 122, w: 66, h: 46, price: 1300, rig: true },
+  { x: -118, z: 134, w: 52, h: 40, price: 450, jet: 'n' }, { x: -196, z: 134, w: 64, h: 40, price: 550, jet: 'n' }, { x: -118, z: 184, w: 52, h: 36, price: 600, jet: 's' }, { x: -190, z: 184, w: 58, h: 36, price: 650, jet: 's' },
+  { x: 30, z: 132, w: 58, h: 42, price: 700, jet: 'n' }, { x: 30, z: 184, w: 58, h: 36, price: 750, jet: 's' }, { x: -58, z: -214, w: 42, h: 44, price: 600, jet: 's' }, { x: -138, z: -214, w: 64, h: 44, price: 800, jet: 's' },
+  { x: 22, z: -214, w: 54, h: 44, price: 800, jet: 's' }, { x: 88, z: -214, w: 38, h: 44, price: 650, jet: 's' }, { x: 182, z: 44, w: 62, h: 46, price: 1200, rig: true }, { x: 182, z: 122, w: 62, h: 46, price: 1300, rig: true },
 ];
 /** Tomorqa — doimiy ekini bor kichik yer, qolgani katta dala */
 export const isYard = (k: number) => !!FIELDS[k].crop;

@@ -72,7 +72,9 @@ export class Vehicle {
     let res = m * G * g.roll + 1.1 * this.v * this.v * 4 + (working ? rig.drag : 0);
     if (!this.gas) res += m * 1.15;                                    // gaz qo'yib yuborilsa dvigatel sekinlatadi
     if (Math.abs(this.v) > top) res += m * 2.2;
-    const hill = -m * G * Math.sin(clamp(this.slope(), 0.7));
+    let hill = -m * G * Math.sin(clamp(this.slope(), 0.7));
+    // Tumshug'i yoki orqasi qirg'oqqa osilib qolgan traktor tik joydan ham o'zini tortib chiqara oladi
+    if (hill * this.gas < 0 && Math.abs(hill) > Math.abs(f) * 0.5 && [3.4, -3.4].some(k => !env.allowed(p.x + s * k, p.z + c * k))) hill = -Math.sign(this.gas) * Math.abs(f) * 0.5;
     const drive = f + hill, stop = res * dt / m;
     const before = this.v;
     this.v += drive / m * dt;
@@ -86,11 +88,16 @@ export class Vehicle {
     this.u += (ideal - target) * this.v * 0.35 * dt; this.u -= this.u * Math.min(1, dt * g.grip * 11);
     p.a = p.a + this.w * dt;
     let nx = p.x + (s * this.v + c * this.u) * dt, nz = p.z + (c * this.v - s * this.u) * dt;
-    if (!env.allowed(nx + s * 3.4 * dir, nz + c * 3.4 * dir) || !env.allowed(nx, nz)) {
+    // Yo'nalish shu onda yangilangan tezlikdan olinadi: tumshug'i suvga tegib turgan traktor ham orqaga bemalol yuradi
+    const go = Math.sign(this.v) || dir, end = (k: number): [number, number] => [p.x + s * 3.4 * k, p.z + c * 3.4 * k], wall = !env.allowed(nx + s * 3.4 * go, nz + c * 3.4 * go) || !env.allowed(nx, nz);
+    // Ikki uchi ham suv yoki tik yonbag'irda qolgan bo'lsa, sayozroq tomonga sekin chiqib keta oladi: hech qayerda butunlay qamalib qolmaydi
+    const trapped = wall && (!env.allowed(p.x, p.z) || !env.allowed(...end(-go))) && Math.abs(env.height(...end(go))) <= Math.abs(env.height(...end(-go)));
+    if (trapped) this.v = clamp(this.v, 2.2);
+    else if (wall) {
       // Karta cheti yoki suv: to'g'ri kelsa to'xtaydi, yonlab kelsa chet bo'ylab sirg'alib o'tadi
-      const slide = Math.abs(this.v) > 0.4 ? [0.5, -0.5].find(q => { const S = Math.sin(p.a + q), C = Math.cos(p.a + q); const X = p.x + S * 4 * dir, Z = p.z + C * 4 * dir; return env.allowed(X, Z) && Math.abs(env.height(X, Z) - env.height(p.x, p.z)) < 0.55; }) : undefined;
+      const slide = Math.abs(this.v) > 0.4 ? [0.5, -0.5].find(q => { const S = Math.sin(p.a + q), C = Math.cos(p.a + q); const X = p.x + S * 4 * go, Z = p.z + C * 4 * go; return env.allowed(X, Z) && Math.abs(env.height(X, Z) - env.height(p.x, p.z)) < 0.55; }) : undefined;
       nx = p.x; nz = p.z; if (slide !== undefined) { p.a += Math.sign(slide) * dt * 1.1; this.v *= 1 - dt * 1.6; nx = p.x + Math.sin(p.a + slide) * this.v * dt; nz = p.z + Math.cos(p.a + slide) * this.v * dt; if (!env.allowed(nx, nz)) { nx = p.x; nz = p.z; } }
-      else { this.bump(Math.abs(this.v)); this.v *= -0.12; this.u = 0; } }
+      else { this.bump(Math.abs(this.v)); this.v = Math.abs(this.v) > 1 ? this.v * -0.12 : 0; this.u = 0; } }
     p.x = nx; p.z = nz;
 
     /* Arava ulangan joyidan ergashadi */
@@ -119,7 +126,7 @@ export class Vehicle {
       const hx = p.x - Math.sin(p.a) * HITCH, hz = p.z - Math.cos(p.a) * HITCH, h = env.hit(hx + S * b.z + C * b.x, hz + C * b.z - S * b.x, b.r, true); if (!h) continue; touch = true; if (this.free) continue;
       const along = h.nx * S + h.nz * C, side = h.nx * C - h.nz * S;
       const twist = clamp(side * h.depth / Math.min(-1, b.z), 0.08); if (rig.mount) { p.a += twist * 0.5; this.w *= 0.5; } this.trail += twist * (rig.mount ? 0.5 : 1);
-      p.x += S * along * h.depth; p.z += C * along * h.depth;
+      const push = along * Math.min(h.depth, 0.07); p.x += S * push; p.z += C * push;   // chuqur botib qolgan vosita traktorni bir sakrashda panjara ustidan oshirib yubormasin
       const vn = this.v * along; if (vn < -0.02) { this.bump(-vn * 0.7); this.v -= along * vn * 1.05; }
     }
 

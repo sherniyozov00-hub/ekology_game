@@ -62,7 +62,7 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   const asphalt = tex(1024, 1024, c => { tone(c, 1024, 1024, TAR, 15); blot(c, 1024, 1024, 22, 32); }), mMain = gritty(new THREE.MeshLambertMaterial({ map: main, ...OFF(3) }), 'asphalt'), mPlain = gritty(new THREE.MeshLambertMaterial({ map: asphalt, ...OFF(3) }), 'asphalt');
   // Shag'al yelka: cheti o'tga asta singib ketadi
   const edge = tex(256, 1024, c => { const r = rng(6); for (let y = 0; y < 1024; y += 3) { const w = 172 + Math.sin(y / 1024 * 6.283 * 3) * 18 + Math.sin(y / 1024 * 6.283 * 11) * 9 + r() * 26; for (let x = 0; x < w; x += 3) { const a = Math.min(1, (w - x) / 62); if (r() > a * 1.3) continue; const v = 128 + r() * 84, k = 1.1 + r() * r() * 2.6, X = 255 - x + r() * 3, Y = y + r() * 3; c.fillStyle = `rgba(52,44,34,${a * 0.5})`; c.beginPath(); c.ellipse(X + 0.9, Y + 0.9, k * 1.1, k, 0, 0, 7); c.fill(); c.fillStyle = `rgba(${v + 14},${v},${v - 30},${0.6 + a * 0.4})`; c.beginPath(); c.ellipse(X, Y, k, k * 0.8, r() * 3, 0, 7); c.fill(); } } });
-  const mEdge = gritty(new THREE.MeshLambertMaterial({ map: edge, transparent: true, depthWrite: false, ...OFF(2) }), 'dirt', 0.9);
+  const mEdge = gritty(new THREE.MeshLambertMaterial({ map: (edge.wrapS = THREE.ClampToEdgeWrapping, edge), transparent: true, depthWrite: false, ...OFF(2) }), 'dirt', 0.9);
   const roads: THREE.BufferGeometry[] = [], sides: THREE.BufferGeometry[] = [];
   for (const r of ROADS) {
     const stops = CROSSES.filter(c => (r.ew ? c.z : c.x) === r.at).map(c => (r.ew ? c.x : c.z)).filter(v => v >= r.a && v <= r.b).sort((a, b) => a - b), cuts: [number, number][] = []; let from = r.a; for (const v of stops) { if (v - NODE > from + 1) cuts.push([from, v - NODE]); from = v + NODE; } if (r.b > from + 1) cuts.push([from, r.b]);
@@ -109,7 +109,7 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
     for (const k of [-1, 1]) dash.push(quad([P(k * L, ROAD - 0.42), P(k * (L + 0.02), ROAD - 0.28), P(k * H, D - 0.14), P(k * H, D - 0.28)], 0.079, 1)); dash.push(quad(rect(-H, H, D - 0.28, D - 0.14), 0.079, 1));
     { const g = new THREE.PlaneGeometry(2.5, 4.2).rotateX(-Math.PI / 2).rotateY(b.ew ? (b.side > 0 ? -Math.PI / 2 : Math.PI / 2) : b.side > 0 ? 0 : Math.PI), [x, z] = P(0, ROAD + 1.4); words.push(g.translate(x, 0.08, z)); }
     { const w = BAY.far - BAY.near, g = flat(b.ew ? BAY.plat * 2 : w, b.ew ? w : BAY.plat * 2, 0, 0.17, 0), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, q.getX(i) / 2, q.getZ(i) / 2); const [x, z] = P(0, (BAY.near + BAY.far) / 2); walk.push(g.translate(x, 0, z)); }
-    const kb = (u: number, v: number, lu: number, lv: number, h = 0.24) => { const [x, z] = P(u, v); kerb.push(box(b.ew ? lu : lv, h, b.ew ? lv : lu, 0xd9d5ca, x, 0.075, z)); }; kb(0, BAY.near - 0.08, BAY.plat * 2, 0.18); kb(0, BAY.far + 0.06, BAY.plat * 2, 0.14, 0.2); for (const k of [-1, 1]) kb(k * BAY.plat, (BAY.near + BAY.far) / 2, 0.16, BAY.far - BAY.near, 0.2);
+    const kb = (u: number, v: number, lu: number, lv: number, h = 0.24) => { const [x, z] = P(u, v); kerb.push(box(b.ew ? lu : lv, h, b.ew ? lv : lu, 0xd9d5ca, x, 0.075, z)); }; kb(0, BAY.near - 0.08, BAY.plat * 2, 0.18); kb(0, BAY.far + 0.06, BAY.plat * 2, 0.14, 0.2); for (const k of [-1, 1]) kb(k * (BAY.plat - 0.08), (BAY.near + BAY.far) / 2, 0.16, BAY.far - BAY.near + 0.26, 0.236);
     // Yaqindagi qishloq yo'lagiga yo'lakcha
     if (!b.ew) for (const v of VILLAGES) if (v.x === b.at) for (const e of [v.a, v.b]) { const d = e - b.u, k = Math.sign(d); if (Math.abs(d) < 24 && Math.abs(d) > BAY.plat) paths.push(quad([P(k * BAY.plat, BAY.near + 0.2), P(k * BAY.plat, BAY.near + 1.9), P(d, WALK[1]), P(d, WALK[0] + 0.25)], 0.06, 2)); }
   }
@@ -161,7 +161,7 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
     faces.push({ m: time, g: mergeGeometries(times) }, { m: stopSign, g: mergeGeometries(signs) }); for (const { m, g } of faces) { const o = new THREE.Mesh(g, seeThrough(new THREE.MeshLambertMaterial({ map: m }))); o.receiveShadow = true; scene.add(o); } }
   scene.add(new THREE.Mesh(mergeGeometries(panes), new THREE.MeshPhongMaterial({ color: 0xa9d6dc, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })));
   const rail = (a: number, b: number, z: number, side: number) => { st.push(box(b - a, 0.3, 0.05, 0xc4ccd0, (a + b) / 2, 0.68, z), box(b - a, 0.05, 0.09, 0x9aa5ab, (a + b) / 2, 0.68, z)); for (let x = a + 0.5; x < b; x += 2) st.push(box(0.1, 0.85, 0.12, 0x8a959c, x, 0.4, z + side * 0.09)); for (let x = a + 1.5; x < b; x += 6) st.push(box(0.12, 0.08, 0.02, 0xe8412f, x, 0.68, z - side * 0.06)); wall((a + b) / 2, z, (b - a) / 2, 0.1); };
-  for (const r of ROADS) if (r.ew) { const rx = riverX(r.at); for (const k of [-1, 1]) { rail(rx - 32, rx - 16.2, r.at + k * 5.4, k); rail(rx + 16.2, rx + 26, r.at + k * 5.4, k); } }
+  for (const r of ROADS) if (r.ew) { const rx = riverX(r.at); for (const k of [-1, 1]) { rail(rx - 32, rx - 16.2, r.at + k * 5.4, k); rail(rx + 16.2, rx + (r.at ? 26 : 20.2), r.at + k * 5.4, k); } }
   for (const k of [-1, 1]) for (const q of [-1, 1]) { const e = [END - 36, END - 12].map(v => v * q).sort((m, n) => m - n); rail(e[0], e[1], k * 5.4, k); }
   const railZ = (a: number, b: number, x: number) => { st.push(box(0.05, 0.3, b - a, 0xc4ccd0, x, 0.68, (a + b) / 2)); for (let z = a + 0.5; z < b; z += 2) st.push(box(0.12, 0.85, 0.1, 0x8a959c, x + Math.sign(x) * 0.09, 0.4, z)); wall(x, (a + b) / 2, 0.1, (b - a) / 2); };
   for (const k of [-1, 1]) for (const [a, b] of [[12 - END, 36 - END], [END - 36, END - 12]].map(e => [Math.min(...e), Math.max(...e)])) railZ(a, b, k * 5.4);
@@ -173,8 +173,8 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   pools.map = new THREE.CanvasTexture(halo); const spots = lampAt.map(([x, z]) => new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2).translate(x, 0.21, z)), po = new THREE.Mesh(mergeGeometries(spots), pools); po.renderOrder = 4; scene.add(po); wetable.push(mMain, mPlain);
 
   /* ---------- Yo'l belgilari ---------- */
-  const soft = new Soft(scene, height), face = (draw: (c: C2) => void, w = 128, h = 128) => tex(w * 4, h * 4, c => { c.scale(4, 4); draw(c); }, false);
-  const T: Record<string, [THREE.Texture, 'oct' | 'dia' | 'tri' | 'circle' | 'rect', number, number]> = {
+  const soft = new Soft(scene, height), face = (draw: (c: C2) => void, w = 128, h = 128): Face => soft.face(draw, w, h);
+  const T: Record<string, [Face, 'oct' | 'dia' | 'tri' | 'circle' | 'rect', number, number]> = {
     stop: [face(c => { c.fillStyle = '#cf2a22'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.font = '700 40px Rubik,sans-serif'; c.textAlign = 'center'; c.fillText('STOP', 64, 78); c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); for (let i = 0; i <= 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; c.lineTo(64 + 58 * Math.cos(a), 64 + 58 * Math.sin(a)); } c.stroke(); }), 'oct', 0.86, 0.86],
     main: [face(c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#f5b91e'; c.save(); c.translate(64, 64); c.rotate(Math.PI / 4); c.fillRect(-30, -30, 60, 60); c.restore(); }), 'dia', 0.94, 0.94],
     walk: [face(c => { c.fillStyle = '#1c62b3'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(64, 14); c.lineTo(114, 108); c.lineTo(14, 108); c.fill(); c.strokeStyle = c.fillStyle = '#1a1d20'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.arc(66, 44, 7, 0, 7); c.fill(); for (const p of [[64, 54, 60, 76], [60, 76, 48, 98], [60, 76, 76, 98], [64, 58, 80, 70], [64, 58, 48, 70]]) { c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[2], p[3]); c.stroke(); } }), 'rect', 0.8, 0.8],
@@ -205,18 +205,32 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   soft.done(); return soft;
 }
 
+/** Belgi yuzi: umumiy rasmdagi joyi [chap, past, eni, bo'yi], 0…1 */
+type Face = [number, number, number, number];
 /** Yiqiladigan belgilar: traktor urilsa ag'dariladi, birozdan keyin o'zi turadi */
 export class Soft {
   private items: { o: THREE.Object3D | null; i: number; x: number; y: number; z: number; r: number; a: number; fall: number; ax: THREE.Vector3; t: number }[] = [];
-  private stakes!: THREE.InstancedMesh; private parts: { x: number; z: number; ew: boolean }[] = []; private back = new THREE.MeshLambertMaterial({ color: 0x8d979d }); private pole = new THREE.MeshLambertMaterial({ color: 0x9aa4aa });
-  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) {}
-  sign(map: THREE.Texture, kind: 'oct' | 'dia' | 'tri' | 'circle' | 'rect', w: number, h: number, x: number, z: number, a: number, y: number) {
-    const g = new THREE.Group(), wide = w > 2, H = y + (wide ? h * 0.4 : 0.25), posts = wide ? [-w * 0.36, w * 0.36] : [0];
-    g.add(new THREE.Mesh(mergeGeometries(posts.map(p => new THREE.CylinderGeometry(0.045, 0.045, H, 7).translate(p, H / 2, 0))), this.pole));
+  private stakes!: THREE.InstancedMesh; private parts: { x: number; z: number; ew: boolean }[] = []; 
+  /* Hamma belgining yuzi, ustuni va orqasi bitta rasmda: har belgi bitta chaqiruvda chiziladi */
+  private sheet = document.createElement('canvas'); private pen: C2; private mat: THREE.MeshLambertMaterial; private col = [0, 0, 0].map((_, i) => ({ x: 8 + i * 680, y: 400 })); private row = 8;
+  private static SIDE = 2048;
+  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) {
+    const S = Soft.SIDE; this.sheet.width = this.sheet.height = S; this.pen = this.sheet.getContext('2d')!; this.pen.fillStyle = '#9aa4aa'; this.pen.fillRect(S - 40, S - 40, 40, 40); this.pen.fillStyle = '#8d979d'; this.pen.fillRect(S - 80, S - 40, 40, 40);
+    const t = new THREE.CanvasTexture(this.sheet); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANI; this.mat = new THREE.MeshLambertMaterial({ map: t });
+  }
+  face(draw: (c: C2) => void, w: number, h: number): Face {
+    const S = Soft.SIDE, k = w === 128 ? 2.9 : 666 / w, W = Math.round(w * k), H = Math.round(h * k), c = this.pen; let x = this.row, y = 8;
+    if (w === 128) this.row += W + 12; else { const q = this.col.reduce((a, b) => (b.y < a.y ? b : a)); x = q.x; y = q.y; q.y += H + 12; } if (x + W > S || y + H > S - 40) throw new Error('belgi sigmadi');
+    c.save(); c.beginPath(); c.rect(x - 3, y - 3, W + 6, H + 6); c.clip(); c.translate(x, y); c.scale(k, k); draw(c); c.restore(); return [x / S, 1 - (y + H) / S, W / S, H / S];
+  }
+  sign(at: Face, kind: 'oct' | 'dia' | 'tri' | 'circle' | 'rect', w: number, h: number, x: number, z: number, a: number, y: number) {
+    const wide = w > 2, H = y + (wide ? h * 0.4 : 0.25), posts = wide ? [-w * 0.36, w * 0.36] : [0];
+    const dot = (q: THREE.BufferGeometry, px: number) => { const u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 1 - px / Soft.SIDE, 20 / Soft.SIDE); return q; }, pole = dot(mergeGeometries(posts.map(p => new THREE.CylinderGeometry(0.045, 0.045, H, 7).translate(p, H / 2, 0))), 20);
     const s: THREE.BufferGeometry = kind === 'oct' ? new THREE.CircleGeometry(w / 2, 8, Math.PI / 8) : kind === 'dia' ? new THREE.CircleGeometry(w / 2, 4) : kind === 'circle' ? new THREE.CircleGeometry(w / 2, 24) : new THREE.PlaneGeometry(w, h);
-    if (kind === 'tri') { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, h * 0.5, 0, -w * 0.5, -h * 0.42, 0, w * 0.5, -h * 0.42, 0], 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute([0.5, 0.96, 0, 0.06, 1, 0.06], 2)); q.computeVertexNormals(); s.copy(q); }
-    const front = new THREE.Mesh(s, new THREE.MeshLambertMaterial({ map })), rear = new THREE.Mesh(s.clone().rotateY(Math.PI), this.back); if (kind === 'tri') rear.geometry = s.clone().scale(-1, 1, 1).rotateY(0) as never; front.position.set(0, y, 0.06); rear.position.set(0, y, 0.045); if (kind === 'tri') (rear.material as THREE.Material).side = THREE.DoubleSide; g.add(front, rear);
-    g.traverse(o => { o.castShadow = true; }); g.position.set(x, this.height(x, z), z); g.rotation.y = a; this.scene.add(g); this.items.push({ o: g, i: -1, x, y: g.position.y, z, r: wide ? w / 2 : 0.2, a, fall: 0, ax: new THREE.Vector3(1, 0, 0), t: 0 });
+    if (kind === 'tri') { s.setAttribute('position', new THREE.Float32BufferAttribute([0, h * 0.5, 0, -w * 0.5, -h * 0.42, 0, w * 0.5, -h * 0.42, 0], 3)); s.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); s.setAttribute('uv', new THREE.Float32BufferAttribute([0.5, 0.96, 0, 0.06, 1, 0.06], 2)); s.setIndex([0, 1, 2]); }
+    const rear = dot(s.clone(), 60), n = rear.attributes.normal, ix = rear.index!; for (let i = 0; i < n.count; i++) n.setZ(i, -1); for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t); } const u = s.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, at[0] + u.getX(i) * at[2], at[1] + u.getY(i) * at[3]);
+    const g = new THREE.Mesh(mergeGeometries([pole, s.translate(0, y, 0.06), rear.translate(0, y, 0.045)]), this.mat);
+    g.castShadow = true; g.position.set(x, this.height(x, z), z); g.rotation.y = a; this.scene.add(g); this.items.push({ o: g, i: -1, x, y: g.position.y, z, r: wide ? w / 2 : 0.2, a, fall: 0, ax: new THREE.Vector3(1, 0, 0), t: 0 });
   }
   stake(x: number, z: number, ew: boolean) { this.parts.push({ x, z, ew }); }
   done() {

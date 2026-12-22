@@ -1,5 +1,6 @@
 // Tasvir sifati: uzoq soyalar, burchaklardagi mayin qorong'ilik, mayda donadorlik, tom cherepitsasi, rang to'yinganligi, osmon va bulutlar.
 // Hammasi three.js ning tayyor materiallariga bitta joydan qo'shiladi, shuning uchun boshqa fayllar oddiy materiallar bilan ishlayveradi.
+import { hash, tiled } from './noise';
 import * as THREE from 'three';
 
 /** Qiya qaralgan yo'l va yer rasmining tiniqligi */
@@ -51,6 +52,7 @@ ${GRADE}
 #else
   vec3 gn = normalize((camW * vec4(vNormal, 0.)).xyz), ga = abs(gn); vec2 gu = ga.y > .6 ? gw.xz : ga.x > ga.z ? gw.zy : gw.xy; float gf = 1. - smoothstep(30., 95., gd), hue = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
   diffuseColor.rgb *= mix(1., (texture2D(gritMap, gu * .9).b * .65 + texture2D(gritMap, gu * .19 + .3).b * .35) * 2., .5 * gf + .12);
+  if (ga.y > .3 && gw.y < 3. && diffuseColor.g > diffuseColor.r * 1.25 && diffuseColor.g > diffuseColor.b * 1.8) diffuseColor.rgb *= mix(1., texture2D(gritMap, gw.xz * .42).a * 2., .75 * gf + .15); // ko'tarma o'ti
   if (gn.y > .3 && gn.y < .985 && gw.y > 2. && hue > .1) { // tom: qator-qator cherepitsa
     vec2 dir = normalize(gn.xz); float run = dot(gw.xz, vec2(-dir.y, dir.x)) / .42, row = gw.y / max(.25, sqrt(1. - gn.y * gn.y)) / .44, line = fract(row), n = floor(row), col = fract(run + mod(n, 2.) * .5), fw = max(fwidth(row), fwidth(run)), k = 1. - smoothstep(.22, .6, fw);
     float tile = fract(sin(dot(vec2(floor(run + mod(n, 2.) * .5), n), vec2(12.98, 78.2))) * 43758.5); float edge = smoothstep(0., .16, line) * (1. - .35 * smoothstep(.72, 1., line)), rib = .8 + .2 * sin(col * 3.1416);
@@ -62,22 +64,24 @@ ${GRADE}
   swap('lights_pars_begin', 'uniform highp mat4 farM, camW;', 'uniform highp mat4 farM;\n#if !defined(GRIT) && !defined(HOUSE)\nuniform highp mat4 camW;\n#endif\n');
   U.gritMap.value = grit();
 }
+/** Tugma rasmini olayotganda dunyoning uzoq soyasi rasmga tushmasin */
+export function alone(cam: THREE.Camera, f: () => void) { const k = U.farK.value.x; U.farK.value.x = 0; U.camW.value.copy(cam.matrixWorld); f(); U.farK.value.x = k; }
 /** Material yuzasiga yaqindan ko'rinadigan donadorlik beradi */
 export function gritty<T extends THREE.Material>(m: T, kind: 'asphalt' | 'dirt' | 'house', per = 0.8): T { m.defines = { ...(m.defines ?? {}), ...(kind === 'house' ? { HOUSE: 1 } : { GRIT: `vec4(${kind === 'asphalt' ? '1.,0.,0.' : '0.,1.,0.'},${per.toFixed(3)})` }) }; return m; }
 
 /* ---------- Donadorlik rasmi ---------- */
-const hash = (x: number, y: number, s: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 /** Chetlari ulanadigan shovqin: f — rasmdagi kataklar soni */
-export function ripple(u: number, v: number, f: number, s = 0): number { const x = u * f, y = v * f, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), w = (n: number) => ((n % f) + f) % f, h = (m: number, n: number) => hash(w(m), w(n), s + f); return (h(i, j) * (1 - p) + h(i + 1, j) * p) * (1 - q) + (h(i, j + 1) * (1 - p) + h(i + 1, j + 1) * p) * q; }
+export const ripple = (u: number, v: number, f: number, s = 0): number => tiled(u * f, v * f, f, s + f);
 function finish(t: THREE.DataTexture): THREE.DataTexture { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
 function grit(): THREE.DataTexture {
-  const N = 512, ch = [0, 1, 2].map(() => new Float32Array(N * N)); let q = 5; const r = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
+  const N = 512, ch = [0, 1, 2, 3].map(() => new Float32Array(N * N)); let q = 5; const r = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
   /** Yumaloq toshcha: bir yoni yorug', bir yoni soya */
   const stone = (a: Float32Array, x: number, y: number, R: number, v: number, k: number) => { const e = Math.ceil(R + 1); for (let j = -e; j <= e; j++) for (let i = -e; i <= e; i++) { const d = Math.hypot(i, j * 1.15) / R; if (d > 1.25) continue; const o = ((y + j + N) % N) * N + (x + i + N) % N; if (d > 1) a[o] += (0.32 - a[o]) * k * 0.5; else a[o] += (v + (-i - j) / R * 0.11 - a[o]) * k * Math.min(1, (1.15 - d) * 3); } };
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = y * N + x, u = x / N, v = y / N, h = hash(x, y, 9); ch[0][o] = 0.47 + (h - 0.5) * 0.2; ch[1][o] = 0.48 + (h - 0.5) * 0.13 + (ripple(u, v, 24, 3) - 0.5) * 0.16; ch[2][o] = 0.5 + (h - 0.5) * 0.09 + (ripple(u, v, 40, 5) - 0.5) * 0.16 + (ripple(u, v, 12, 6) - 0.5) * 0.14; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = y * N + x, u = x / N, v = y / N, h = hash(x, y, 9); ch[0][o] = 0.47 + (h - 0.5) * 0.2; ch[1][o] = 0.48 + (h - 0.5) * 0.13 + (ripple(u, v, 24, 3) - 0.5) * 0.16; ch[3][o] = 0.36 + ripple(u, v, 16, 8) * 0.1; ch[2][o] = 0.5 + (h - 0.5) * 0.09 + (ripple(u, v, 40, 5) - 0.5) * 0.16 + (ripple(u, v, 12, 6) - 0.5) * 0.14; }
   for (let i = 0; i < 9000; i++) stone(ch[0], Math.floor(r() * N), Math.floor(r() * N), 1.4 + r() * r() * 3.4, 0.4 + r() * 0.3, 0.75);
   for (let i = 0; i < 2600; i++) stone(ch[1], Math.floor(r() * N), Math.floor(r() * N), 1.2 + r() * r() * r() * 8, 0.42 + r() * 0.26, 0.8);
-  const px = new Uint8Array(N * N * 4); for (let k = 0; k < 3; k++) { let m = 0; for (const v of ch[k]) m += v; m /= N * N; for (let o = 0; o < N * N; o++) px[o * 4 + k] = Math.max(0, Math.min(255, ch[k][o] / m * 127.5)); } for (let o = 0; o < N * N; o++) px[o * 4 + 3] = 255;
+  for (let i = 0; i < 15000; i++) { let x = r() * N, y = r() * N; const a = r() * 6.283, L = 7 + r() * 15, v = 0.32 + i / 15000 * 0.3 + r() * 0.22; for (let t = 0; t < L; t++) { ch[3][((Math.floor(y) + N) % N) * N + (Math.floor(x) + N) % N] = v; x += Math.cos(a); y += Math.sin(a); } }
+  const px = new Uint8Array(N * N * 4); for (let k = 0; k < 4; k++) { let m = 0; for (const v of ch[k]) m += v; m /= N * N; for (let o = 0; o < N * N; o++) px[o * 4 + k] = Math.max(0, Math.min(255, ch[k][o] / m * 127.5)); }
   return finish(new THREE.DataTexture(px, N, N));
 }
 

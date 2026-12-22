@@ -31,9 +31,11 @@ Freesound yozuvlari, ESC-50 to'plamidagi CC0 belgisi bor kliplardan olingan:
 
 AntumMT/mod-sounds to'plamidagi CC0 yozuvlar: horse_neigh_02 (foxen10), horse_snort_01 (madklown), horse_snort_02 (0_ciz), coin (greenvwbeetle), door_open (skyumori), dug_metal (qubodup), step_metal (mypantsfelldown).
 
-## Loyiha egasi bergan modellar
+## Loyiha egasi o'zi yasagan modellar
 
-- `assets/klass-arion.glb`: traktor
+Ikkala modelni ham loyiha egasi qo'lda yasagan.
+
+- `assets/klass-arion.glb`: Klass Arion 631 traktori
 - `assets/black-horse.glb`: ot (oyoqlari joyiga qo'yildi, qismlari silliq birlashtirildi)
 
 Qo'y modeli kod bilan yasalgan (`tools/animals.py`).

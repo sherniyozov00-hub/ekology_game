@@ -1,5 +1,6 @@
 // Dala tuprog'i: rang va balandlik kartasi. Har bir vosita yurgan yo'li bo'ylab o'z izini shu kartaga chizadi,
 // shuning uchun shudgor haqiqatan ko'tarilib-tushgan, borona izi mayda, g'ildirak izi botgan bo'ladi.
+import { hash, tiled } from './noise';
 import * as THREE from 'three';
 import { ANI, gritty, wire } from './look';
 import type { FieldDef } from './config';
@@ -12,9 +13,8 @@ export interface Spot3 { x: number; z: number; a: number }
 export interface Rect { x: number; z: number; w: number; h: number }
 
 const PX = 32, M = 8, N = PX * M;
-const hash = (x: number, y: number, s: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 /** Chetlari ulanadigan shovqin: f — 8 metrdagi kataklar soni */
-function noise(u: number, v: number, f: number, s = 0): number { const x = u / M * f, y = v / M * f, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), w = (n: number) => ((n % f) + f) % f, h = (m: number, n: number) => hash(w(m), w(n), s); return (h(i, j) * (1 - p) + h(i + 1, j) * p) * (1 - q) + (h(i, j + 1) * (1 - p) + h(i + 1, j + 1) * p) * q; }
+const noise = (u: number, v: number, f: number, s = 0): number => tiled(u / M * f, v / M * f, f, s);
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, fr = (x: number) => x - Math.floor(x);
 const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 

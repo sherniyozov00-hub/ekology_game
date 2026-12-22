@@ -7,7 +7,7 @@ import { shiny } from './look';
 import { model, solid, type Model, type Part } from './models';
 
 const PAINT = 0xffffff, PAINT2 = 0xb2b9ba, DARK = 0x24282c, STEEL = 0x596069, LIGHT = 0xeceee8, RIM = 0xf3eee0, AMBER = 0xff9a1f;
-export const paint = shiny(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.09, color: 0x0f9aa0 }));
+export const paint = shiny(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.09, specularIntensity: 0.25, color: 0x0f9aa0 }));
 const trim = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }));
 const dull = new THREE.MeshLambertMaterial({ vertexColors: true });
 const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -38,8 +38,10 @@ export function wheel(R: number, W: number, lugs: number, out: number): Model {
   const rimMat = RIMMAT; return [one(tyre, dull), one(rim, rimMat)];
 }
 const RIMMAT = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }));
+/** Tirkama vositalarning bo'yalgan metali */
+export const gear = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44 }));
 /** Atrof aksi: kuch — kunduzi to'liq, tunda deyarli yo'q */
-export const gloss = (env: THREE.Texture | null, k: number) => { for (const [m, v] of [[paint, 0.62], [trim, 0.5], [glass, 1.2], [RIMMAT, 0.5]] as [THREE.MeshStandardMaterial, number][]) { if (env) m.envMap = env; m.envMapIntensity = v * k; } };
+export const gloss = (env: THREE.Texture | null, k: number) => { for (const [m, v] of [[paint, 0.46], [trim, 0.5], [glass, 1.2], [RIMMAT, 0.5], [gear, 0.42]] as [THREE.MeshStandardMaterial, number][]) { if (env) m.envMap = env; m.envMapIntensity = v * k; } };
 
 interface WheelSpec { R: number; W: number; x: number; z: number; lugs: number }
 const WR: WheelSpec = { R: 0.98, W: 0.62, x: 1.0, z: 0, lugs: 20 }, WF: WheelSpec = { R: 0.7, W: 0.48, x: 0.95, z: 2.78, lugs: 17 };

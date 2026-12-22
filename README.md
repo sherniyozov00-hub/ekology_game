@@ -70,6 +70,10 @@ Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda 
 
 `src/look.ts` da: uzoq soyalar xaritasi, daraxt va devor tagidagi mayin qorong'ilik, asfalt, tuproq, suvoq donadorligi, tom cherepitsasi, osmon va bulutlar, bo'yoqdagi aks. Garajdagi **HD** tugmasi tiniqlikni tanlaydi: Tejamkor, Avto (qurilma ko'targanicha o'zi oshiradi yoki pasaytiradi), Eng tiniq.
 
+## Dalalar
+
+Traktor dalada sharqdan g'arbga qatnaydi, shuning uchun har dalaning ikki boshida kamida 7 metr bo'sh joy qoldirilgan: vosita eng chetki qatorgacha yetadi. Datchik va suv to'plari shimol yoki janub tomonda turadi. Yangi dala qo'shsangiz (`FIELDS`), shu qoidani saqlang.
+
 ## Bekatlar va avtobus
 
 Yettita bekatning joyi `src/map.ts` dagi `BAYS` da. Har birida yo'ldan ajralgan to'xtash cho'ntagi, baland maydoncha, quyosh panelli tom, skameyka, jadval va chiqindi qutilari bor. Ikkita elektr avtobus (`src/bus.ts`) aylanma yo'nalishda yuradi, to'rtta bekatga kirib to'xtaydi, oldida traktor tursa kutadi.
@@ -126,10 +130,14 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/plants.ts` | Ekinlar, yashiklar, yer belgilari |
 | `src/garage.ts` | Garaj, asboblar, domkratlar, ayvon |
 | `src/tractorModel.ts` | Traktor modeli (o'zimizniki, kod bilan yasalgan) |
+| `src/implements.ts` | Borona, selka, press, yig'gich, arava: kod bilan yasalgan |
+| `src/village.ts` | Qishloq uylari, darvoza, ishkom, bozor rastalari |
+| `src/noise.ts` | Rasmlar uchun tez shovqin |
 | `src/actors.ts` | Traktor va aravalar ko'rinishi, ekin, presslar, chang |
 | `src/main.ts` | Ekran, boshqaruv, kamera, karta |
 | `tools/pack.mjs` | Modellarni `public/models.glb` ga yig'adi |
 | `tools/animals.py`, `tools/extra.mjs` | Ot, qo'y va Klass modelini tayyorlab, `models.glb` ga qo'shadi (`pack.mjs` dan keyin, shu tartibda) |
+| `tools/trim.mjs` | Ishlatilmaydigan modellarni `models.glb` dan olib tashlaydi |
 | `tools/sounds.py` | Yozuvlardan o'yin ovozlarini tayyorlaydi |
 
 Oldingi versiyalar: `ferma-2d` va `ecostan-v1` branchlarida.

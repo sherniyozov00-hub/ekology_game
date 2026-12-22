@@ -1,10 +1,10 @@
 // Tog' yuzasi: takrorlanadigan shovqin kartasi va yerning shader qo'shimchasi. Qoya, qor chegarasi va notekislik har bir nuqtada hisoblanadi.
 import * as THREE from 'three';
 import { ANI, wire } from './look';
+import { tiled } from './noise';
 /** r, g — nishablik, b — balandlik */
 export function reliefMap(): THREE.DataTexture {
-  const N = 512, H = new Float32Array(N * N), px = new Uint8Array(N * N * 4), hash = (x: number, y: number, s: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
-  const val = (x: number, y: number, f: number) => { const u = x * f / N, v = y * f / N, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), h = (m: number, n: number) => hash((m + f) % f, (n + f) % f, f); return (h(i, j) * (1 - p) + h(i + 1, j) * p) * (1 - q) + (h(i, j + 1) * (1 - p) + h(i + 1, j + 1) * p) * q; };
+  const N = 512, H = new Float32Array(N * N), px = new Uint8Array(N * N * 4), val = (x: number, y: number, f: number) => tiled(x * f / N, y * f / N, f, f);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let h = 0, a = 0.5; for (const f of [4, 8, 16, 32, 64, 128]) { h += a * (1 - Math.abs(val(x, y, f) * 2 - 1)); a *= 0.52; } H[y * N + x] = h; }
   let lo = 1e9, hi = -1e9; for (const h of H) { lo = Math.min(lo, h); hi = Math.max(hi, h); } const at = (x: number, y: number) => (H[((y + N) % N) * N + (x + N) % N] - lo) / (hi - lo), c = (v: number) => 127.5 + Math.max(-1, Math.min(1, v * 11)) * 127;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) px.set([c(at(x - 1, y) - at(x + 1, y)), c(at(x, y - 1) - at(x, y + 1)), at(x, y) * 255, 255], (y * N + x) * 4);

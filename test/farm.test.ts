@@ -42,6 +42,7 @@ describe('tomorqa', () => {
     const fm = newFarm(), k = K('olma'); expect(fm.fields[k].s).toHaveLength(12); expect(sweep(fm, k, 'digger')).toBe(4); sweep(fm, k, 'plow'); expect(fm.fields[k].s.every(s => s === 2)).toBe(true);
   });
   it('nihol yeri ekish uchun nihol beradi', () => { const fm = newFarm(), k = K('nihol'); fm.fields[k].g.fill(1); expect(sweep(fm, k, 'digger')).toBe(0); expect(fm.saplings).toBe(10); });
+  it("eski o'lchamdagi tomorqa ekinlari yangi yerga ko'chadi", () => { const fm = newFarm(), k = K('sabzi'), n = 14 * 6, o = JSON.parse(JSON.stringify(fm)); o.fields[k] = { ...o.fields[k], cols: 14, rows: 6, s: Array.from({ length: n }, (_, i) => (i % 14 < 7 ? 2 : 1)), g: Array(n).fill(0.5), c: Array(n).fill('sabzi'), look: Array(n).fill(2), dir: Array(n).fill(31) }; const f = upgrade(o).fields[k]; expect(f.s.length).toBe(newFarm().fields[k].s.length); expect(f.s[0]).toBe(2); expect(f.s[f.cols - 1]).toBe(1); expect(f.g[0]).toBe(0.5); });
   it('katak joyi teskarisiga ham mos', () => { FIELDS.forEach((_, k) => { const [x, z] = cellPos(k, 7); expect(fieldAt(x, z)).toBe(k); expect(cellAt(k, x, z)).toBe(7); }); });
 });
 describe('maslahat, tabiat, saqlash', () => {

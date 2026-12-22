@@ -153,8 +153,8 @@ const LOOK: Record<Species, { near: number; seeds: number[]; tint: [number, numb
 export const TRUNK: Record<Species, number> = { terak: 0.32, chinor: 0.5, tol: 0.5, orik: 0.24, archa: 0.34, buta: 0 };
 
 /* ---------- Materiallar ---------- */
-export function leafMaterial(map: THREE.Texture, sway: number, fade = true) {
-  const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
+export function leafMaterial(map: THREE.Texture | null, sway: number, fade = true) {
+  const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, ...(map ? { alphaTest: 0.42, alphaToCoverage: true } : {}) });
   m.onBeforeCompile = (s, r) => {
     wire(s as never, r); s.uniforms.uTime = wind; s.uniforms.uClear = fade ? clear : { value: new THREE.Vector2(0.1, 0.3) };
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -219,7 +219,7 @@ export class Forest {
     const cv = canvas(W, H); cv.getContext('2d')!.drawImage(r.domElement, 0, 0); return leafTexture(cv, [66, 88, 40]);
   }
   /** Tugma uchun rasm */
-  icon(t: Species, shot: (o: THREE.Object3D) => string) { const g = new THREE.Group(); for (const o of this.by[t][0].near) g.add(new THREE.Mesh(o.geometry, o.material)); return shot(g); }
+  icon(t: Species) { const g = new THREE.Group(); for (const o of this.by[t][0].near) g.add(new THREE.Mesh(o.geometry, o.material)); return g; }
   /** Doimiy daraxtlar: joyi, burilishi va rangi bir marta hisoblanadi, keyin faqat nusxalanadi */
   set(spots: Spot[]) {
     for (const k of this.kinds) k.list = []; for (const o of spots) { const s = this.seat(o); s.k.list.push(s); }
@@ -256,21 +256,38 @@ export class Forest {
   }
 }
 
+/** Bir tup gul: har biri poyali, hajmli kosacha — tepadan ham, yondan ham gul bo'lib ko'rinadi */
+function bloomTuft(colors: string[], r: () => number) {
+  const p: number[] = [], c: number[] = [], n: number[] = [], G = new THREE.Color('#5c8f35'), D = new THREE.Color('#38611f'), T = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, ca: THREE.Color, cb: THREE.Color, cd: THREE.Color, N: THREE.Vector3) => { for (const [v, k] of [[a, ca], [b, cb], [d, cd]] as const) { p.push(v.x, v.y, v.z); c.push(k.r, k.g, k.b); n.push(N.x, N.y, N.z); } }, U = V(0, 1, 0);
+  for (let i = 0; i < 8; i++) {
+    const a = i * 2.4, d = i ? 0.16 + r() * 0.42 : 0, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.24 + r() * 0.3, top = V(x + (r() - 0.5) * 0.12, h, z + (r() - 0.5) * 0.12), R = 0.062 + r() * 0.03, col = new THREE.Color(colors[i % colors.length]), white = col.r > 0.7 && col.b > 0.5, mid = new THREE.Color(white ? '#f0b51e' : '#2c2016'), rim = col.clone().multiplyScalar(0.92 + r() * 0.16), tilt = V((r() - 0.5) * 0.7, 1, (r() - 0.5) * 0.7).normalize(), ex = V(1, 0, 0).cross(tilt).normalize(), ez = tilt.clone().cross(ex);
+    for (const s of [0, 1.57]) { const w = V(Math.cos(a + s), 0, Math.sin(a + s)).multiplyScalar(0.007); T(V(x, 0, z).sub(w), V(x, 0, z).add(w), top, D, D, G, U); }
+    // Kosacha: qoramtir o'rtasidan yorqin chetiga qarab ochiladi, beshta gulbargi bor
+    const at = (k: number, q: number, y: number) => top.clone().addScaledVector(ex, Math.cos(k) * R * q).addScaledVector(ez, Math.sin(k) * R * q).addScaledVector(tilt, y * R), core = 0.3; for (let k = 0; k < 10; k++) { const a0 = k * 0.6283, a1 = a0 + 0.6283, q0 = k % 2 ? 0.84 : 1.06, q1 = k % 2 ? 1.06 : 0.84, A = at(a0, core, 0.05), B = at(a1, core, 0.05), C = at(a0, q0, 0.42), E = at(a1, q1, 0.42), N = tilt; if (k % 2 === 0) T(top, A, at(a0 + 1.2566, core, 0.05), mid, mid, mid, N); T(A, C, E, rim, col, col, N); T(A, E, B, rim, col, rim, N); }
+    for (let k = 0; k < 2; k++) { const b = a + k * 2.9 + r(), L = 0.12 + r() * 0.12, w = V(-Math.sin(b), 0, Math.cos(b)).multiplyScalar(0.016), o = V(x, 0, z); T(o.clone().sub(w), o.clone().add(w), V(x + Math.cos(b) * L, 0.1 + r() * 0.14, z + Math.sin(b) * L), D, D, G, U); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
+}
+
 /* ---------- O't: traktor atrofida doim bor, uzoqda chizilmaydi ---------- */
 export class Grass {
-  private mesh: THREE.InstancedMesh; private seat: { x: number; z: number; ix: number; iz: number; s: number; r: number }[] = []; private span = 84;
+  private mesh: THREE.InstancedMesh; private seat: { x: number; z: number; ix: number; iz: number; s: number; r: number; on?: boolean }[] = []; private span = 84; private pack = false; private part = 1;
   constructor(scene: THREE.Scene, private height: (x: number, z: number) => number, private ok: (x: number, z: number) => boolean, blooms?: string[]) {
-    const cv = canvas(384, 384), c = cv.getContext('2d')!, r = rng(blooms ? 77 + blooms.length : 31); c.scale(3, 3);
-    if (blooms) for (let i = 0; i < 17; i++) { const x = 12 + r() * 104, h = 44 + r() * 70, b = (r() - 0.5) * 20, k = blooms[i % blooms.length], R = 6.5 + r() * 4; c.strokeStyle = '#4c7a2c'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x, 128 - h * 0.6, x + b, 128 - h); c.stroke(); c.fillStyle = k; for (let e = 0; e < 5; e++) { c.beginPath(); c.arc(x + b + Math.cos(e * 1.257) * R * 0.62, 128 - h + Math.sin(e * 1.257) * R * 0.62, R * 0.62, 0, 7); c.fill(); } c.fillStyle = k === '#f4f1e6' ? '#f0b51e' : '#3a2a16'; c.beginPath(); c.arc(x + b, 128 - h, R * 0.34, 0, 7); c.fill(); }
-    else for (let i = 0; i < 74; i++) { const x = 8 + r() * 112, h = 40 + r() * 82, b = (r() - 0.5) * 50, w = 0.9 + r() * 1.3; c.fillStyle = `hsl(${78 + r() * 24} ${40 + r() * 14}% ${31 + r() * 27}%)`; c.beginPath(); c.moveTo(x - w, 128); c.quadraticCurveTo(x + b * 0.2 - w, 128 - h * 0.6, x + b, 128 - h); c.quadraticCurveTo(x + b * 0.2 + w, 128 - h * 0.6, x + w, 128); c.fill(); }
-    const m = leafMaterial(leafTexture(cv, blooms ? [120, 90, 60] : [86, 124, 48]), 1.4, false), quads = [0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a)), g = mergeGeometries(quads), nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0);
-    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(k * 3).fill(1), 3));
-    const N = blooms ? 300 : 2600; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
+    const r = rng(blooms ? 77 + blooms.length : 31); let g: THREE.BufferGeometry, m: THREE.Material;
+    if (blooms) { g = bloomTuft(blooms, r); m = leafMaterial(null, 1.2, false); } else {
+      const cv = canvas(384, 384), c = cv.getContext('2d')!; c.scale(3, 3);
+      for (let i = 0; i < 74; i++) { const x = 8 + r() * 112, h = 40 + r() * 82, b = (r() - 0.5) * 50, w = 0.9 + r() * 1.3; c.fillStyle = `hsl(${78 + r() * 24} ${40 + r() * 14}% ${31 + r() * 27}%)`; c.beginPath(); c.moveTo(x - w, 128); c.quadraticCurveTo(x + b * 0.2 - w, 128 - h * 0.6, x + b, 128 - h); c.quadraticCurveTo(x + b * 0.2 + w, 128 - h * 0.6, x + w, 128); c.fill(); }
+      m = leafMaterial(leafTexture(cv, [86, 124, 48]), 1.4, false); g = mergeGeometries([0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a))); const nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(k * 3).fill(1), 3));
+    }
+    this.pack = !!blooms; const N = blooms ? 300 : 2600; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
     for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: 0.55 + r() * 0.75, r: r() * 6 }); this.mesh.setColorAt(i, blooms ? new THREE.Color(0xffffff) : new THREE.Color().setHSL(0.24 + r() * 0.04, 0.32, 0.78 + r() * 0.2)); }
   }
-  thin() { this.mesh.count = Math.floor(this.mesh.count / 2); }
+  thin() { this.part /= 2; if (!this.pack) this.mesh.count = Math.floor(this.mesh.count / 2); }
   update(x: number, z: number) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), p = V(0, 0, 0), s = V(1, 1, 1), L = this.span; let any = false;
+    if (this.pack) { // gullar: faqat ko'rinadiganlari ketma-ket teriladi, bo'sh joylar videokartaga yuborilmaydi
+      let moved = false; for (const e of this.seat) { const ix = Math.round((x - e.x) / L), iz = Math.round((z - e.z) / L); if (ix !== e.ix || iz !== e.iz) { e.ix = ix; e.iz = iz; moved = true; e.on = this.ok(e.x + ix * L, e.z + iz * L); } } if (!moved) return; let n = 0; const list = this.seat.slice(0, Math.floor(this.seat.length * this.part)); for (const e of list) if (e.on) { const wx = e.x + e.ix * L, wz = e.z + e.iz * L; this.mesh.setMatrixAt(n++, m.compose(p.set(wx, this.height(wx, wz), wz), q.setFromAxisAngle(up, e.r), s.setScalar(e.s))); } this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; return;
+    }
     this.seat.forEach((e, i) => { const ix = Math.round((x - e.x) / L), iz = Math.round((z - e.z) / L); if (ix === e.ix && iz === e.iz) return; e.ix = ix; e.iz = iz; any = true; const wx = e.x + ix * L, wz = e.z + iz * L, k = this.ok(wx, wz) ? e.s : 0; this.mesh.setMatrixAt(i, m.compose(p.set(wx, this.height(wx, wz), wz), q.setFromAxisAngle(up, e.r), s.setScalar(k))); });
     if (any) this.mesh.instanceMatrix.needsUpdate = true;
   }

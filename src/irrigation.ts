@@ -26,7 +26,7 @@ function sweep(line: P2[], cut: Cut[], closed = false): THREE.BufferGeometry {
 }
 function sheet(line: P2[], w: number, y: number): THREE.BufferGeometry { const pos: number[] = [], uv: number[] = [], ix: number[] = []; let L = 0; line.forEach(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / d, nz = -(b[0] - a[0]) / d; if (i) L += Math.hypot(x - line[i - 1][0], z - line[i - 1][1]); pos.push(x + nx * w, y, z + nz * w, x - nx * w, y, z - nz * w); uv.push(0, L, w * 2, L); if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; }
 
-const BANK: Cut[] = [[5.2, -0.12, 0x6d9643], [3.7, 1.02, 0xb79c6e], [2.8, 1.04, GREY], [1.5, 0.12, DARK], [-1.5, 0.12, GREY], [-2.8, 1.04, 0xb79c6e], [-3.7, 1.02, 0x6d9643], [-5.2, -0.12, 0]];
+const BANK: Cut[] = [[5.2, -0.12, 0x64843f], [3.7, 1.02, 0xb79c6e], [2.8, 1.04, GREY], [1.5, 0.12, DARK], [-1.5, 0.12, GREY], [-2.8, 1.04, 0xb79c6e], [-3.7, 1.02, 0x64843f], [-5.2, -0.12, 0]];
 const LOTOK: Cut[] = [[0.62, 1.32, GREY], [0.58, 0.98, GREY], [0.34, 0.72, 0xa9aaa2], [-0.34, 0.72, GREY], [-0.58, 0.98, GREY], [-0.62, 1.32, 0xd0d1c9], [-0.5, 1.32, DARK], [-0.46, 1.02, DARK], [-0.26, 0.82, DARK], [0.26, 0.82, DARK], [0.46, 1.02, DARK], [0.5, 1.32, 0xd0d1c9], [0.62, 1.32, 0]];
 
 /** Dalaga suv otadigan joylar: x, y, z, yo'nalish, yoyilishi, otish uzoqligi */
@@ -74,8 +74,9 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
 
   /* Hovuz: kanal oxiridagi suv zaxirasi */
   { const { x, z, w, d } = POND, ring: P2[] = []; for (const [sx, sz, a] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 5; i++) { const t = (a + i / 5) * Math.PI / 2; ring.push([x + sx * (w - 5) + Math.cos(t) * 5, z + sz * (d - 5) + Math.sin(t) * 5]); }
-    still.put(sweep(ring, [[-3.6, -0.1, 0x6d9643], [-1.2, 1.5, 0xb79c6e], [0.4, 1.52, GREY], [2.4, 0.2, GREY], [2.9, 0.1, 0]], true), plain, x, z, false); still.put(sweep(ring, [[3.6, -0.1, 0x6d9643], [1.2, 1.5, 0xb79c6e], [-0.4, 1.52, GREY], [-2.4, 0.2, GREY], [-2.9, 0.1, 0]], true), plain, x, z, false);
-    const g = new THREE.PlaneGeometry(w * 2 - 0.6, d * 2 - 0.6).rotateX(-Math.PI / 2).translate(x, 0.98, z); water.push([metres(g, w * 2, d * 2), calm]); wall(x, z, w + 2.6, d + 2.6); still.add(one([box(1.6, 0.14, 7, 0xa5733f, 0, 1.6, 0), ...[-1, 1].flatMap(s => [-3, 0, 3].map(q => box(0.14, 1.9, 0.14, 0x7a5230, s * 0.7, 0.9, q)))]), x + w - 5, 0, z, Math.PI / 2); }
+    still.put(sweep(ring, [[3.6, -0.1, 0x64843f], [1.2, 1.5, 0xb79c6e], [-0.4, 1.52, GREY], [-2.4, 0.2, GREY], [-2.9, 0.1, 0]], true), plain, x, z, false);
+    const g = new THREE.PlaneGeometry(w * 2 - 0.6, d * 2 - 0.6).rotateX(-Math.PI / 2).translate(x, 0.98, z); water.push([metres(g, w * 2, d * 2), calm]); wall(x, z, w + 2.6, d + 2.6); // Yog'och ko'prikcha: qirg'oqdan boshlanib suv ustiga chiqadi
+    still.add(one([...Array.from({ length: 21 }, (_, i) => box(1.7, 0.07, 0.36, [0xa5733f, 0x98683a, 0xb07d47][i * 7 % 3], 0, 1.63, -4 + i * 0.4)), ...[-1, 1].flatMap(s => [box(0.12, 0.16, 8.3, 0x7a5230, s * 0.62, 1.52, 0), ...[-3.9, -1.2, 1.5].map(q => box(0.16, 2.1, 0.16, 0x6d4829, s * 0.9, 0.95, q)), box(0.18, 0.05, 0.18, 0x8f979c, s * 0.9, 2.02, -3.9)]), box(1.7, 0.1, 0.1, 0x7a5230, 0, 0.75, -3.9)]), x + w - 2.6, 0, z, -Math.PI / 2); }
   for (const [g, m] of water) { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = 1; scene.add(o); }
 
   /* Dala chetidagi suv to'plari va tomorqa purkagichlari */
