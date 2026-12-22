@@ -1,0 +1,149 @@
+// Tasvir sifati: uzoq soyalar, burchaklardagi mayin qorong'ilik, mayda donadorlik, tom cherepitsasi, rang to'yinganligi, osmon va bulutlar.
+// Hammasi three.js ning tayyor materiallariga bitta joydan qo'shiladi, shuning uchun boshqa fayllar oddiy materiallar bilan ishlayveradi.
+import * as THREE from 'three';
+
+/** Qiya qaralgan yo'l va yer rasmining tiniqligi */
+export const ANI = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 6 : 16;
+const REACH = 240, TOP = 330;   // uzoq soya va "tepadan to'silish" kartasi qamrovi (yarim eni, metr)
+const U = {
+  farMap: { value: null as THREE.Texture | null }, farM: { value: new THREE.Matrix4() }, farK: { value: new THREE.Vector4(0, 0.0014, 1 / 2048, 0) }, camW: { value: new THREE.Matrix4() },
+  skyMap: { value: null as THREE.Texture | null }, gritMap: { value: null as THREE.Texture | null }, under: { value: new THREE.Vector4(0, 0, 0, 1) },
+};
+let main: THREE.WebGLRenderer | null = null;
+/** Quyuqroq va tiniqroq rang: ozgina kontrast, to'yinganlik, eng yorug' joylar kuyib ketmaydi */
+export const GRADE = `vec3 grade(vec3 c){ c = max(c, 0.) * (1. + .16 * smoothstep(0., .45, c)); float l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(l), c, 1.05)); vec3 h = max(c - .7, 0.); return min(c, .7) + h / (1. + h * 1.9); }`;
+/** Yoritiladigan har bir materialga umumiy qiymatlarni ulaydi. O'z shaderi bor materiallar buni o'zi chaqiradi */
+export function wire(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, r: THREE.WebGLRenderer) {
+  if (r !== main || !s.fragmentShader.includes('#include <lights_pars_begin>')) return; Object.assign(s.uniforms, U); s.fragmentShader = '#define CRISP\n' + s.fragmentShader;
+}
+const swap = (k: keyof typeof THREE.ShaderChunk, a: string, b: string) => { const t = THREE.ShaderChunk[k]; if (!t.includes(a)) throw new Error(`shader: ${k}`); (THREE.ShaderChunk as Record<string, string>)[k] = t.replace(a, b); };
+export function sharpen(r: THREE.WebGLRenderer) {
+  main = r; THREE.Material.prototype.onBeforeCompile = function (s, q) { wire(s as never, q); };
+  THREE.ShaderChunk.lights_pars_begin += `
+#ifdef CRISP
+uniform highp sampler2DShadow farMap; uniform sampler2D skyMap; uniform highp mat4 farM, camW; uniform vec4 farK, under;
+float farSun(vec3 p, vec2 near) {
+  vec2 o = abs(near - .5); float k = smoothstep(.34, .47, max(o.x, o.y)) * farK.x; if (k < .01) return 1.;
+  vec3 c = (farM * vec4(p, 1.)).xyz; vec2 e = abs(c.xy - .5); float m = max(e.x, e.y); if (m > .497 || c.z > 1.) return 1.; c.z -= farK.y; float t = farK.z * .6;
+  float s = (texture(farMap, c + vec3(-t, t, 0.)) + texture(farMap, c + vec3(t, -t, 0.))) * .5;
+  return mix(1., s, k * (1. - smoothstep(.42, .495, m)));
+}
+${GRADE}
+#endif`;
+  swap('lights_fragment_begin', 'vDirectionalShadowCoord[ i ] ) : 1.0;', 'vDirectionalShadowCoord[ i ] ) : 1.0;\n#ifdef CRISP\ndirectLight.color *= receiveShadow ? farSun( geometryPosition, vDirectionalShadowCoord[ i ].xy ) : 1.0;\n#endif');
+  // Daraxt tagi, devor yoni va traktor osti osmon nurini kamroq oladi
+  THREE.ShaderChunk.aomap_fragment += `
+#ifdef CRISP
+{ vec3 w = (camW * vec4(-vViewPosition, 1.)).xyz; float ny = dot(vec3(camW[0].y, camW[1].y, camW[2].y), normal), ao = 1.;
+  if (ny > .55 && w.y < 4.) { vec2 q = w.xz / ${(TOP * 2).toFixed(1)} + .5; if (all(greaterThan(q, vec2(0.))) && all(lessThan(q, vec2(1.)))) ao -= .56 * smoothstep(0., 1., texture2D(skyMap, q, 2.).r);
+    if (w.y < .75) { vec2 d = w.xz - under.xy; d = abs(vec2(d.x * under.w - d.y * under.z, d.x * under.z + d.y * under.w) - vec2(0., 1.4)) - vec2(.75, 1.9); ao *= 1. - .62 * (1. - smoothstep(-.2, .85, length(max(d, 0.)) + min(max(d.x, d.y), 0.))); } }
+  else if (ny < .4) ao = mix(.62, 1., smoothstep(-.1, 1.5, w.y));
+  reflectedLight.indirectDiffuse *= ao; reflectedLight.directDiffuse *= mix(1., ao, .22); }
+#endif`;
+  THREE.ShaderChunk.tonemapping_fragment += '\n#ifdef CRISP\ngl_FragColor.rgb = grade(gl_FragColor.rgb);\n#endif\n';
+  /* Mayda donadorlik. GRIT — qaysi rasm (r asfalt, g tuproq, b suvoq) va bir metrga nechta takror; HOUSE — qurilish: devor, tom, beton */
+  THREE.ShaderChunk.color_fragment += `
+#if defined(CRISP) && (defined(GRIT) || defined(HOUSE))
+{ vec3 gw = (camW * vec4(-vViewPosition, 1.)).xyz; float gd = length(vViewPosition);
+#ifdef GRIT
+  float g1 = dot(texture2D(gritMap, gw.xz * GRIT.w).rgb, GRIT.xyz), g2 = dot(texture2D(gritMap, gw.zx * GRIT.w * .23 + .37).rgb, GRIT.xyz);
+  diffuseColor.rgb *= mix(1., g1 * 2., .8 * (1. - smoothstep(14., 60., gd))) * mix(1., g2 * 2., .42);
+#else
+  vec3 gn = normalize((camW * vec4(vNormal, 0.)).xyz), ga = abs(gn); vec2 gu = ga.y > .6 ? gw.xz : ga.x > ga.z ? gw.zy : gw.xy; float gf = 1. - smoothstep(30., 95., gd), hue = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+  diffuseColor.rgb *= mix(1., (texture2D(gritMap, gu * .9).b * .65 + texture2D(gritMap, gu * .19 + .3).b * .35) * 2., .5 * gf + .12);
+  if (gn.y > .3 && gn.y < .985 && gw.y > 2. && hue > .1) { // tom: qator-qator cherepitsa
+    vec2 dir = normalize(gn.xz); float run = dot(gw.xz, vec2(-dir.y, dir.x)) / .42, row = gw.y / max(.25, sqrt(1. - gn.y * gn.y)) / .44, line = fract(row), n = floor(row), col = fract(run + mod(n, 2.) * .5), fw = max(fwidth(row), fwidth(run)), k = 1. - smoothstep(.22, .6, fw);
+    float tile = fract(sin(dot(vec2(floor(run + mod(n, 2.) * .5), n), vec2(12.98, 78.2))) * 43758.5); float edge = smoothstep(0., .16, line) * (1. - .35 * smoothstep(.72, 1., line)), rib = .8 + .2 * sin(col * 3.1416);
+    diffuseColor.rgb *= mix(.93, (.62 + .46 * edge) * rib * (.92 + .16 * tile) * 1.08, k); }
+#endif
+}
+#endif`;
+  swap('color_pars_fragment', THREE.ShaderChunk.color_pars_fragment, THREE.ShaderChunk.color_pars_fragment + '\n#if defined(CRISP) && (defined(GRIT) || defined(HOUSE))\nuniform sampler2D gritMap; uniform highp mat4 camW;\n#endif');
+  swap('lights_pars_begin', 'uniform highp mat4 farM, camW;', 'uniform highp mat4 farM;\n#if !defined(GRIT) && !defined(HOUSE)\nuniform highp mat4 camW;\n#endif\n');
+  U.gritMap.value = grit();
+}
+/** Material yuzasiga yaqindan ko'rinadigan donadorlik beradi */
+export function gritty<T extends THREE.Material>(m: T, kind: 'asphalt' | 'dirt' | 'house', per = 0.8): T { m.defines = { ...(m.defines ?? {}), ...(kind === 'house' ? { HOUSE: 1 } : { GRIT: `vec4(${kind === 'asphalt' ? '1.,0.,0.' : '0.,1.,0.'},${per.toFixed(3)})` }) }; return m; }
+
+/* ---------- Donadorlik rasmi ---------- */
+const hash = (x: number, y: number, s: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+/** Chetlari ulanadigan shovqin: f — rasmdagi kataklar soni */
+export function ripple(u: number, v: number, f: number, s = 0): number { const x = u * f, y = v * f, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), w = (n: number) => ((n % f) + f) % f, h = (m: number, n: number) => hash(w(m), w(n), s + f); return (h(i, j) * (1 - p) + h(i + 1, j) * p) * (1 - q) + (h(i, j + 1) * (1 - p) + h(i + 1, j + 1) * p) * q; }
+function finish(t: THREE.DataTexture): THREE.DataTexture { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
+function grit(): THREE.DataTexture {
+  const N = 512, ch = [0, 1, 2].map(() => new Float32Array(N * N)); let q = 5; const r = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
+  /** Yumaloq toshcha: bir yoni yorug', bir yoni soya */
+  const stone = (a: Float32Array, x: number, y: number, R: number, v: number, k: number) => { const e = Math.ceil(R + 1); for (let j = -e; j <= e; j++) for (let i = -e; i <= e; i++) { const d = Math.hypot(i, j * 1.15) / R; if (d > 1.25) continue; const o = ((y + j + N) % N) * N + (x + i + N) % N; if (d > 1) a[o] += (0.32 - a[o]) * k * 0.5; else a[o] += (v + (-i - j) / R * 0.11 - a[o]) * k * Math.min(1, (1.15 - d) * 3); } };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = y * N + x, u = x / N, v = y / N, h = hash(x, y, 9); ch[0][o] = 0.47 + (h - 0.5) * 0.2; ch[1][o] = 0.48 + (h - 0.5) * 0.13 + (ripple(u, v, 24, 3) - 0.5) * 0.16; ch[2][o] = 0.5 + (h - 0.5) * 0.09 + (ripple(u, v, 40, 5) - 0.5) * 0.16 + (ripple(u, v, 12, 6) - 0.5) * 0.14; }
+  for (let i = 0; i < 9000; i++) stone(ch[0], Math.floor(r() * N), Math.floor(r() * N), 1.4 + r() * r() * 3.4, 0.4 + r() * 0.3, 0.75);
+  for (let i = 0; i < 2600; i++) stone(ch[1], Math.floor(r() * N), Math.floor(r() * N), 1.2 + r() * r() * r() * 8, 0.42 + r() * 0.26, 0.8);
+  const px = new Uint8Array(N * N * 4); for (let k = 0; k < 3; k++) { let m = 0; for (const v of ch[k]) m += v; m /= N * N; for (let o = 0; o < N * N; o++) px[o * 4 + k] = Math.max(0, Math.min(255, ch[k][o] / m * 127.5)); } for (let o = 0; o < N * N; o++) px[o * 4 + 3] = 255;
+  return finish(new THREE.DataTexture(px, N, N));
+}
+
+/* ---------- Uzoq soyalar ---------- */
+/** Traktor atrofidagi soya aniq xaritada, undan naridagi hamma daraxt va uyning soyasi shu katta xaritada. U bir necha soniyada bir yangilanadi */
+export class FarShade {
+  private rt: THREE.WebGLRenderTarget; private cam = new THREE.OrthographicCamera(-REACH, REACH, REACH, -REACH, 10, 760); private scene = new THREE.Scene(); private wait = 0; private at = new THREE.Vector2(1e9, 0); private dir = new THREE.Vector3(); sun = { value: new THREE.Vector3(0, 1, 0) };
+  constructor(private r: THREE.WebGLRenderer, solid: THREE.Mesh[], trees: (sun: { value: THREE.Vector3 }) => THREE.Object3D[], tops: () => THREE.Object3D[], size: number) {
+    this.rt = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }); const d = this.rt.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.magFilter = d.minFilter = THREE.LinearFilter; U.farMap.value = d; U.farK.value.set(1, 1.1 / 750, 1 / size, 0);
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); for (const o of solid) { const m = new THREE.Mesh(o.geometry, mat); m.matrixAutoUpdate = false; this.scene.add(m); }
+    // Tepadan qaralganda nima osmonni to'sadi: bir marta chiziladi
+    const N = 1024, up = new THREE.WebGLRenderTarget(N, N, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), eye = new THREE.OrthographicCamera(-TOP, TOP, TOP, -TOP, 1, 400), over = tops(); this.scene.add(...over);
+    eye.position.set(0, 300, 0); eye.up.set(0, 0, 1); eye.lookAt(0, 0, 0); eye.updateMatrixWorld(); eye.projectionMatrix.elements[0] *= -1; eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert(); r.setRenderTarget(up); r.setClearColor(0, 1); r.clear(); r.render(this.scene, eye); r.setRenderTarget(null); U.skyMap.value = up.texture; this.scene.remove(...over);
+    this.scene.add(...trees(this.sun));
+  }
+  /** x, z — traktor joyi, dir — quyosh tomonga yo'nalish */
+  step(dt: number, x: number, z: number, dir: THREE.Vector3) {
+    this.wait -= dt; const moved = Math.hypot(this.at.x - x, this.at.y - z); if (moved < 45 && (this.wait > 0 || this.dir.dot(dir) > 0.99995)) return;
+    this.wait = 2.6; this.at.set(x, z); this.dir.copy(dir); this.sun.value.copy(dir); const c = this.cam; c.position.set(x + dir.x * 380, dir.y * 380, z + dir.z * 380); c.lookAt(x, 0, z); c.updateMatrixWorld();
+    const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, c); r.setRenderTarget(old);
+    this.m.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+  }
+  /** Keyingi kadrda majburan yangilanadi */
+  reset() { this.at.x = 1e9; }
+  private m = new THREE.Matrix4();
+  /** Har kadr chizishdan oldin: kamera va traktor joyi */
+  frame(cam: THREE.Camera, x: number, z: number, a: number) { cam.updateMatrixWorld(); U.camW.value.copy(cam.matrixWorld); U.farM.value.multiplyMatrices(this.m, cam.matrixWorld); U.under.value.set(x, z, Math.sin(a), Math.cos(a)); }
+}
+const hold = new THREE.Vector3(0, 1, 0); let due = 0;
+/** d — quyosh tomonga yo'nalish. Yaqin soya qutisini nuqtalar to'riga "yopishtiradi": traktor yurganda soya chetlari titramaydi */
+export function steady(sun: THREE.DirectionalLight, half: number, d: THREE.Vector3, dt: number) {
+  const T = sun.target.position; if ((due -= dt) < 0 || hold.dot(d) < 0.995) { due = 0.4; hold.copy(d); }
+  const R = new THREE.Vector3(0, 1, 0).cross(hold).normalize(), V = new THREE.Vector3().crossVectors(hold, R), px = half * 2 / sun.shadow.mapSize.x, u = T.dot(R), v = T.dot(V); T.addScaledVector(R, Math.round(u / px) * px - u).addScaledVector(V, Math.round(v / px) * px - v); sun.position.copy(T).addScaledVector(hold, 130);
+}
+
+/* ---------- Osmon ---------- */
+function puffs(): THREE.DataTexture {
+  const N = 256, px = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, o = (y * N + x) * 4; let a = 0, b = 0, w = 0.5; for (const f of [4, 8, 16, 32, 64]) { a += w * ripple(u, v, f, 2); b += w * (1 - Math.abs(ripple(u, v, f * 2, 7) * 2 - 1)); w *= 0.5; } px[o] = a * 255; px[o + 1] = b * 255; px[o + 3] = 255; } return finish(new THREE.DataTexture(px, N, N));
+}
+export function skyDome(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+  const o = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 20), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: new THREE.Color() }, k: { value: new THREE.Vector4(0, 0, 0, 1) }, puff: { value: puffs() } },
+    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    // k: vaqt, bulutlik, tun, bulut yorug'ligi
+    fragmentShader: `uniform vec3 top, low, sun, glow; uniform vec4 k; uniform sampler2D puff; varying vec3 p;
+      float dens(vec2 q){ vec2 a = texture2D(puff, q).rg, b = texture2D(puff, q * 3.1 + vec2(k.x * .0011, .3)).rg; return a.r * .72 + b.r * .2 + a.g * .13 + b.g * .1; }
+      void main(){ vec3 d = normalize(p); float y = max(d.y, 0.); vec3 c = mix(low, top, smoothstep(0., .5, y)); c = mix(c, top * .8, smoothstep(.35, 1., y));
+        float s = max(dot(d, sun), 0.); c += glow * (pow(s, 900.) * 6. + pow(s, 60.) * .34 + pow(s, 7.) * .12) * (1. - k.y * .85);
+        if (y > .015) { vec2 q = d.xz / (y + .16) * .17 + vec2(k.x * .00042, k.x * .00016); float cut = mix(.6, .36, k.y), n = dens(q), a = smoothstep(cut, cut + .13, n) * smoothstep(.02, .16, y);
+          float lit = clamp(.62 + (n - dens(q + sun.xz * .018)) * 5.2, 0., 1.); vec3 w = mix(mix(top, low, .55) * .82, vec3(1.) + glow * .12, lit) * k.w; c = mix(c, w, a * .94); }
+        gl_FragColor = vec4(c, 1.);
+        #include <colorspace_fragment>
+      }`,
+  })); o.renderOrder = -1; o.frustumCulled = false; return o;
+}
+
+/* ---------- Yaltiroq bo'yoq va oyna uchun aks ---------- */
+/** Kichkina "atrof": osmon, tog' chizig'i, yer va quyosh dog'i. Traktor bo'yog'ida shu aks etadi */
+export function reflection(r: THREE.WebGLRenderer): THREE.Texture {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const c = cv.getContext('2d')!, g = c.createLinearGradient(0, 0, 0, 256); for (const [at, col] of [[0, '#2f6fb5'], [0.3, '#7fb8e6'], [0.45, '#d8eaf4'], [0.5, '#eef4f4'], [0.505, '#5d7a45'], [0.56, '#6f8f4a'], [0.75, '#55703a'], [1, '#3a4a2a']] as [number, string][]) g.addColorStop(at, col); c.fillStyle = g; c.fillRect(0, 0, 512, 256);
+  c.fillStyle = '#7f8a8c'; c.beginPath(); c.moveTo(0, 130); for (let x = 0; x <= 512; x += 8) c.lineTo(x, 116 - 13 * ripple(x / 512, 0.3, 9, 4) - 6 * ripple(x / 512, 0.7, 26, 5)); c.lineTo(512, 130); c.fill(); c.fillStyle = '#40602f'; for (let x = 0; x < 512; x += 7) c.fillRect(x, 121 - 6 * hash(x, 1, 2), 6, 9);
+  c.fillStyle = '#ffffff'; for (const [x, y, R] of [[150, 58, 26], [186, 66, 20], [330, 44, 30], [372, 56, 22], [20, 40, 20]]) { c.globalAlpha = 0.75; c.beginPath(); c.ellipse(x, y, R * 1.7, R * 0.55, 0, 0, 7); c.fill(); } c.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(r), out = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose(); return out;
+}
+/** Bo'yalgan metall, xrom, plastmassa: rangi avvalgidek, ustida haqiqiy yaltirash */
+export function shiny(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = (s, r) => { wire(s as never, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')); }; m.customProgramCacheKey = () => 'yaltiroq' + (r188(m) ? 'c' : ''); return m;
+}
+const r188 = (m: THREE.Material) => (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial === true;

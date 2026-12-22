@@ -4,6 +4,7 @@ import { PENS, POLES_EW, POLES_NS, FIELDS, MARKET, STORAGE, VALLEY, riverX } fro
 import { cellPos } from './farm';
 import { buildGarages } from './garage';
 import { buildIrrigation } from './irrigation';
+import { ANI, gritty } from './look';
 import { metres, waterMaterial } from './water';
 import { craggy } from './relief';
 import { BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
@@ -61,12 +62,14 @@ export function rideY(x: number, z: number): number {
 
 /* ---------- To'siqlar: tana — aylana, bino — burilgan to'rtburchak ---------- */
 export interface Post { x: number; z: number; r: number }
-interface Wall { x: number; z: number; w: number; d: number; c: number; s: number; R: number; low: boolean }
+export interface Wall { x: number; z: number; w: number; d: number; c: number; s: number; R: number; low: boolean }
 const cells = new Map<string, Post[]>(), walls: Wall[] = [], posts: Post[] = [], CS = 10;
 export function addPost(x: number, z: number, r: number) { const p = { x, z, r }, k = `${Math.floor(x / CS)},${Math.floor(z / CS)}`, l = cells.get(k); posts.push(p); if (l) l.push(p); else cells.set(k, [p]); }
 /** w, d — yarim o'lchamlar */
 /** low — panjara: traktorni to'xtatadi, arava qanoti ustidan o'tadi */
-export const addWall = (x: number, z: number, w: number, d: number, rot = 0, low = false) => { walls.push({ low, x, z, w, d, c: Math.cos(rot), s: Math.sin(rot), R: Math.hypot(w, d) }); };
+export const addWall = (x: number, z: number, w: number, d: number, rot = 0, low = false): Wall => { const o = { low, x, z, w, d, c: Math.cos(rot), s: Math.sin(rot), R: Math.hypot(w, d) }; walls.push(o); return o; };
+/** Yuradigan to'siq (avtobus) */
+export const moveWall = (o: Wall, x: number, z: number, rot: number) => { o.x = x; o.z = z; o.c = Math.cos(rot); o.s = Math.sin(rot); };
 export function hitAt(x: number, z: number, r: number, high = false): Hit | null {
   let best: Hit | null = null;
   const i = Math.floor(x / CS), j = Math.floor(z / CS);
@@ -94,13 +97,12 @@ export function allowedAt(x: number, z: number): boolean {
 
 /** Yer 160 metrlik bo'laklarga bo'lib quriladi: yaqin joylar mayda to'rda, uzoq tog'lar yirik to'rda, ko'rinmagani umuman chizilmaydi */
 function terrain(scene: THREE.Scene) {
-  const grain = canvasTex(256, 256, k => { k.fillStyle = '#e9e9e4'; k.fillRect(0, 0, 256, 256); const q = rng(17); for (let i = 0; i < 2600; i++) { const v = 205 + q() * 50; k.strokeStyle = `rgb(${v},${v},${v - 12})`; k.lineWidth = 1 + q() * 1.4; const x = q() * 256, y = q() * 256; k.beginPath(); k.moveTo(x, y); k.lineTo(x + (q() - 0.5) * 9, y + (q() - 0.5) * 9); k.stroke(); } });
-  const mat = craggy(new THREE.MeshLambertMaterial({ vertexColors: true, map: grain })), P = 32, c = new THREE.Color(), t = new THREE.Color(), rock = new THREE.Color(0x6f6860), W = SEG + 1, H = (i: number, j: number) => grid[Math.max(0, Math.min(SEG, j)) * W + Math.max(0, Math.min(SEG, i))];
+  const mat = craggy(new THREE.MeshLambertMaterial({ vertexColors: true })), P = 32, c = new THREE.Color(), t = new THREE.Color(), rock = new THREE.Color(0x6f6860), W = SEG + 1, H = (i: number, j: number) => grid[Math.max(0, Math.min(SEG, j)) * W + Math.max(0, Math.min(SEG, i))];
   for (let cj = 0; cj < SEG; cj += P) for (let ci = 0; ci < SEG; ci += P) {
     const w = Math.min(P, SEG - ci), h = Math.min(P, SEG - cj), mx = (ci + w / 2) * STEP - SIZE / 2, mz = (cj + h / 2) * STEP - SIZE / 2, far = Math.hypot(mx, mz), q = w < P || h < P ? 1 : far > VALLEY + 260 ? 4 : far > VALLEY + 130 ? 2 : 1, nx = w / q, nz = h / q, pos: number[] = [], nor: number[] = [], col: number[] = [], uv: number[] = [], ix: number[] = [];
     const vert = (i: number, j: number, drop: number) => {
       const x = i * STEP - SIZE / 2, z = j * STEP - SIZE / 2, y = H(i, j), dx = (H(i - 1, j) - H(i + 1, j)) / (2 * STEP), dz = (H(i, j - 1) - H(i, j + 1)) / (2 * STEP), L = Math.hypot(dx, 1, dz), flat = 1 / L, n = noise(x / 14, z / 14); pos.push(x, y - drop, z); nor.push(dx / L, flat, dz / L); uv.push(x / 9, z / 9);
-      c.set(0x7fb04a).lerp(t.set(0x5d9440), n); c.lerp(t.set(0xb5b860), Math.max(0, noise(x / 55 + 9, z / 55) - 0.55) * 1.3); c.lerp(t.set(0x4f8a3a), Math.max(0, noise(x / 38 + 31, z / 38) - 0.6) * 0.9);
+      c.set(0x87a45b).lerp(t.set(0x698e50), n); c.lerp(t.set(0xb0a868), Math.max(0, noise(x / 55 + 9, z / 55) - 0.55) * 1.3); c.lerp(t.set(0x56823f), Math.max(0, noise(x / 38 + 31, z / 38) - 0.6) * 0.9);
       if (y < -0.7) c.set(0xb9a272); if (y > 6) c.lerp(t.set(0x4f7d3c), smooth(6, 20, y)); if (y > 8) c.lerp(t.set(0x8a7f74).lerp(rock, n), Math.max(smooth(0.86, 0.66, flat), smooth(34, 58, y))); if (y > 50) c.lerp(t.set(0xf7fbff), smooth(58, 78, y + n * 14)); col.push(c.r, c.g, c.b);
     };
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) vert(ci + i * q, cj + j * q, 0);
@@ -131,7 +133,7 @@ function strip(scene: THREE.Scene, points: [number, number][], width: number, y:
 }
 function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANI;
   return t;
 }
 let earth: THREE.Material;
@@ -140,18 +142,21 @@ function roads(scene: THREE.Scene) {
   const opt = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
   soft = buildStreets(scene, (x, z, w, d) => addWall(x, z, w, d), addPost, mesh);
   // Tuproq yo'l va maydonchalar
-  const soilTone = (c: CanvasRenderingContext2D, w: number, h: number) => { c.fillStyle = '#bfa377'; c.fillRect(0, 0, w, h); const q = rng(9); for (let i = 0; i < 2400; i++) { const v = q(); c.fillStyle = v < 0.42 ? '#ab8f61' : v < 0.85 ? '#cfb78c' : '#947b52'; c.fillRect(q() * w, q() * h, 1 + q() * 3, 1 + q() * 3); } };
-  const dirt = canvasTex(256, 256, c => soilTone(c, 256, 256)), dm = new THREE.MeshLambertMaterial({ map: dirt, ...opt });
+  const soilTone = (c: CanvasRenderingContext2D, w: number, h: number) => { c.fillStyle = '#bfa377'; c.fillRect(0, 0, w, h); const q = rng(9); for (let i = 0; i < 60; i++) { const x = q() * w, y = q() * h, R = w * (0.04 + q() * 0.14), g = c.createRadialGradient(x, y, 0, x, y, R), k = q() < 0.5 ? '120,96,62' : '226,206,168'; g.addColorStop(0, `rgba(${k},.2)`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; for (const a of [0, -w, w]) for (const b of [0, -h, h]) { c.save(); c.translate(a, b); c.fillRect(x - R, y - R, R * 2, R * 2); c.restore(); } } for (let i = 0; i < 9000; i++) { const v = q(), s = w / 1024; c.fillStyle = v < 0.42 ? '#ab8f6199' : v < 0.85 ? '#cfb78c99' : '#947b52aa'; c.fillRect(q() * w, q() * h, (1 + q() * 4) * s, (1 + q() * 4) * s); } };
+  const dirt = canvasTex(1024, 1024, c => soilTone(c, 1024, 1024)), dm = gritty(new THREE.MeshLambertMaterial({ map: dirt, ...opt }), 'dirt', 0.5);
   // Dala yo'li: ikki g'ildirak izi, o'rtasida o't, chetlari notekis
-  const track = canvasTex(256, 256, c => {
-    soilTone(c, 256, 256); const q = rng(19); for (const x of [78, 178]) { const g = c.createLinearGradient(x - 24, 0, x + 24, 0); g.addColorStop(0, '#7d653f00'); g.addColorStop(0.5, '#7d653f8c'); g.addColorStop(1, '#7d653f00'); c.fillStyle = g; c.fillRect(x - 24, 0, 48, 256); }
-    for (let i = 0; i < 620; i++) { c.strokeStyle = `hsl(${76 + q() * 22} ${38 + q() * 14}% ${32 + q() * 18}%)`; c.lineWidth = 1.4; const x = 128 + (q() + q() - 1) * 26, y = q() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (q() - 0.5) * 7, y - 3 - q() * 6); c.stroke(); }
-    c.globalCompositeOperation = 'destination-out'; for (let y = 0; y < 256; y += 2) for (const e of [0, 1]) { const w = 13 + Math.sin(y / 256 * 6.283 * 2 + e * 2) * 6 + q() * 9; for (let k = 0; k < w + 12; k += 2) { c.fillStyle = `rgba(0,0,0,${k < w ? 1 : q() * 0.8})`; c.fillRect(e ? 254 - k : k, y, 2, 2); } }
-  }), tm = new THREE.MeshLambertMaterial({ map: track, transparent: true, depthWrite: false, ...opt });
+  const track = canvasTex(1024, 1024, c => {
+    soilTone(c, 1024, 1024); c.scale(4, 4); const q = rng(19); for (const x of [78, 178]) { const g = c.createLinearGradient(x - 24, 0, x + 24, 0); g.addColorStop(0, '#7d653f00'); g.addColorStop(0.5, '#7d653f8c'); g.addColorStop(1, '#7d653f00'); c.fillStyle = g; c.fillRect(x - 24, 0, 48, 256); }
+    for (let i = 0; i < 2600; i++) { c.strokeStyle = `hsl(${76 + q() * 22} ${38 + q() * 14}% ${32 + q() * 18}%)`; c.lineWidth = 0.35 + q() * 0.5; const x = 128 + (q() + q() - 1) * 27, y = q() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (q() - 0.5) * 6, y - 2 - q() * 5); c.stroke(); }
+    c.globalCompositeOperation = 'destination-out'; for (let y = 0; y < 256; y++) for (const e of [0, 1]) { const w = 13 + Math.sin(y / 256 * 6.283 * 2 + e * 2) * 6 + Math.sin(y / 256 * 6.283 * 9 + e) * 2 + q() * 5; c.fillStyle = '#000'; c.fillRect(e ? 256 - w : 0, y, w, 1); for (let k = 0; k < 14; k++) { c.fillStyle = `rgba(0,0,0,${q()})`; const X = w + q() * q() * 13; c.fillRect(e ? 255 - X : X, y + q(), 0.4 + q() * 1.1, 0.4 + q()); } }
+  }), tm = gritty(new THREE.MeshLambertMaterial({ map: track, transparent: true, depthWrite: false, ...opt }), 'dirt', 0.5);
   const lane = (pts: [number, number][], half: number) => { const L: [number, number][] = []; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let k = i > 1 ? 1 : 0; k <= n; k++) L.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } strip(scene, L, half + 0.35, 0.05, tm, 7).renderOrder = 1; };
 for (const t of TRACKS) lane(t.pts, t.half);
   earth = dm;
   const pad = (x: number, z: number, w: number, h: number) => { const g = new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 7, u.getY(i) * h / 7); const m = new THREE.Mesh(g, dm); m.position.set(x, 0.045, z); m.receiveShadow = true; scene.add(m); };
+  // Maydoncha chetlari o'tga notekis singib ketadi
+  const hem = canvasTex(256, 1024, c => { soilTone(c, 256, 1024); const q = rng(23); c.globalCompositeOperation = 'destination-out'; for (let y = 0; y < 1024; y += 2) { const w = 88 + Math.sin(y / 1024 * 6.283 * 3) * 34 + Math.sin(y / 1024 * 6.283 * 8 + 1) * 20 + q() * 18; c.fillStyle = '#000'; c.fillRect(w + 46, y, 256, 2); for (let k = 0; k < 26; k++) { c.fillStyle = `rgba(0,0,0,${0.3 + q() * 0.7})`; const g = q(); c.fillRect(w - 20 + g * 70, y + q() * 2, 1 + g * 4, 1 + q() * 2.5); } } }), hm = gritty(new THREE.MeshLambertMaterial({ map: hem, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'dirt', 0.5);
+  for (const [a, b, c, d] of PADS) { const e = 1.7, side = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number) => { const L = Math.hypot(x1 - x0, z1 - z0) / 7, g = new THREE.BufferGeometry(), y = 0.04; g.setAttribute('position', new THREE.Float32BufferAttribute([x0, y, z0, x1, y, z1, x1 + nx * e, y, z1 + nz * e, x0 + nx * e, y, z0 + nz * e], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, L, 1, L, 1, 0], 2)); const up = (x1 - x0) * nz - (z1 - z0) * nx > 0; g.setIndex(up ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]); const m = new THREE.Mesh(g, hm); m.receiveShadow = true; m.renderOrder = 1; scene.add(m); }; side(a, b, c, b, 0, -1); side(a, d, c, d, 0, 1); side(a, b, a, d, -1, 0); side(c, b, c, d, 1, 0); }
   for (const [a, b, c, d] of PADS) pad((a + c) / 2, (b + d) / 2, c - a, d - b);
 }
 

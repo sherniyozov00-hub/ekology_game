@@ -1,5 +1,6 @@
 // Qo'yxona va otxona: binolar, qo'ra, oxur, pichan g'aramlari va tirik hayvonlar.
 import * as THREE from 'three';
+import { wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELDS, PENS, type Beast, type CropId } from './config';
 import type { Goods } from './actors';
@@ -48,7 +49,7 @@ interface Animal { x: number; z: number; a: number; tx: number; tz: number; v: n
 /** Oyoq va bo'yinni protsessor emas, videokarta qimirlatadi: hamma hayvon bitta chizishda chiqadi */
 function alive(base: THREE.Material, L: Look, phong: boolean) {
   void base; const m = phong ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 42, specular: 0x3a3a3a }) : new THREE.MeshLambertMaterial({ vertexColors: true });
-  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+  m.onBeforeCompile = (s, r) => { wire(s as never, r); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 pose; vec3 bend(vec3 p, out float na){ na = 0.;
  if (p.y < ${L.hip.toFixed(2)}) { float k = smoothstep(${L.hip.toFixed(2)}, ${(L.hip - L.soft).toFixed(2)}, p.y); if (p.z > -${(L.hip * 1.1).toFixed(2)}) { float s = pose.x + ((p.z > 0.) == (p.x > 0.) ? 0. : 3.1416), w = sin(s) * pose.y * k, h = ${L.hip.toFixed(2)} - p.y; p.z += sin(w) * h; p.y += h * (1. - cos(w)) + max(0., cos(s)) * pose.y * .16 * k; } }
  float nk = smoothstep(0., .42, (p.z - ${L.neck[1].toFixed(2)}) + (p.y - ${L.neck[0].toFixed(2)}) * .45) * step(${(L.neck[0] - 0.45).toFixed(2)}, p.y); if (nk > 0.) { float w = pose.z * nk, y = p.y - ${L.neck[0].toFixed(2)}, z = p.z - ${L.neck[1].toFixed(2)}; na = w; p.y = ${L.neck[0].toFixed(2)} + y * cos(w) - z * sin(w); p.z = ${L.neck[1].toFixed(2)} + y * sin(w) + z * cos(w); }

@@ -1,6 +1,7 @@
 // Dala tuprog'i: rang va balandlik kartasi. Har bir vosita yurgan yo'li bo'ylab o'z izini shu kartaga chizadi,
 // shuning uchun shudgor haqiqatan ko'tarilib-tushgan, borona izi mayda, g'ildirak izi botgan bo'ladi.
 import * as THREE from 'three';
+import { ANI, gritty, wire } from './look';
 import type { FieldDef } from './config';
 
 export type Look = 'stubble' | 'till' | 'ridge' | 'plow' | 'grass' | 'dug' | 'mown' | 'seed' | 'tyre' | 'wild' | 'flat';
@@ -58,21 +59,21 @@ const brush = (l: Look): Brush => (kit[l] ??= l === 'tyre' ? tyre() : MAKE[l]())
 /** Yaqindan qaralganda ko'rinadigan mayda kesakchalar: hamma dalaga bitta, 1,4 metrda takrorlanadi */
 let fineTex: THREE.CanvasTexture | undefined;
 function fine(): THREE.CanvasTexture {
-  if (fineTex) return fineTex; const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d')!; c.fillStyle = 'rgb(122,122,122)'; c.fillRect(0, 0, n, n); let q = 11; const r = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
-  for (let i = 0; i < 1500; i++) { const x = r() * n, y = r() * n, R = 1.2 + r() * r() * 6.5, v = 100 + r() * 62; for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { if (x + dx < -9 || x + dx > n + 9 || y + dy < -9 || y + dy > n + 9) continue; c.fillStyle = 'rgba(52,52,52,.55)'; c.beginPath(); c.ellipse(x + dx + R * 0.3, y + dy + R * 0.35, R, R * 0.8, 0, 0, 7); c.fill(); c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.ellipse(x + dx, y + dy, R * 0.9, R * 0.7, r() * 3, 0, 7); c.fill(); } }
-  fineTex = new THREE.CanvasTexture(cv); fineTex.wrapS = fineTex.wrapT = THREE.RepeatWrapping; fineTex.anisotropy = 8; return fineTex;
+  if (fineTex) return fineTex; const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n * 3; const c = cv.getContext('2d')!; c.scale(3, 3); c.fillStyle = 'rgb(122,122,122)'; c.fillRect(0, 0, n, n); let q = 11; const r = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
+  for (let i = 0; i < 3200; i++) { const x = r() * n, y = r() * n, R = 0.6 + r() * r() * 6.5, v = 100 + r() * 62; for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { if (x + dx < -9 || x + dx > n + 9 || y + dy < -9 || y + dy > n + 9) continue; c.fillStyle = 'rgba(52,52,52,.55)'; c.beginPath(); c.ellipse(x + dx + R * 0.3, y + dy + R * 0.35, R, R * 0.8, 0, 0, 7); c.fill(); c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.ellipse(x + dx, y + dy, R * 0.9, R * 0.7, r() * 3, 0, 7); c.fill(); } }
+  fineTex = new THREE.CanvasTexture(cv); fineTex.wrapS = fineTex.wrapT = THREE.RepeatWrapping; fineTex.anisotropy = ANI; return fineTex;
 }
 /** Hali olinmagan yer: begona o't bosgan */
-export function wildMaterial(): THREE.Material { const t = new THREE.CanvasTexture(brush('wild').color); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3.75); t.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); }
+export function wildMaterial(): THREE.Material { const t = new THREE.CanvasTexture(brush('wild').color); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3.75); t.anisotropy = ANI; return gritty(new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'dirt', 0.5); }
 type Ctx = CanvasRenderingContext2D;
 export class SoilMap {
   private c: Ctx; private t: Ctx; private map: THREE.CanvasTexture; private tall: THREE.CanvasTexture; private pat = new Map<string, CanvasPattern>(); private dirty = false; private wait = 0; mat: THREE.MeshLambertMaterial;
   /** S — rang kartasida bir metrga nechta nuqta, H — balandlikda */
   constructor(private d: FieldDef, S = 24, H = 16) {
     const ctx = (s: number) => { const v = document.createElement('canvas'); v.width = d.w * s; v.height = d.h * s; const k = v.getContext('2d')!; k.setTransform(s, 0, 0, s, -d.x * s, -d.z * s); return k; }; this.c = ctx(S); this.t = ctx(H);
-    this.map = new THREE.CanvasTexture(this.c.canvas); this.map.colorSpace = THREE.SRGBColorSpace; this.map.anisotropy = 8; this.tall = new THREE.CanvasTexture(this.t.canvas); this.tall.anisotropy = 4;
+    this.map = new THREE.CanvasTexture(this.c.canvas); this.map.colorSpace = THREE.SRGBColorSpace; this.map.anisotropy = ANI; this.tall = new THREE.CanvasTexture(this.t.canvas); this.tall.anisotropy = 4;
     const m = this.mat = new THREE.MeshLambertMaterial({ map: this.map, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), u = { tallMap: { value: this.tall }, tallK: { value: new THREE.Vector4(d.w, d.h, TALL, 1 / H) }, fineMap: { value: fine() } };
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
+    m.onBeforeCompile = (s, r) => { wire(s as never, r); Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D tallMap; uniform vec4 tallK; varying vec2 vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall = uv; { vec2 e = min(uv, 1. - uv) * tallK.xy; transformed.y += texture2D(tallMap, uv).r * tallK.z * smoothstep(0., .3, min(e.x, e.y)); }');
       // Normal balandlik kartasining o'zidan olinadi: yaqin va uzoqdan bir xil relyef
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tallMap, fineMap; uniform vec4 tallK; varying vec2 vTall;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(1., texture2D(fineMap, vTall * tallK.xy / 1.4).r * 2.1, .75);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 q = tallK.w / tallK.xy; float hx = texture2D(tallMap, vTall + vec2(q.x, 0.)).r - texture2D(tallMap, vTall - vec2(q.x, 0.)).r, hz = texture2D(tallMap, vTall - vec2(0., q.y)).r - texture2D(tallMap, vTall + vec2(0., q.y)).r; vec3 g = normalize(vec3(-hx * tallK.z, tallK.w * 1.25, -hz * tallK.z)); normal = normalize((viewMatrix * vec4(g, 0.)).xyz); }');

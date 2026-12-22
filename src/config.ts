@@ -117,5 +117,5 @@ export const UPS: Record<UpId, { name: string; price: number; about: string }> =
 };
 export const PAINTS = [0x0f9aa0, 0xc8321f, 0x2460b8, 0xe8811a, 0xe9b41c, 0x414a53, 0x9dbe23];
 /** Simyog'ochlar: yo'l kirishlarini to'smasligi uchun ba'zilari surilgan */
-export const POLES_EW = [-390, -360, -330, -300, -270, -232, -200, -172, -146, -108, -84, -56, -28, 30, 68, 98, 122, 180, 210, 240, 282, 312, 342, 372], POLES_NS = [-390, -360, -330, -300, -270, -246, -212, -180, -162, -134, -104, -78, -44, 30, 60, 90, 124, 152, 180, 208, 250, 280, 310, 340, 370];
+export const POLES_EW = [-390, -360, -330, -300, -270, -232, -200, -172, -146, -108, -84, -56, -28, 30, 68, 98, 122, 180, 210, 240, 282, 312, 342, 372], POLES_NS = [-390, -360, -330, -300, -270, -246, -212, -180, -162, -134, -104, -78, -44, 53, 90, 124, 152, 180, 208, 250, 280, 310, 340, 370];
 export const riverX = (z: number) => 150 + Math.sin(z / 60) * 10;

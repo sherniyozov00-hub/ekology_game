@@ -6,7 +6,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t, step = (a: num
 const C = (h: number) => new THREE.Color(h);
 const SUN = [C(0xfff0cf), C(0xff9648), C(0x9fb9ec)], HEMI = [C(0xdff1ff), C(0xf3cfb0), C(0x7d9be0)], GROUND = [C(0x8a9a5a), C(0x84795a), C(0x39445a)];
 const LOW = [C(0xd8d6c4), C(0xc4e4f4), C(0xf2b486), C(0x24365e), C(0x9fabb2)], TOP = [C(0x8fb2c4), C(0x3f9be0), C(0x6f86b8), C(0x0b1533), C(0x78868f)];
-export interface Lights { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; fog: THREE.Fog; sky: THREE.ShaderMaterial; cloud: THREE.MeshLambertMaterial; leaf: THREE.Color; lamp: THREE.SpotLight; wet: THREE.MeshLambertMaterial[]; pools: THREE.Material & { opacity: number } }
+export interface Lights { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; fog: THREE.Fog; sky: THREE.ShaderMaterial; leaf: THREE.Color; lamp: THREE.SpotLight; wet: THREE.MeshLambertMaterial[]; pools: THREE.Material & { opacity: number } }
 export class Weather {
   /** 0 — tong, 0.4 — tush, 0.8 — kun botishi, undan keyin tun */
   time = 0.15; rain = 0; gloom = 0; night = 0; dusk = 0; cast: 'clear' | 'rain' = 'clear';
@@ -49,22 +49,24 @@ export class Weather {
   }
   /** Yorug'lik va ranglar. eco — tabiat holati 0…1, roof — tom ostida */
   apply(eye: THREE.Vector3, x: number, z: number, tx: number, tz: number, eco: number, roof: number, dt: number) {
-    const { sun, hemi, fog, sky, cloud, leaf, lamp, wet, pools } = this.L, lit = this.time < SPLIT, a = (lit ? this.time / SPLIT : (this.time - SPLIT) / (1 - SPLIT)) * Math.PI, el = Math.sin(a), day = lit ? step(0, 0.3, el) : 0, gl = this.gloom;
+    const { sun, hemi, fog, sky, leaf, lamp, wet, pools } = this.L, lit = this.time < SPLIT, a = (lit ? this.time / SPLIT : (this.time - SPLIT) / (1 - SPLIT)) * Math.PI, el = Math.sin(a), day = lit ? step(0, 0.3, el) : 0, gl = this.gloom;
     this.night = lit ? 1 - step(-0.02, 0.2, el) : 1; const n = this.night, warm = this.dusk = lit ? 1 - step(0.16, 0.6, el) : step(0.25, 0, el) * 0.5, blitz = this.flash > 0 && (this.flash > 0.72 || this.flash < 0.45) ? this.flash : 0;
-    sun.color.copy(SUN[0]).lerp(SUN[1], warm); if (!lit) sun.color.copy(SUN[2]); const rise = step(0, 0.16, el); sun.intensity = (lit ? (1.9 + eco * 0.9) * mix(0.55, 1, day) * (1 - gl * 0.72) : 0.95 * (1 - gl * 0.6)) * rise + blitz * 2;
-    hemi.color.copy(HEMI[0]).lerp(HEMI[1], warm * 0.6).lerp(HEMI[2], n); hemi.groundColor.copy(GROUND[0]).lerp(GROUND[1], warm * 0.6).lerp(GROUND[2], n); hemi.intensity = mix(1.7, 0.95, n) * (1 - gl * 0.12) + blitz * 1.5;
-    const low = sky.uniforms.low.value as THREE.Color, top = sky.uniforms.top.value as THREE.Color; low.copy(LOW[0]).lerp(LOW[1], eco).lerp(LOW[2], warm * 0.85).lerp(LOW[4], gl * 0.85 * (1 - n)).lerp(LOW[3], n); top.copy(TOP[0]).lerp(TOP[1], eco).lerp(TOP[2], warm * 0.6).lerp(TOP[4], gl * 0.9 * (1 - n)).lerp(TOP[3], n); if (blitz) { low.addScalar(blitz * 0.25); top.addScalar(blitz * 0.3); }
-    fog.color.copy(low); fog.near = (90 + eco * 190) * (1 - this.rain * 0.72); fog.far = (720 + eco * 800) * (1 - this.rain * 0.6) * mix(1, 0.8, n);
-    cloud.color.setRGB(1, 1, 1).multiplyScalar(1 - gl * 0.4); cloud.emissive.copy(low); cloud.emissiveIntensity = mix(0.5, 0.18, n) * (1 - gl * 0.3);
+    sun.color.copy(SUN[0]).lerp(SUN[1], warm); if (!lit) sun.color.copy(SUN[2]); const rise = step(0, 0.16, el); sun.intensity = (lit ? (2.2 + eco * 0.8) * mix(0.55, 1, day) * (1 - gl * 0.72) : 0.95 * (1 - gl * 0.6)) * rise + blitz * 2;
+    hemi.color.copy(HEMI[0]).lerp(HEMI[1], warm * 0.6).lerp(HEMI[2], n); hemi.groundColor.copy(GROUND[0]).lerp(GROUND[1], warm * 0.6).lerp(GROUND[2], n); hemi.intensity = mix(1.42, 1.1, n) * (1 - gl * 0.12) + blitz * 1.5;
+    const low = sky.uniforms.low.value as THREE.Color, top = sky.uniforms.top.value as THREE.Color; const clean = 0.45 + eco * 0.55; low.copy(LOW[0]).lerp(LOW[1], clean).lerp(LOW[2], warm * 0.85).lerp(LOW[4], gl * 0.85 * (1 - n)).lerp(LOW[3], n); top.copy(TOP[0]).lerp(TOP[1], clean).lerp(TOP[2], warm * 0.6).lerp(TOP[4], gl * 0.9 * (1 - n)).lerp(TOP[3], n); if (blitz) { low.addScalar(blitz * 0.25); top.addScalar(blitz * 0.3); }
+    fog.color.copy(low); fog.near = (210 + eco * 190) * (1 - this.rain * 0.72); fog.far = (1150 + eco * 750) * (1 - this.rain * 0.6) * mix(1, 0.8, n);
     const f = (0.82 + eco * 0.3) * (1 - gl * 0.28); leaf.setRGB(mix(f, 0.2, n) * mix(1, 1.05, warm), mix(f, 0.27, n) * mix(1, 0.86, warm), mix(f, 0.44, n) * mix(1, 0.7, warm)).multiplyScalar(1 + blitz);
     // Quyosh sharqdan chiqib g'arbga botadi. Juda past tushmaydi, aks holda soyalar cheksiz cho'ziladi
-    const h = Math.max(0.34, el); sun.position.set(x + Math.cos(a) * 88, 105 * h, z + 44); sun.target.position.set(tx, 0, tz);
-    lamp.intensity = Math.max(n, this.gloom * 0.3) * 240; pools.opacity = Math.max(n * 0.5, this.gloom * 0.12); for (const m of wet) m.color.setScalar(1 - this.damp * 0.34);
+    const h = Math.max(0.34, el); this.toSun.set(Math.cos(a) * 94, 82 * h, 60).normalize(); sun.position.set(x, 0, z).addScaledVector(this.toSun, 130); sun.target.position.set(tx, 0, tz);
+    { const u = sky.uniforms; u.sun.value.copy(this.toSun); u.glow.value.copy(sun.color).multiplyScalar(lit ? rise * (1 - gl * 0.8) : 0.16); u.k.value.set(this.t, Math.max(gl, 0.12 * (1 - eco)), n, mix(1, 0.13, n) * (1 - gl * 0.34)); } this.shine = mix(1, 0.1, n) * (1 - gl * 0.4);
+    lamp.intensity = Math.max(n, this.gloom * 0.3) * 165; pools.opacity = Math.max(n * 0.5, this.gloom * 0.12); for (const m of wet) m.color.setScalar(1 - this.damp * 0.34);
     this.uni.t.value = this.t; this.uni.at.value.copy(eye); this.uni.amt.value = this.rain; this.uni.light.value = mix(1, 0.4, n); this.drops.visible = this.rain > 0.02 && roof < 0.6;
     const sees = this.damp > 0.12 && this.rain < 0.35 && this.cast === 'clear' && lit && el > 0.12 ? 1 : 0; this.bow += (sees - this.bow) * Math.min(1, dt * 0.5); const am = this.arc.material as THREE.MeshBasicMaterial; am.opacity = this.bow * 0.42; this.arc.visible = this.bow > 0.02;
     if (this.arc.visible) { this.arc.position.set(eye.x - Math.cos(a) * 700, eye.y - 90, eye.z - 350); this.arc.lookAt(eye.x, eye.y - 90, eye.z); }
     const sm = this.stars.material as THREE.PointsMaterial; sm.opacity = n * (1 - gl) * 0.9; this.stars.visible = sm.opacity > 0.02; this.stars.position.copy(eye);
   }
+  /** Quyosh tomonga yo'nalish; bo'yoqdagi aks kuchi */
+  toSun = new THREE.Vector3(0.6, 0.7, 0.3).normalize(); shine = 1;
   /** Do'kon doim kunduzgi yorug'likda */
-  studio(leaf = 1.08) { const { sun, hemi, fog, sky, cloud, lamp, pools } = this.L; sun.color.copy(SUN[0]); sun.intensity = 2.7; hemi.color.copy(HEMI[0]); hemi.groundColor.copy(GROUND[0]); hemi.intensity = 1.7; fog.color.copy(LOW[1]); fog.near = 260; fog.far = 1400; sky.uniforms.low.value.copy(LOW[1]); sky.uniforms.top.value.copy(TOP[1]); cloud.color.setRGB(1, 1, 1); cloud.emissive.copy(LOW[1]); cloud.emissiveIntensity = 0.5; this.L.leaf.setScalar(leaf); lamp.intensity = 0; pools.opacity = 0; this.drops.visible = this.arc.visible = this.stars.visible = false; }
+  studio(leaf = 1.08) { const { sun, hemi, fog, sky, lamp, pools } = this.L; this.shine = 1; this.toSun.set(90, 60, 30).normalize(); { const u = sky.uniforms; u.sun.value.copy(this.toSun); u.glow.value.copy(SUN[0]); u.k.value.set(this.t, 0, 0, 1); } sun.color.copy(SUN[0]); sun.intensity = 2.7; hemi.color.copy(HEMI[0]); hemi.groundColor.copy(GROUND[0]); hemi.intensity = 1.7; fog.color.copy(LOW[1]); fog.near = 260; fog.far = 1400; sky.uniforms.low.value.copy(LOW[1]); sky.uniforms.top.value.copy(TOP[1]); this.L.leaf.setScalar(leaf); lamp.intensity = 0; pools.opacity = 0; this.drops.visible = this.arc.visible = this.stars.visible = false; }
 }

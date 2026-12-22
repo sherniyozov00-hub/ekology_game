@@ -1,3 +1,5 @@
+import { HALTS, LOOP, route } from '../src/bus';
+import { BAY, BAYS, ROAD, fromBay, inBay, onRoad } from '../src/map';
 import { describe, expect, it } from 'vitest';
 import { isYard, CROPS, FIELDS, STORAGE, RULES, type CropId, type ToolId } from '../src/config';
 import { CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, grow, nature, newFarm, nextTask, pack, upgrade, work, type Farm } from '../src/farm';
@@ -129,4 +131,11 @@ describe('saqlash', () => {
     expect(back.coins).toBe(777); expect(back.up).toEqual(['drip']); expect(back.bales.length).toBe(fm.bales.length); fm.fields.forEach((f, k) => { const b = back.fields[k]; expect(b.own).toBe(true); expect(b.s).toEqual(f.s); expect(b.look).toEqual(f.look); expect(b.c).toEqual(f.c); expect(b.prev).toBe(f.prev); expect(b.fert).toBeCloseTo(f.fert, 2); b.g.forEach((g, i) => expect(Math.abs(g - f.g[i])).toBeLessThan(0.01)); b.dir.forEach((d, i) => expect(((d - Math.round(f.dir[i])) % 126 + 126) % 126).toBe(0)); });
   });
   it("sotib olinmagan yer sotuvda qoladi", () => { const back = upgrade(JSON.parse(JSON.stringify(pack(newFarm())))); expect(back.fields[1].own).toBe(false); expect(back.fields[0].own).toBe(true); });
+});
+describe("yo'llar va avtobus", () => {
+  it("avtobus yo'nalishi uzluksiz, doim asfaltda va to'rtta bekatda to'xtaydi", () => {
+    expect(HALTS.length).toBe(4); let p = route(0); for (let s = 0.5; s <= LOOP; s += 0.5) { const q = route(s); expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(0.75); expect(onRoad(q.x, q.z, 0)).toBe(true); p = q; }
+    for (const h of HALTS) { const q = route(h), b = BAYS.find(o => { const [u, v] = inBay(o, q.x, q.z); return Math.abs(u) < 3 && v > ROAD && v < ROAD + BAY.deep; }); expect(b).toBeTruthy(); }
+  });
+  it("bekat cho'ntagi asfalt, maydonchasi yo'l ustida emas va dalaga chiqmaydi", () => { for (const b of BAYS) for (let u = -BAY.plat; u <= BAY.plat; u += 1.9) { const [ax, az] = fromBay(b, u * 0.7, ROAD + 1.5), [px, pz] = fromBay(b, u, BAY.near + 0.4), [fx, fz] = fromBay(b, u, BAY.far); expect(onRoad(ax, az)).toBe(true); expect(onRoad(px, pz)).toBe(false); expect(FIELDS.some(d => fx > d.x && fx < d.x + d.w && fz > d.z && fz < d.z + d.h)).toBe(false); } });
 });

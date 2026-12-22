@@ -1,6 +1,7 @@
 // Modellarni yuklash, qismlarga ajratish va birlashtirish.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gritty } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface Part { geo: THREE.BufferGeometry; mat: THREE.Material; name: string }
@@ -96,7 +97,7 @@ export class Batch {
   private same(m: THREE.Material): string {
     let id = this.seen.get(m); if (id !== undefined) return id; const q = m as THREE.MeshLambertMaterial & { shininess?: number; specular?: THREE.Color }, own = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile');
     id = own || m.transparent ? m.uuid : [m.type, q.map?.uuid ?? '', q.map ? q.color.getHexString() : '', q.emissive?.getHexString(), q.map ? '' : 'c', q.map && q.vertexColors, m.side, m.alphaTest, q.flatShading, q.shininess, q.specular?.getHexString(), m.polygonOffset, m.polygonOffsetFactor, m.depthWrite].join();
-    this.seen.set(m, id); if (!this.twin.has(id)) { let t: THREE.Material = m; if (id !== m.uuid && !q.map) { const c = (t = m.clone()) as typeof q; c.color.set(0xffffff); c.vertexColors = true; } this.twin.set(id, t); } return id;
+    this.seen.set(m, id); if (!this.twin.has(id)) { let t: THREE.Material = m; if (id !== m.uuid) { const c = (t = m.clone()) as typeof q; if (!q.map) { c.color.set(0xffffff); c.vertexColors = true; } if (m.type !== 'MeshBasicMaterial') gritty(t, 'house'); } this.twin.set(id, t); } return id;
   }
   constructor(private cell = 110) {}
   add(m: Model, x: number, y: number, z: number, rot = 0, s = 1, shade = true) {
@@ -112,8 +113,9 @@ export class Batch {
     const k = `${id}|${Object.keys(geo.attributes).sort()}|${!!geo.index}|${Math.floor(x / this.cell)},${Math.floor(z / this.cell)},${shade}`, b = this.buckets.get(k); mat = this.twin.get(id)!;
     if (b) b.geos.push(geo); else this.buckets.set(k, { mat, geos: [geo], shade });
   }
-  build(scene: THREE.Object3D) {
-    for (const { mat, geos, shade } of this.buckets.values()) { const o = new THREE.Mesh(mergeGeometries(geos), mat); o.castShadow = shade; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); } this.buckets.clear();
+  /** Yig'ilgan bo'laklar: soya beradiganlari qaytariladi */
+  build(scene: THREE.Object3D): THREE.Mesh[] {
+    const out: THREE.Mesh[] = []; for (const { mat, geos, shade } of this.buckets.values()) { const o = new THREE.Mesh(mergeGeometries(geos), mat); o.castShadow = shade; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); if (shade && !mat.transparent) out.push(o); } this.buckets.clear(); return out;
   }
 }
 /** Sahnaga qotirilgan hamma mayda buyumlar shu yerga yig'iladi va oxirida bir marta quriladi */

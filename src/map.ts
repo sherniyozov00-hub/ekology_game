@@ -17,12 +17,25 @@ export function roadGap(x: number, z: number): number { let g = 1e9; for (const 
 export function onRoad(x: number, z: number, m = 0): boolean {
   for (const r of ROADS) { const u = r.ew ? x : z, v = r.ew ? z : x; if (Math.abs(v - r.at) < ROAD + m && u > r.a - ROAD && u < r.b + ROAD) return true; }
   for (const c of CROSSES) { const dx = x - c.x, dz = z - c.z, a = Math.abs(dx), b = Math.abs(dz); if (a < NODE && b < NODE && (dx > 0 ? c.e : c.w) && (dz > 0 ? c.s : c.n) && Math.hypot(a - NODE, b - NODE) > TURN - m) return true; }
-  return false;
+  return BAYS.some(b => { const [u, v] = inBay(b, x, z); return v > 0 && v < ROAD + bayDepth(u) + m && Math.abs(u) < BAY.half + BAY.taper; });
 }
+/** Bekatlar: yo'l chetida to'xtash cho'ntagi, uning ortida baland maydoncha. side — o'qdan qaysi tomonda, u — yo'l bo'ylab o'rtasi. O'ng tomonlama harakat */
+export interface Bay { ew: boolean; at: number; side: 1 | -1; u: number; name: string }
+export const BAY = { half: 6, taper: 7, deep: 3.1, plat: 7.6, near: ROAD + 3.25, far: ROAD + 6 };
+export const BAYS: Bay[] = [
+  { ew: false, at: 0, side: 1, u: 34, name: 'Markaz' }, { ew: false, at: 0, side: -1, u: 34, name: 'Markaz' }, { ew: true, at: 0, side: -1, u: 38, name: 'Katta dala' }, { ew: true, at: 0, side: -1, u: 226, name: 'Bozor' },
+  { ew: false, at: 260, side: -1, u: -28, name: 'Quyosh stansiyasi' }, { ew: false, at: 260, side: 1, u: 131, name: 'Daryobod' }, { ew: false, at: -250, side: -1, u: 34, name: "Bog'iston" },
+];
+/** [yo'l bo'ylab, o'qdan tashqariga] */
+export const inBay = (b: Bay, x: number, z: number): P2 => (b.ew ? [x - b.u, (z - b.at) * b.side] : [z - b.u, (x - b.at) * b.side]);
+export const fromBay = (b: Bay, u: number, v: number): P2 => (b.ew ? [b.u + u, b.at + v * b.side] : [b.at + v * b.side, b.u + u]);
+export const bayDepth = (u: number) => BAY.deep * Math.max(0, Math.min(1, (BAY.half + BAY.taper - Math.abs(u)) / BAY.taper));
+/** Bekat maydonchasi va uning atrofi */
+export const onStop = (x: number, z: number, m = 0) => BAYS.some(b => { const [u, v] = inBay(b, x, z); return Math.abs(u) < BAY.plat + m && v > BAY.near - m && v < BAY.far + m; });
 /** Yo'lak bor qishloqlar: x — ko'cha o'qi */
 export const VILLAGES: { x: number; a: number; b: number; name: string }[] = [{ x: 0, a: -119, b: -48, name: 'Toza qishloq' }, { x: 0, a: 48, b: 106, name: 'Toza qishloq' }, { x: WEST, a: -132, b: -40, name: "Bog'iston" }, { x: EAST, a: 18, b: 100, name: 'Daryobod' }];
 export const WALK: P2 = [4.95, 6.95];
-export const onWalk = (x: number, z: number, m = 0) => VILLAGES.some(v => { const d = Math.abs(x - v.x); return d > WALK[0] - m && d < WALK[1] + m && z > v.a - m && z < v.b + m; });
+export const onWalk = (x: number, z: number, m = 0) => VILLAGES.some(v => { const d = Math.abs(x - v.x); return d > WALK[0] - m && d < WALK[1] + m && z > v.a - m && z < v.b + m; }) || onStop(x, z, m);
 
 /** Asfaltga ulanadigan tuproq yo'llar */
 export interface Lane { x: number; z: number; dir: 'n' | 's' | 'w' | 'e'; half: number }

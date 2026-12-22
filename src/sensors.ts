@@ -1,5 +1,6 @@
 // Dala yonidagi datchiklar: parrakli shamol o'lchagich, shamol qopi, namlik va tuproq ustunlari, jonli ekran.
 import * as THREE from 'three';
+import { wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELDS, isYard } from './config';
 import { box, group, joined, solid, type Model } from './models';
@@ -33,7 +34,7 @@ const cups = (): Model => { const p: Model = [cyl(0.035, 0.2, STEEL, 0, 0, 0)]; 
 /** Shamol qopi: oq-qizil halqalar, kuchsiz shamolda osilib turadi */
 function sock(): THREE.BufferGeometry { const N = 5, g: THREE.BufferGeometry[] = []; for (let i = 0; i < N; i++) { const a = 0.3 - i * 0.034; g.push(solid(new THREE.CylinderGeometry(a, a - 0.034, 0.36, 12, 2, true).rotateX(-Math.PI / 2).translate(0, 0, 0.18 + i * 0.36), i % 2 ? WHITE : RED).geo); } return mergeGeometries(g); }
 const wind = { value: new THREE.Vector2(3, 0) };
-const sockMat = () => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.wind = wind; s.vertexShader = 'uniform vec2 wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+const sockMat = () => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = (s, r) => { wire(s as never, r); s.uniforms.wind = wind; s.vertexShader = 'uniform vec2 wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     { float k = position.z / 1.8, fill = smoothstep(.3, 6.5, wind.x), bend = (1. - fill) * 1.5 * k; float y = position.y * (1. - .35 * (1. - fill) * k); transformed = vec3(position.x + sin(wind.y * 7. + k * 5.) * .1 * k * fill, y * cos(bend) - position.z * sin(bend) + sin(wind.y * 9. - k * 6.) * .07 * k, position.z * cos(bend) + y * sin(bend)); }`); }; return m; };
 
 export class Station {

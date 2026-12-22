@@ -1,5 +1,6 @@
 // Harakatlanadigan narsalar: traktor va aravalarning ko'rinishi, presslar, dalalar, chang va tutun.
 import * as THREE from 'three';
+import { wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BIG_CART, CROPS, FIELDS, TRACTORS, type CropId, type ToolId } from './config';
 import { bare, cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, type Farm } from './farm';
@@ -219,7 +220,7 @@ const POOL = new THREE.MeshPhongMaterial({ color: 0x5f97ad, specular: 0xffffff, 
 let wild: THREE.Material | undefined;
 /** Niholchalar: 2×2 metrlik katakda to'rt qator, har birida ikki-uch bargli mayda nihol */
 let sproutGeo: THREE.BufferGeometry | undefined;
-const SPROUT = (() => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 root;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz = root + (transformed.xz - root) * min(1.1, instanceMatrix[1].y);'); }; return m; })();   // har bir nihol o'z ildizi atrofida kattalashadi
+const SPROUT = (() => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = (s, r) => { wire(s as never, r); s.vertexShader = 'attribute vec2 root;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz = root + (transformed.xz - root) * min(1.1, instanceMatrix[1].y);'); }; return m; })();   // har bir nihol o'z ildizi atrofida kattalashadi
 function sprouts(): THREE.BufferGeometry {
   if (sproutGeo) return sproutGeo; const r = rng(17), pos: number[] = [], col: number[] = [], root: number[] = [], c = new THREE.Color();
   for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
@@ -246,7 +247,7 @@ export class FieldView {
     if (ridge) { this.pool = new THREE.Mesh(new THREE.PlaneGeometry(d.w - 0.6, d.h - 0.4).rotateX(-Math.PI / 2), POOL.clone()); this.pool.position.set(cx, 0.13, cz); this.pool.renderOrder = 1; scene.add(this.pool); }
     if (d.crop) { // panjara ikki uzun tomonda, uchlari traktor kirishi uchun ochiq
       const f = fence(d.w + 1.4); for (const s of [-1, 1]) { still.add(f, cx, 0, cz + s * (d.h / 2 + 1)); addWall(cx, cz + s * (d.h / 2 + 1), d.w / 2 + 0.7, 0.1, 0, true); }
-      const left = d.x < -100, b = yardCorner(d.crop); b.position.set(left ? d.x + d.w - 2.6 : d.x + 2.6, 0, d.z + d.h + 1.35); b.rotation.y = 0; scene.add(b); addWall(b.position.x, b.position.z + 0.5, 2.4, 0.9, 0, true); this.sign.visible = false;
+      const left = d.x < -100, b = yardCorner(d.crop); b.position.set(left ? d.x + d.w - 2.6 : d.x + 2.6, 0, d.z + d.h + 1); b.rotation.y = 0; scene.add(b); addWall(b.position.x, b.position.z, 1.6, 0.2, 0, true); this.sign.visible = false;
     } else { this.sign.add(group(model('farm_sign'))); this.sign.position.set(cx, 0, d.z < 0 ? d.z + d.h + 1.6 : d.z - 1.6); this.sign.rotation.y = d.z < 0 ? 0 : Math.PI; if (roadGap(cx, d.z + d.h + 1.6) > 30 && d.price > 420) { this.sign.position.set(d.jet === 'w' ? d.x + d.w + 1.6 : d.x - 1.6, 0, cz); this.sign.rotation.y = d.jet === 'w' ? Math.PI / 2 : -Math.PI / 2; } scene.add(this.sign); }
   }
   /** Ekinlar faqat yer olinganda yaratiladi va ekranda ko'rinmasa chizilmaydi */

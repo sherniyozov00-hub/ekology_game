@@ -1,6 +1,7 @@
 // Daraxtlar: tana va shoxlar egri quvur bo'lib o'sadi, barglar shox uchlaridagi novdachalarga taqiladi.
 // Yaqindagi daraxt to'liq model, uzoqdagisi — o'sha modeldan olingan rasm (telefon uchun yengil).
 import * as THREE from 'three';
+import { GRADE, wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type Species = 'terak' | 'chinor' | 'tol' | 'orik' | 'archa' | 'buta';
@@ -11,9 +12,10 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const wind = { value: 0 }, clear = { value: new THREE.Vector2(4, 12) };
 /** Vaqt va kameraga yaqin barglar shaffoflashadigan masofa */
 /** Kamera oldini to'sgan tana yoki ustun ham barg kabi yo'qoladi: traktor doim ko'rinib turadi */
+export function veil(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) { s.uniforms.uClear = clear; s.fragmentShader = 'uniform vec2 uClear;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat gone = abs(gl_FragCoord.w - 1.) < 1e-5 ? 1. : smoothstep(uClear.x * .9, uClear.y * .86, 1. / gl_FragCoord.w); if (gone < .999 && gone < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;'); }
 export function seeThrough<T extends THREE.Material>(m: T): T {
-  m.onBeforeCompile = s => { s.uniforms.uClear = clear; s.fragmentShader = 'uniform vec2 uClear;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat gone = smoothstep(uClear.x * .9, uClear.y * .86, length(vViewPosition)); if (gone < .999 && gone < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;'); };
-  m.customProgramCacheKey = () => 'shaffof'; return m;
+  const old = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null, key = old ? m.customProgramCacheKey() : ''; m.onBeforeCompile = (s, r) => { if (old) old.call(m, s, r); else wire(s as never, r); veil(s as never); };
+  m.customProgramCacheKey = () => 'shaffof' + key; return m;
 }
 export const blow = (t: number, inside: boolean) => { wind.value = t; clear.value.set(inside ? 0.6 : 4.5, inside ? 2 : 13); };
 
@@ -22,7 +24,7 @@ export const blow = (t: number, inside: boolean) => { wind.value = t; clear.valu
 export function leafTexture(cv: HTMLCanvasElement, fill: [number, number, number]) {
   const im = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height), d = im.data, w = cv.width, h = cv.height, out = new Uint8Array(d.length);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((h - 1 - y) * w + x) * 4, k = d[a + 3]; for (let c = 0; c < 3; c++) out[b + c] = k > 110 ? d[a + c] : fill[c] * 0.62; out[b + 3] = k; }
-  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true;
   return t;
 }
 export const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -34,7 +36,7 @@ export function leaf(c: CanvasRenderingContext2D, x: number, y: number, a: numbe
 }
 /** Bargli novda: markazdan har tomonga tarqalgan shoxchalar */
 function sprig(seed: number, hue: number, sat: number, lum: number, len: number, wide: number, n: number) {
-  const cv = canvas(256, 256), c = cv.getContext('2d')!, r = rng(seed);
+  const cv = canvas(512, 512), c = cv.getContext('2d')!, r = rng(seed); c.scale(2, 2);
   for (let i = 0; i < 11; i++) {
     const a = i / 11 * 6.28 + r() * 0.5, L = 62 + r() * 44, bx = 128 + Math.cos(a) * L, by = 128 + Math.sin(a) * L, mx = 128 + Math.cos(a + 0.25) * L * 0.5, my = 128 + Math.sin(a + 0.25) * L * 0.5;
     c.strokeStyle = '#5b4a2c'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(128, 128); c.quadraticCurveTo(mx, my, bx, by); c.stroke();
@@ -43,7 +45,7 @@ function sprig(seed: number, hue: number, sat: number, lum: number, len: number,
   return leafTexture(cv, [70, 104, 38]);
 }
 function needles() {
-  const cv = canvas(256, 128), c = cv.getContext('2d')!, r = rng(4);
+  const cv = canvas(512, 256), c = cv.getContext('2d')!, r = rng(4); c.scale(2, 2);
   c.lineCap = 'round';
   const twig = (x0: number, y0: number, x1: number, y1: number, w: number, L: number) => {
     c.strokeStyle = '#4a3a24'; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
@@ -55,13 +57,13 @@ function needles() {
   return leafTexture(cv, [44, 68, 40]);
 }
 function strands() {
-  const cv = canvas(128, 512), c = cv.getContext('2d')!, r = rng(9);
+  const cv = canvas(256, 1024), c = cv.getContext('2d')!, r = rng(9); c.scale(2, 2);
   for (let i = 0; i < 7; i++) { const x = 14 + i * 17, end = 330 + r() * 170; c.strokeStyle = '#8a8a45'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + (r() - 0.5) * 26, end / 2, x + (r() - 0.5) * 14, end); c.stroke(); for (let y = 4; y < end; y += 7) for (const s of [-1, 1]) leaf(c, x + (r() - 0.5) * 7, y, Math.PI / 2 - s * (0.35 + r() * 0.4), 24 + r() * 12, 3.6, 76 + r() * 14, 42, 38 + r() * 14); }
   return leafTexture(cv, [112, 128, 56]);
 }
 function barkTexture(a: string, b: string, birch = false) {
-  const cv = canvas(64, 128), c = cv.getContext('2d')!, r = rng(birch ? 6 : 2); c.fillStyle = a; c.fillRect(0, 0, 64, 128);
-  for (let i = 0; i < 150; i++) { c.fillStyle = i % 3 ? b : '#ffffff22'; if (birch) c.fillRect(r() * 64, r() * 128, 6 + r() * 14, 1.5); else c.fillRect(r() * 64, r() * 128, 1 + r() * 2, 8 + r() * 26); }
+  const cv = canvas(256, 512), c = cv.getContext('2d')!, r = rng(birch ? 6 : 2); c.scale(4, 4); c.fillStyle = a; c.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 900; i++) { c.fillStyle = i % 3 ? b : '#ffffff22'; c.globalAlpha = 0.35 + r() * 0.65; if (birch) c.fillRect(r() * 64, r() * 128, 2 + r() * 9, 0.4 + r() * 0.8); else c.fillRect(r() * 64, r() * 128, 0.3 + r() * 1.1, 3 + r() * 18); } c.globalAlpha = 1;
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
@@ -153,8 +155,8 @@ export const TRUNK: Record<Species, number> = { terak: 0.32, chinor: 0.5, tol: 0
 /* ---------- Materiallar ---------- */
 export function leafMaterial(map: THREE.Texture, sway: number, fade = true) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
-  m.onBeforeCompile = s => {
-    s.uniforms.uTime = wind; s.uniforms.uClear = fade ? clear : { value: new THREE.Vector2(0.1, 0.3) };
+  m.onBeforeCompile = (s, r) => {
+    wire(s as never, r); s.uniforms.uTime = wind; s.uniforms.uClear = fade ? clear : { value: new THREE.Vector2(0.1, 0.3) };
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       float ph = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .17, hg = max(0., position.y) * .1;
@@ -175,8 +177,8 @@ const far = (map: THREE.Texture, light: { value: THREE.Color }, fog: THREE.Fog) 
   vertexShader: `varying vec2 vUv; varying vec3 vC; varying float vD;
     void main(){ vec3 c = instanceMatrix[3].xyz; float s = length(instanceMatrix[0].xyz), h = length(instanceMatrix[1].xyz); vec3 to = cameraPosition - c; to.y = 0.;
       vec3 r = normalize(cross(vec3(0.,1.,0.), to)); vec3 p = c + r * position.x * s + vec3(0., position.y * h, 0.); vUv = vec2(fract(c.x * .37 + c.z * .11) > .5 ? 1. - uv.x : uv.x, uv.y); vC = instanceColor; vec4 m = viewMatrix * vec4(p, 1.); vD = -m.z; gl_Position = projectionMatrix * m; }`,
-  fragmentShader: `uniform sampler2D map; uniform vec3 light, fc; uniform vec2 fr; varying vec2 vUv; varying vec3 vC; varying float vD;
-    void main(){ vec4 t = texture2D(map, vUv); float a = clamp((t.a - .3) / max(fwidth(t.a), .0001) + .5, 0., 1.); if (a < .02) discard; vec3 c = t.rgb * vC * light; gl_FragColor = vec4(mix(c, fc, smoothstep(fr.x, fr.y, vD)), a);
+  fragmentShader: `${GRADE} uniform sampler2D map; uniform vec3 light, fc; uniform vec2 fr; varying vec2 vUv; varying vec3 vC; varying float vD;
+    void main(){ vec4 t = texture2D(map, vUv); float a = clamp((t.a - .3) / max(fwidth(t.a), .0001) + .5, 0., 1.); if (a < .02) discard; vec3 c = t.rgb * vC * light * .9; gl_FragColor = vec4(mix(grade(c), fc, smoothstep(fr.x, fr.y, vD)), a);
     #include <colorspace_fragment>
     }`,
 });
@@ -212,8 +214,8 @@ export class Forest {
   }
   /** Daraxtning yon rasmi: uzoqdan ko'rinishi uchun */
   private shot(r: THREE.WebGLRenderer, parts: THREE.Mesh[], w: number, h: number) {
-    const H = 384, W = Math.max(96, Math.round(H * w / h)), s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-w / 2, w / 2, h, 0, 0.1, 100); r.setSize(W, H, false); r.setClearColor(0, 0);
-    cam.position.set(0, 0, 50); s.add(new THREE.HemisphereLight(0xdff1ff, 0x8a9a5a, 1.75)); const l = new THREE.DirectionalLight(0xfff0cf, 2.2); l.position.set(0.7, 0.95, 0.75); s.add(l, ...parts); r.render(s, cam);
+    const H = 640, W = Math.max(96, Math.round(H * w / h)), s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-w / 2, w / 2, h, 0, 0.1, 100); r.setSize(W, H, false); r.setClearColor(0, 0);
+    cam.position.set(0, 0, 50); s.add(new THREE.HemisphereLight(0xdff1ff, 0x8a9a5a, 1.42)); const l = new THREE.DirectionalLight(0xfff0cf, 2); l.position.set(0.7, 0.95, 0.75); s.add(l, ...parts); r.render(s, cam);
     const cv = canvas(W, H); cv.getContext('2d')!.drawImage(r.domElement, 0, 0); return leafTexture(cv, [66, 88, 40]);
   }
   /** Tugma uchun rasm */
@@ -224,8 +226,17 @@ export class Forest {
     for (const k of this.kinds) { const n = k.list.length + 60, old = k.far, f = new THREE.InstancedMesh(old.geometry, old.material, n); f.setColorAt(0, new THREE.Color()); f.frustumCulled = false; f.count = 0; k.home.remove(old); old.dispose(); k.home.add(f); k.far = f; k.cells = new Map(); for (const s of k.list) { const id = `${Math.floor(s.x / CELL)},${Math.floor(s.z / CELL)}`, c = k.cells.get(id); if (c) c.push(s); else k.cells.set(id, [s]); } }
     this.at.x = 1e9;
   }
-  private extra: Seat[] = [];
-  setPlanted(spots: Spot[]) { this.extra = spots.map(o => this.seat(o)); this.at.x = 1e9; }
+  private extra: Seat[] = []; private shades: { k: Kind; o: THREE.InstancedMesh }[] = [];
+  setPlanted(spots: Spot[]) { this.extra = spots.map(o => this.seat(o)); this.at.x = 1e9; this.fill(); }
+  private fill() { for (const { k, o } of this.shades) { const a = o.instanceMatrix.array as Float32Array, n = k.list.length; let i = n; for (const s of this.extra) if (s.k === k && i < o.instanceMatrix.count) a.set(s.m, i++ * 16); o.count = i; o.instanceMatrix.needsUpdate = true; } }
+  private all(k: Kind, g: THREE.BufferGeometry, m: THREE.Material) { const o = new THREE.InstancedMesh(g, m, k.list.length + 60), a = o.instanceMatrix.array as Float32Array; k.list.forEach((s, i) => a.set(s.m, i * 16)); o.count = k.list.length; o.frustumCulled = false; return o; }
+  /** Toj tepadan: yumaloq soya. Uzoq soya xaritasi va daraxt tagidagi qorong'ilik uchun */
+  tops(): THREE.Object3D[] { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); return this.kinds.map(k => { const w = (k.far.geometry as THREE.PlaneGeometry).parameters.width; return this.all(k, new THREE.CircleGeometry(w * 0.4, 9).rotateX(-Math.PI / 2).translate(0, k.h * 0.55, 0), m); }); }
+  /** Uzoq soya uchun: hamma daraxtning quyoshga qaragan yassi rasmi */
+  casters(sun: { value: THREE.Vector3 }): THREE.Object3D[] {
+    const flat = this.kinds.map(k => { const map = (k.far.material as THREE.ShaderMaterial).uniforms.map.value as THREE.Texture, o = this.all(k, k.far.geometry, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: map }, sun }, vertexShader: 'uniform vec3 sun; varying vec2 u; void main(){ vec3 r = normalize(cross(vec3(0., 1., 0.), sun)); u = uv; gl_Position = projectionMatrix * viewMatrix * vec4(instanceMatrix[3].xyz + r * position.x * length(instanceMatrix[0].xyz) + vec3(0., position.y * length(instanceMatrix[1].xyz), 0.), 1.); }', fragmentShader: 'uniform sampler2D map; varying vec2 u; void main(){ if (texture2D(map, u).a < .5) discard; gl_FragColor = vec4(1.); }' })); this.shades.push({ k, o }); return o; }), round = this.tops() as THREE.InstancedMesh[];
+    this.kinds.forEach((k, i) => this.shades.push({ k, o: round[i] })); this.fill(); return [...flat, ...round];
+  }
   private seat(o: Spot): Seat {
     const h = Math.abs(Math.sin(o.x * 12.9898 + o.z * 78.233) * 43758.5453) % 1, list = this.by[o.t], k = list[Math.floor(h * list.length)], g = (h * 7) % 1, m = new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), h * 6.28), V(o.s, o.s * (0.93 + g * 0.16), o.s));
     const c = new THREE.Color(LOOK[o.t].tint[0]).lerp(new THREE.Color(LOOK[o.t].tint[1]), g).multiplyScalar(0.88 + ((h * 13) % 1) * 0.22); return { k, x: o.x, z: o.z, m: new Float32Array(m.elements), c: [c.r, c.g, c.b] };
@@ -249,12 +260,12 @@ export class Forest {
 export class Grass {
   private mesh: THREE.InstancedMesh; private seat: { x: number; z: number; ix: number; iz: number; s: number; r: number }[] = []; private span = 84;
   constructor(scene: THREE.Scene, private height: (x: number, z: number) => number, private ok: (x: number, z: number) => boolean, blooms?: string[]) {
-    const cv = canvas(128, 128), c = cv.getContext('2d')!, r = rng(blooms ? 77 + blooms.length : 31);
+    const cv = canvas(384, 384), c = cv.getContext('2d')!, r = rng(blooms ? 77 + blooms.length : 31); c.scale(3, 3);
     if (blooms) for (let i = 0; i < 17; i++) { const x = 12 + r() * 104, h = 44 + r() * 70, b = (r() - 0.5) * 20, k = blooms[i % blooms.length], R = 6.5 + r() * 4; c.strokeStyle = '#4c7a2c'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x, 128 - h * 0.6, x + b, 128 - h); c.stroke(); c.fillStyle = k; for (let e = 0; e < 5; e++) { c.beginPath(); c.arc(x + b + Math.cos(e * 1.257) * R * 0.62, 128 - h + Math.sin(e * 1.257) * R * 0.62, R * 0.62, 0, 7); c.fill(); } c.fillStyle = k === '#f4f1e6' ? '#f0b51e' : '#3a2a16'; c.beginPath(); c.arc(x + b, 128 - h, R * 0.34, 0, 7); c.fill(); }
-    else for (let i = 0; i < 46; i++) { const x = 8 + r() * 112, h = 50 + r() * 72, b = (r() - 0.5) * 44; c.strokeStyle = `hsl(${78 + r() * 24} ${42 + r() * 14}% ${27 + r() * 22}%)`; c.lineWidth = 2 + r() * 2.4; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x + b * 0.2, 128 - h * 0.6, x + b, 128 - h); c.stroke(); }
+    else for (let i = 0; i < 74; i++) { const x = 8 + r() * 112, h = 40 + r() * 82, b = (r() - 0.5) * 50, w = 0.9 + r() * 1.3; c.fillStyle = `hsl(${78 + r() * 24} ${40 + r() * 14}% ${31 + r() * 27}%)`; c.beginPath(); c.moveTo(x - w, 128); c.quadraticCurveTo(x + b * 0.2 - w, 128 - h * 0.6, x + b, 128 - h); c.quadraticCurveTo(x + b * 0.2 + w, 128 - h * 0.6, x + w, 128); c.fill(); }
     const m = leafMaterial(leafTexture(cv, blooms ? [120, 90, 60] : [86, 124, 48]), 1.4, false), quads = [0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a)), g = mergeGeometries(quads), nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0);
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(k * 3).fill(1), 3));
-    const N = blooms ? 260 : 1700; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
+    const N = blooms ? 300 : 2600; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
     for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: 0.55 + r() * 0.75, r: r() * 6 }); this.mesh.setColorAt(i, blooms ? new THREE.Color(0xffffff) : new THREE.Color().setHSL(0.24 + r() * 0.04, 0.32, 0.78 + r() * 0.2)); }
   }
   thin() { this.mesh.count = Math.floor(this.mesh.count / 2); }

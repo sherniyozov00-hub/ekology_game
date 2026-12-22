@@ -3,14 +3,15 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import label1 from '../assets/klass-label-1.png?inline';
 import label2 from '../assets/klass-label-2.png?inline';
+import { shiny } from './look';
 import { model, solid, type Model, type Part } from './models';
 
 const PAINT = 0xffffff, PAINT2 = 0xb2b9ba, DARK = 0x24282c, STEEL = 0x596069, LIGHT = 0xeceee8, RIM = 0xf3eee0, AMBER = 0xff9a1f;
-export const paint = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9aa7ad, shininess: 70, color: 0x0f9aa0 });
-const trim = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 50 });
+export const paint = shiny(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.09, color: 0x0f9aa0 }));
+const trim = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }));
 const dull = new THREE.MeshLambertMaterial({ vertexColors: true });
 const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
-export const glass = new THREE.MeshPhongMaterial({ color: 0x4f7f92, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+export const glass = shiny(new THREE.MeshStandardMaterial({ color: 0x2f5a68, roughness: 0.06, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
 
 const box = (w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0) => solid(new THREE.BoxGeometry(w, h, d), c, x, y, z);
 /** Yon ko'rinish chizig'ini [z, y] eni bo'yicha cho'zadi, qirralari yumaloqlanadi */
@@ -36,7 +37,9 @@ export function wheel(R: number, W: number, lugs: number, out: number): Model {
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; rim.push(rod(R * 0.024, 0.05, STEEL, o * 0.17, Math.cos(a) * R * 0.17, Math.sin(a) * R * 0.17, 0, Math.PI / 2)); }
   const rimMat = RIMMAT; return [one(tyre, dull), one(rim, rimMat)];
 }
-const RIMMAT = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 40, side: THREE.DoubleSide });
+const RIMMAT = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }));
+/** Atrof aksi: kuch — kunduzi to'liq, tunda deyarli yo'q */
+export const gloss = (env: THREE.Texture | null, k: number) => { for (const [m, v] of [[paint, 0.62], [trim, 0.5], [glass, 1.2], [RIMMAT, 0.5]] as [THREE.MeshStandardMaterial, number][]) { if (env) m.envMap = env; m.envMapIntensity = v * k; } };
 
 interface WheelSpec { R: number; W: number; x: number; z: number; lugs: number }
 const WR: WheelSpec = { R: 0.98, W: 0.62, x: 1.0, z: 0, lugs: 20 }, WF: WheelSpec = { R: 0.7, W: 0.48, x: 0.95, z: 2.78, lugs: 17 };

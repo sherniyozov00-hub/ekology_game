@@ -66,6 +66,14 @@ Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda 
 - **Oddiy sug'orish:** katta dalaga 30 suv, yer birdan namlanadi. **Tomchilatish:** 12 suv, 110 soniya davom etadi, ekin sekinroq o'sadi.
 - Suv tugasa, 50 birligi 10 tangaga olinadi. Yomg'ir ham zaxiraga ozroq qo'shadi.
 
+## Tasvir sifati
+
+`src/look.ts` da: uzoq soyalar xaritasi, daraxt va devor tagidagi mayin qorong'ilik, asfalt, tuproq, suvoq donadorligi, tom cherepitsasi, osmon va bulutlar, bo'yoqdagi aks. Garajdagi **HD** tugmasi tiniqlikni tanlaydi: Tejamkor, Avto (qurilma ko'targanicha o'zi oshiradi yoki pasaytiradi), Eng tiniq.
+
+## Bekatlar va avtobus
+
+Yettita bekatning joyi `src/map.ts` dagi `BAYS` da. Har birida yo'ldan ajralgan to'xtash cho'ntagi, baland maydoncha, quyosh panelli tom, skameyka, jadval va chiqindi qutilari bor. Ikkita elektr avtobus (`src/bus.ts`) aylanma yo'nalishda yuradi, to'rtta bekatga kirib to'xtaydi, oldida traktor tursa kutadi.
+
 ## Datchiklar
 
 Har bir olingan yer yonida stansiya turadi: shamolga qarab buriladigan parrak, aylanadigan qalpoqchalar, shamol qopi (katta dalalarda), namlik va tuproq ustunlari, jonli ekran. Issiq va shamol yerni tez quritadi. Namlik, tuproq kuchi va ob-havo hosil foiziga ta'sir qiladi: yaxshi qaralgan yer ko'proq o'ram beradi.
@@ -106,6 +114,8 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/water.ts` | Suv yuzasi: to'lqin, osmon aksi, ko'pik |
 | `src/life.ts` | Qushlar, o'rdaklar, kapalaklar, yaltiroqqo'ng'izlar |
 | `src/weather.ts` | Kun va tun, yomg'ir, kamalak, chiroqlar |
+| `src/look.ts` | Tasvir: soyalar, donadorlik, osmon, aks, rang |
+| `src/bus.ts` | Elektr avtobus va uning yo'nalishi |
 | `src/sensors.ts` | Dala datchiklari: parrak, shamol qopi, ustunlar, ekran |
 | `src/soil.ts` | Tuproq: har bir vositaning izi, rang va balandlik kartasi |
 | `src/streets.ts` | Ko'chalar: asfalt, chorraha, yo'lak, belgilar, chiroqlar |
