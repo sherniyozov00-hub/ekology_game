@@ -158,3 +158,7 @@ Oldingi versiyalar: `ferma-2d` va `ecostan-v1` branchlarida.
 - `android/java/.../Main.java`: o'yinni to'liq ekranli WebView ichida ochadi, fayllar APK ichidan o'qiladi. Yotiq holat, ekran o'chmaydi, kamera o'yig'idan tugmalar chetda turadi, "orqaga" ikki marta bosilganda chiqadi.
 - Android 7 va undan yangi telefonlar uchun. Google Play'dagi "Android System WebView" yangi bo'lishi kerak.
 - Imzo kaliti `android/kalit/` da turadi va GitHub'ga qo'yilmaydi. Yangi versiya eskisining ustiga o'rnatilishi uchun har doim shu kalit kerak.
+
+## Tayyor rasmlar va ochilish tezligi
+
+Tugma rasmlari va uzoqdagi daraxtlarning yon rasmi `src/pics.json` da tayyor turadi, shuning uchun o'yin ochilganda qayta chizilmaydi. Traktor, vosita yoki daraxt ko'rinishi o'zgarsa, ularni yangilang: `npx vite build && npx vite preview --port 4199`, boshqa oynada `python3 tools/pics.py`, keyin yana `npx vite build`.

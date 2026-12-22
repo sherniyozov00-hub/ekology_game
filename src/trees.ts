@@ -22,8 +22,8 @@ export const blow = (t: number, inside: boolean) => { wind.value = t; clear.valu
 /* ---------- Barg va po'stloq rasmlari ---------- */
 /** Shaffof joylarini ham barg rangiga bo'yaydi, aks holda chetlari qorayib ko'rinadi */
 export function leafTexture(cv: HTMLCanvasElement, fill: [number, number, number]) {
-  const im = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height), d = im.data, w = cv.width, h = cv.height, out = new Uint8Array(d.length);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((h - 1 - y) * w + x) * 4, k = d[a + 3]; for (let c = 0; c < 3; c++) out[b + c] = k > 110 ? d[a + c] : fill[c] * 0.62; out[b + 3] = k; }
+  const im = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height), w = cv.width, h = cv.height, from = new Uint32Array(im.data.buffer), out = new Uint8Array(im.data.length), to = new Uint32Array(out.buffer), pad = (fill[0] * 0.62 | 0) | (fill[1] * 0.62 | 0) << 8 | (fill[2] * 0.62 | 0) << 16;
+  for (let y = 0, a = 0; y < h; y++) for (let x = 0, b = (h - 1 - y) * w; x < w; x++, a++, b++) { const p = from[a]; to[b] = (p >>> 24 > 110 ? p & 0xffffff : pad) | (p & 0xff000000); }
   const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true;
   return t;
 }
@@ -156,12 +156,12 @@ export const TRUNK: Record<Species, number> = { terak: 0.32, chinor: 0.5, tol: 0
 export function leafMaterial(map: THREE.Texture | null, sway: number, fade = true) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, ...(map ? { alphaTest: 0.42, alphaToCoverage: true } : {}) });
   m.onBeforeCompile = (s, r) => {
-    wire(s as never, r); s.uniforms.uTime = wind; s.uniforms.uClear = fade ? clear : { value: new THREE.Vector2(0.1, 0.3) };
-    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    wire(s as never, r); s.uniforms.uTime = wind; s.uniforms.uSway = { value: sway }; s.uniforms.uClear = fade ? clear : { value: new THREE.Vector2(0.1, 0.3) };
+    s.vertexShader = 'uniform float uTime, uSway;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       float ph = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .17, hg = max(0., position.y) * .1;
-      transformed.x += (sin(uTime * 1.1 + ph) * hg * hg * .5 + sin(uTime * 3.7 + position.x * 2. + position.y * 1.7 + ph) * .035) * ${sway.toFixed(2)};
-      transformed.z += (cos(uTime * .9 + ph) * hg * hg * .4 + cos(uTime * 3.1 + position.z * 2.3 + ph) * .035) * ${sway.toFixed(2)};
+      transformed.x += (sin(uTime * 1.1 + ph) * hg * hg * .5 + sin(uTime * 3.7 + position.x * 2. + position.y * 1.7 + ph) * .035) * uSway;
+      transformed.z += (cos(uTime * .9 + ph) * hg * hg * .4 + cos(uTime * 3.1 + position.z * 2.3 + ph) * .035) * uSway;
       #endif`);
     // Ikki tomoni bir xil yoritiladi: barglar dog'-dog' bo'lib ko'rinmaydi
     s.fragmentShader = 'uniform vec2 uClear;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
@@ -169,7 +169,7 @@ export function leafMaterial(map: THREE.Texture | null, sway: number, fade = tru
       .replace('#include <map_fragment>', `#include <map_fragment>
       float gone = smoothstep(uClear.x, uClear.y, length(vViewPosition)); if (gone < .999 && gone < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;`);
   };
-  m.customProgramCacheKey = () => `barg${sway}`;
+  m.customProgramCacheKey = () => 'barg';   // tebranish kuchi uniformda: hamma barg bitta shader bilan chiziladi
   return m;
 }
 const far = (map: THREE.Texture, light: { value: THREE.Color }, fog: THREE.Fog) => new THREE.ShaderMaterial({
@@ -190,11 +190,11 @@ interface Seat { k: Kind; x: number; z: number; m: Float32Array; c: [number, num
 export class Forest {
   reach = 1; private kinds: Kind[] = []; private by = {} as Record<Species, Kind[]>; private at = V(1e9, 0, 0);
   light = { value: new THREE.Color(1, 1, 1) }; private fogs: THREE.ShaderMaterial[] = [];
-  constructor(scene: THREE.Scene, private fog: THREE.Fog) {
+  constructor(scene: THREE.Scene, private fog: THREE.Fog, ready: Record<string, CanvasImageSource & { width: number; height: number }> = {}) {
     const oak = sprig(21, 88, 46, 33, 34, 11, 13), pop = sprig(22, 92, 44, 36, 24, 10, 15), apr = sprig(23, 82, 48, 35, 28, 10, 13), shrub = sprig(24, 80, 40, 33, 22, 8, 15), ndl = needles(), wil = strands();
     const brown = barkTexture('#7b6650', '#54432f'), pale = barkTexture('#b9b49c', '#77725c', true), red = barkTexture('#6b4a35', '#452e20');
     const skin: Record<Species, [THREE.Texture, THREE.Texture, number]> = { chinor: [oak, brown, 1], terak: [pop, pale, 0.8], orik: [apr, red, 0.8], tol: [wil, brown, 1.7], archa: [ndl, red, 0.45], buta: [shrub, brown, 0.6] };
-    const snap = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+    let snap: THREE.WebGLRenderer | null = null; const pen = () => snap ??= new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     for (const t of Object.keys(LOOK) as Species[]) {
       const [lt, bt, sway] = skin[t], lm = leafMaterial(lt, sway), bm = seeThrough(new THREE.MeshLambertMaterial({ map: bt }));
       this.by[t] = LOOK[t].seeds.map(seed => {
@@ -202,7 +202,7 @@ export class Forest {
         const near = [...(bark ? [new THREE.InstancedMesh(bark, bm, 130)] : []), new THREE.InstancedMesh(leaf, lm, 130)];
         for (const o of near) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.count = 0; scene.add(o); }
         near[near.length - 1].setColorAt(0, new THREE.Color());
-        const quad = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), mat = far(this.shot(snap, near.map(o => new THREE.Mesh(o.geometry, o.material)), w, h), this.light, fog); this.fogs.push(mat);
+        const quad = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), id = `${t}${seed}`, cv = this.side[id] = this.old(ready[id]) ?? this.shot(pen(), near.map(o => new THREE.Mesh(o.geometry, o.material)), w, h), mat = far(leafTexture(cv, [66, 88, 40]), this.light, fog); this.fogs.push(mat);
         const f = new THREE.InstancedMesh(quad, mat, 1); f.setColorAt(0, new THREE.Color()); f.frustumCulled = false; f.count = 0; scene.add(f);
         const k: Kind = { t, near, far: f, h, shade: 0, home: scene, list: [] }; this.kinds.push(k);
         // Soya xaritasiga faqat eng yaqin daraxtlar chiziladi
@@ -210,13 +210,16 @@ export class Forest {
         return k;
       });
     }
-    snap.dispose(); snap.forceContextLoss();
+    { const r = snap as THREE.WebGLRenderer | null; r?.dispose(); r?.forceContextLoss(); }
   }
+  side: Record<string, HTMLCanvasElement> = {};
+  /** Yon rasmlar oldindan tayyorlab qo'yilgan (tools/pics.py): har ochilishda qayta chizilmaydi */
+  private old(im?: CanvasImageSource & { width: number; height: number }) { if (!im) return null; const cv = canvas(im.width, im.height); cv.getContext('2d', { willReadFrequently: true })!.drawImage(im, 0, 0); return cv; }
   /** Daraxtning yon rasmi: uzoqdan ko'rinishi uchun */
   private shot(r: THREE.WebGLRenderer, parts: THREE.Mesh[], w: number, h: number) {
     const H = 640, W = Math.max(96, Math.round(H * w / h)), s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-w / 2, w / 2, h, 0, 0.1, 100); r.setSize(W, H, false); r.setClearColor(0, 0);
     cam.position.set(0, 0, 50); s.add(new THREE.HemisphereLight(0xdff1ff, 0x8a9a5a, 1.42)); const l = new THREE.DirectionalLight(0xfff0cf, 2); l.position.set(0.7, 0.95, 0.75); s.add(l, ...parts); r.render(s, cam);
-    const cv = canvas(W, H); cv.getContext('2d')!.drawImage(r.domElement, 0, 0); return leafTexture(cv, [66, 88, 40]);
+    const cv = canvas(W, H); cv.getContext('2d')!.drawImage(r.domElement, 0, 0); return cv;
   }
   /** Tugma uchun rasm */
   icon(t: Species) { const g = new THREE.Group(); for (const o of this.by[t][0].near) g.add(new THREE.Mesh(o.geometry, o.material)); return g; }

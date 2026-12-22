@@ -49,7 +49,10 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   const lanes = LANES;
   /* ---------- Asfalt ---------- */
   /** Tekis rang ustida har nuqtada ozgina farq: katta rasm ham bir zumda chiziladi */
-  const tone = (c: C2, w: number, h: number, base: [number, number, number], amp: number) => { const m = c.createImageData(w, h), d = m.data, r = rng(w + h); for (let i = 0; i < d.length; i += 4) { const v = (r() + r() - 1) * amp; d[i] = base[0] + v; d[i + 1] = base[1] + v; d[i + 2] = base[2] + v; d[i + 3] = 255; } c.putImageData(m, 0, 0); };
+  const tone = (c: C2, w: number, h: number, base: [number, number, number], amp: number) => { 
+    // Donadorlik: 256 xil tayyor rang, har nuqtaga tasodifiy bittasi tushadi
+    const m = c.createImageData(w, h), d = new Uint32Array(m.data.buffer), r = rng(w + h), hue = Uint32Array.from({ length: 256 }, () => { const v = (r() + r() - 1) * amp, q = (k: number) => Math.max(0, Math.min(255, Math.round(base[k] + v))); return (255 << 24 | q(2) << 16 | q(1) << 8 | q(0)) >>> 0; });
+    for (let i = 0, k = (w * 7919 + h) | 1; i < d.length; i++) { k ^= k << 13; k ^= k >>> 17; k ^= k << 5; d[i] = hue[k & 255]; } c.putImageData(m, 0, 0); };
   const TAR: [number, number, number] = [80, 84, 89], blot = (c: C2, w: number, h: number, n: number, seed: number) => { const r = rng(seed); for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h, R = 30 + r() * 120, g = c.createRadialGradient(x, y, 0, x, y, R), k = r() < 0.5 ? '20,22,25' : '150,152,150'; g.addColorStop(0, `rgba(${k},.1)`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; c.fillRect(x - R, y - R, R * 2, R * 2); } };
   const main = tex(1024, 2048, c => {
     tone(c, 1024, 2048, TAR, 15); blot(c, 1024, 2048, 46, 31); c.scale(4, 4);

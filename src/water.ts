@@ -5,7 +5,8 @@ import * as THREE from 'three';
 function waves(): THREE.DataTexture {
   const N = 256, H = new Float32Array(N * N), px = new Uint8Array(N * N * 4); let seed = 9; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const W = Array.from({ length: 34 }, (_, i) => { const k = 1 + Math.floor(i / 4), a = r() * 6.283; return [Math.round(Math.cos(a) * (k + 1)), Math.round(Math.sin(a) * (k + 1)), r() * 6.283, 1 / (k + 0.6)]; });
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let h = 0; for (const [a, b, c, d] of W) h += d * (1 - Math.abs(Math.sin((a * x + b * y) / N * Math.PI + c)) * 1.2) * 0.5 + d * Math.sin((a * x + b * y) / N * 6.2832 + c) * 0.5; H[y * N + x] = h; }
+  // To'lqin N nuqtadan keyin takrorlanadi: sinus har to'lqin uchun bir marta jadvalga yoziladi
+  for (const [a, b, c, d] of W) { const T = Float32Array.from({ length: N }, (_, k) => d * (1 - Math.abs(Math.sin(k / N * Math.PI + c)) * 1.2) * 0.5 + d * Math.sin(k / N * 6.2832 + c) * 0.5); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] += T[(a * x + b * y) & (N - 1)]; }
   let lo = 1e9, hi = -1e9; for (const h of H) { lo = Math.min(lo, h); hi = Math.max(hi, h); } const at = (x: number, y: number) => (H[((y + N) % N) * N + (x + N) % N] - lo) / (hi - lo);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, g = 9; px[i] = 127.5 + Math.max(-1, Math.min(1, (at(x - 1, y) - at(x + 1, y)) * g)) * 127; px[i + 1] = 127.5 + Math.max(-1, Math.min(1, (at(x, y - 1) - at(x, y + 1)) * g)) * 127; px[i + 2] = at(x, y) * 255; px[i + 3] = 255; }
   const t = new THREE.DataTexture(px, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;

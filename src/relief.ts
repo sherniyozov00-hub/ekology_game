@@ -18,7 +18,7 @@ function turfMap(): THREE.CanvasTexture {
     const t = i / 15000, x = r() * N, y = r() * N, a = -Math.PI / 2 + (r() - 0.5) * 2.6, L = 9 + r() * 24, v = 58 + t * 88 + r() * 46, dry = r() < 0.13, X = x + Math.cos(a) * L, Y = y + Math.sin(a) * L; c.strokeStyle = dry ? `rgb(${v * 1.16},${v * 1.04},${v * 0.66})` : `rgb(${v * 0.93},${v * 1.06},${v * 0.72})`; c.lineWidth = 1 + r() * 1.7;
     for (const ox of X < 0 || x < 40 ? [0, N] : X > N || x > N - 40 ? [0, -N] : [0]) for (const oy of Y < 0 || y < 40 ? [0, N] : y > N - 40 ? [0, -N] : [0]) { c.beginPath(); c.moveTo(x + ox, y + oy); c.quadraticCurveTo(x + ox + Math.cos(a) * L * 0.5 + 2, y + oy + Math.sin(a) * L * 0.6, X + ox, Y + oy); c.stroke(); }
   }
-  const im = c.getImageData(0, 0, N, N), d = im.data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 16) for (let k = 0; k < 3; k++) m[k] += d[i + k]; const n = d.length / 16; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, 127.5 + (d[i + k] / (m[k] / n) - 1) * 118); c.putImageData(im, 0, 0);
+  const im = c.getImageData(0, 0, N, N), d = im.data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 16) for (let k = 0; k < 3; k++) m[k] += d[i + k]; const n = d.length / 16, lut = m.map(s => Uint8ClampedArray.from({ length: 256 }, (_, v) => 127.5 + (v / (s / n) - 1) * 118)); for (let i = 0; i < d.length; i += 4) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; } c.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANI; return t;
 }
 export function craggy(m: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {

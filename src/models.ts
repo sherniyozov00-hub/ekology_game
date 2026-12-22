@@ -143,10 +143,10 @@ export function fused(root: THREE.Object3D): THREE.Group {
 const plain = new THREE.MeshLambertMaterial({ vertexColors: true });
 /** Rangli oddiy shakl (arava, odam, shiypon uchun) */
 export function solid(geo: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0): Part {
-  let g = geo.index ? geo.toNonIndexed() : geo;
-  g = g.translate(x, y, z);
-  const n = g.attributes.position.count, c = new THREE.Color(color), arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) arr.set([c.r, c.g, c.b], i * 3);
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position.array as Float32Array;
+  if (x || y || z) for (let i = 0; i < p.length; i += 3) { p[i] += x; p[i + 1] += y; p[i + 2] += z; }
+  const c = new THREE.Color(color), arr = new Float32Array(p.length);
+  for (let i = 0; i < arr.length; i += 3) { arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
   return { geo: g, mat: plain, name: 'plain' };
 }
