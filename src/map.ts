@@ -55,7 +55,7 @@ export const TRACKS: { pts: P2[]; half: number }[] = [
 ];
 /** Tuproq maydonchalar: [x0, z0, x1, z1] */
 export const PADS: [number, number, number, number][] = [
-  [STORAGE.x - 13, STORAGE.z - 13, STORAGE.x + 13, STORAGE.z + 13], [-59, -41, -37, -27], [MARKET.x - 17, MARKET.z - 11, MARKET.x + 17, MARKET.z + 5], [STORAGE.x - 4, -7.5, STORAGE.x + 4, -4], [-65, -53, -58, -35], [-99, -57.4, -56, -52.2], [-59, -57.4, -37, -41], [-65, -35, -57, -20], [-59, -41, -54, -20],
+  [STORAGE.x - 13, -52, STORAGE.x + 13, STORAGE.z + 13], [-59, -41, -37, -27], [MARKET.x - 17, MARKET.z - 11, MARKET.x + 17, MARKET.z + 5], [STORAGE.x - 4, -7.5, STORAGE.x + 4, -4], [-65, -53, -58, -35], [-112.5, -65.6, -56, -52.2], [-59, -57.4, -37, -41], [-65, -35, -57, -20], [-59, -41, -54, -20],
   [34, 99, 102, 109.4], [68.4, 66, 89, 100], [102, 86, 120, 109.4], [232, -68, 241, -36],
 ];
 const boxes = TRACKS.flatMap(t => t.pts.slice(1).map((q, i) => { const p = t.pts[i]; return [Math.min(p[0], q[0]) - t.half, Math.min(p[1], q[1]) - t.half, Math.max(p[0], q[0]) + t.half, Math.max(p[1], q[1]) + t.half]; }));
@@ -81,7 +81,7 @@ export const nearWater = (x: number, z: number, m: number) => CANALS.some(l => g
 
 /** Tekislangan hududlar: bu yerlarda yer do'nglari yo'q */
 export const FLATS: [number, number, number, number][] = [
-  [-139, 16, -52, 128], [-154, -64, -84, -2], [-238, 126, -50, 226], [-240, -160, -8, -142], [-240, -160, -194, 226], [-142, -222, -10, -150], [8, -222, 138, -142], [-212, 14, -50, 28], [14, 106, 104, 226], [28, 54, 142, 118], [170, 34, 252, 176], [184, -126, 256, -30], [18, -70, 134, -56], [-280, -140, -224, -30], [234, 10, 288, 108], [100, 170, 140, 182],
+  [-139, 16, -52, 128], [-118, -86, -54, -48], [148, 100, 172, 124], [-154, -64, -84, -2], [-238, 126, -50, 226], [-240, -160, -8, -142], [-240, -160, -194, 226], [-142, -222, -10, -150], [8, -222, 138, -142], [-212, 14, -50, 28], [14, 106, 104, 226], [28, 54, 142, 118], [170, 34, 252, 176], [184, -126, 256, -30], [18, -70, 134, -56], [-280, -140, -224, -30], [234, 10, 288, 108], [100, 170, 140, 182],
 ];
 /** Ikkinchi va uchinchi baza: garaj markazi va burilishi (90° ga karrali) */
 export interface Base { x: number; z: number; rot: number; hall: boolean; shed: [number, number] | null }

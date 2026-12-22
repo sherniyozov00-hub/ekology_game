@@ -1,15 +1,15 @@
 // Hudud: relyef, tog'lar, daryo, yo'llar, qishloq va daraxtlar.
 import * as THREE from 'three';
-import { PENS, POLES_EW, POLES_NS, FIELDS, MARKET, STORAGE, VALLEY, riverX } from './config';
+import { PENS, POLES_EW, POLES_NS, FIELDS, BARN, MARKET, STORAGE, VALLEY, riverX } from './config';
 import { cellPos } from './farm';
 import { buildGarages } from './garage';
 import { buildIrrigation } from './irrigation';
 import { ANI, gritty } from './look';
-import { buildHomes, buildMarket, plate, shelterKit } from './village';
+import { buildBarn, buildHomes, buildMarket, plate } from './village';
 import { metres, waterMaterial } from './water';
 import { craggy } from './relief';
 import { BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
-import { box, cut, gather, joined, model, still, type Model } from './models';
+import { box, cut, gather, model, still } from './models';
 import type { Hit, Surface } from './physics';
 import { buildStreets, type Soft } from './streets';
 import { buildFarmyard } from './farmyard';
@@ -34,7 +34,8 @@ function land(x: number, z: number): number {
   if (Math.hypot(x, z) < VALLEY + 14) m *= smooth(9, 26, road);
   const peaks = ridge(120, 7) ** 2 * 105 + ridge(48, 31) * 34 + noise(x / 17, z / 17) * 9;
   let bumps = (noise(x / 26, z / 26) - 0.5) * 2 + (noise(x / 70 + 3, z / 70) - 0.5) * 3.2; bumps *= smooth(125, 210, Math.hypot(x, z)) * smooth(8, 24, road); if (bumps) for (const [a, b, c, d] of FLATS) bumps *= smooth(0, 14, Math.max(a - x, x - c, b - z, z - d));
-  return m * (14 + peaks) + bumps - 4.2 * (1 - smooth(5, 13, river));
+  // Yog'och ko'prik uchlarida qirg'oq ko'tarilgan: dala yo'li ko'prikka tekis chiqadi
+  const near = 1 - smooth(5, 13, Math.abs(z - BRIDGE.z)); return m * (14 + peaks) + bumps - 4.2 * (1 - smooth(5, 13 - near * 4.5, river));
 }
 /* Ekrandagi yer uchburchaklari bilan bir xil to'r: g'ildirak yerga botmaydi va muallaq turmaydi */
 const SIZE = 1600, SEG = 320, STEP = SIZE / SEG, grid = new Float32Array((SEG + 1) ** 2);
@@ -90,10 +91,10 @@ export function hitAt(x: number, z: number, r: number, high = false): Hit | null
 /** Binolar izi: karta chizish uchun */
 export const footprints = () => walls.filter(w => w.w > 1.3 && w.d > 1.3 && !w.low && !nearWater(w.x, w.z, 0.5)).map(w => ({ x: w.x, z: w.z, w: w.w, d: w.d, rot: Math.atan2(w.s, w.c) }));
 /** Kamera devor ichiga kirmasligi uchun */
-export const indoors = (x: number, z: number, m: number) => (Math.abs(x - SHELTER.x) < 9 + m && Math.abs(z - SHELTER.z) < 5.4 + m) || walls.some(w => { if (w.d < 1) return false; const ox = x - w.x, oz = z - w.z; return Math.abs(ox * w.c - oz * w.s) < w.w + m && Math.abs(ox * w.s + oz * w.c) < w.d + m; });
+export const indoors = (x: number, z: number, m: number) => (Math.abs(x - SHELTER.x) < SHELTER.w / 2 + 0.6 + m && Math.abs(z - SHELTER.z) < SHELTER.h / 2 + 0.6 + m) || walls.some(w => { if (w.d < 1) return false; const ox = x - w.x, oz = z - w.z; return Math.abs(ox * w.c - oz * w.s) < w.w + m && Math.abs(ox * w.s + oz * w.c) < w.d + m; });
 export function allowedAt(x: number, z: number): boolean {
-  if (Math.hypot(x, z) > VALLEY - 1) return false; if (onRoad(x, z, 0.4) || onBridge(x, z)) return true;
-  const y = mesh(x, z); return y > -0.45 && y < 12;
+  if (Math.hypot(x, z) > VALLEY - 1) return false; if (onRoad(x, z, 0.4) || onBridge(x, z, 0.3)) return true;
+  const y = mesh(x, z); return (y > -0.45 || (y > -1.1 && onDirt(x, z, 0.5))) && y < 12;
 }
 
 /** Yer 160 metrlik bo'laklarga bo'lib quriladi: yaqin joylar mayda to'rda, uzoq tog'lar yirik to'rda, ko'rinmagani umuman chizilmaydi */
@@ -169,15 +170,7 @@ function water(scene: THREE.Scene) {
 }
 
 /* ---------- Binolar ---------- */
-/** G'aramxona: ustunli shiypon, presslar uning tagiga teriladi */
-const shelter = (): Model => {
-  const p: Model = [];
-  for (const x of [-7.5, 0, 7.5]) for (const z of [-4, 4]) p.push(box(0.35, 5.4, 0.35, 0x7a5533, x, 2.7, z));
-  for (const s of [-1, 1]) { const b = box(17.4, 0.16, 5.4, s < 0 ? 0x3c86ae : 0x347799); b.geo.rotateX(s * 0.3).translate(0, 6, s * 2.45); p.push(b); }
-  p.push(box(16.5, 0.3, 0.3, 0x7a5533, 0, 5.4, -4), box(16.5, 0.3, 0.3, 0x7a5533, 0, 5.4, 4), ...shelterKit());
-  return joined(p);
-};
-export const SHELTER = { x: STORAGE.x, z: STORAGE.z - 13 };
+export const SHELTER = BARN;
 
 function village(scene: THREE.Scene) {
   const b = still, P = Math.PI;
@@ -189,9 +182,9 @@ function village(scene: THREE.Scene) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, c = Math.cos(rot), s = Math.sin(rot); addWall(x + cx * c + cz * s, z - cx * s + cz * c, (x1 - x0) / 2, (z1 - z0) / 2, rot);
   };
   // Hovli
-  b.add(shelter(), SHELTER.x, 0, SHELTER.z); addWall(SHELTER.x, SHELTER.z, 7.8, 4.2);
+  buildBarn(scene, addWall);
   put('farmhouse_with_veranda', -48, -66, 0, true, cut(model('farmhouse_with_veranda'), (x, _y, z) => Math.abs(x) < 9.7 && Math.abs(z) < 7.6));
-  put('barn', -106, -68, P / 2); yard = buildFarmyard(scene, addWall, addPost, earth); garage = buildGarages(scene, (x, z, w, d) => addWall(x, z, w, d)); put('rural_water_tower', -14, -56); put('chicken_coop', -66, -12, P / 2); put('nelore_cattle_herd', -84, -28);
+  put('barn', -86, -95, P / 2); yard = buildFarmyard(scene, addWall, addPost, earth); garage = buildGarages(scene, (x, z, w, d) => addWall(x, z, w, d)); put('rural_water_tower', -14, -56); put('chicken_coop', -66, -12, P / 2); put('nelore_cattle_herd', -84, -28);
   // Qishloq
   const homes: [string, number, number, number][] = [
     ['small_farmhouse', 15, -62, -P / 2], ['small_farmhouse_blue', 15, -82, -P / 2], ['small_farmhouse', -15, -92, P / 2], ['small_farmhouse_blue', 15, -102, -P / 2], ['small_farmhouse', -15, -114, P / 2],
@@ -207,7 +200,7 @@ function village(scene: THREE.Scene) {
   put('greenhouse', -38, 66, P / 2); put('greenhouse', -38, 78, P / 2); put('windmill_water_pump', 72, -72);
   for (const [x, z, a] of [[118, 300, -2.3], [-168, -272, 0.8], [-300, 120, 1.9], [320, -140, -1.2]]) put('mountain_cabin', x, z, a); put('stone_shelter', -330, -60, 1.2); put('stone_shelter', 60, 340, 2.6);
   // Janubiy baza: yoqilg'i shoxobchasi, siloslar, suv minorasi, issiqxonalar
-  put('farm_fuel_station', 111, 98, P / 2); put('grain_silos_pair', 124, 80); put('water_tank_tower', 134, 96); put('greenhouse', 110, 74); put('weathered_barn', 40, 74, 0);
+  put('farm_fuel_station', 111, 98, P / 2, false); for (const [u, v, w, d] of [[0, -1.5, 3.8, 2.1], [2, 2.4, 0.9, 0.6], [-2.1, 2, 0.5, 0.4], [-4.4, -4.1, 0.2, 0.2], [4.4, -4.1, 0.2, 0.2], [-4.4, 3.4, 0.2, 0.2], [4.4, 3.4, 0.2, 0.2]]) addWall(111 + v, 98 - u, d, w);   // shiypon tagiga kirsa bo'ladi: faqat sisterna, nasos va ustunlar to'siq put('grain_silos_pair', 124, 80); put('water_tank_tower', 134, 96); put('greenhouse', 110, 74); put('weathered_barn', 40, 74, 0);
   // Sharqiy baza: quyosh stansiyasi; asalarichilik, suv tegirmoni, baliq hovuzi
   put('rural_solar_power_plant', 208, -104); put('apiary_beehives', -38, 124); put('apiary_beehives', 112, -132, 0.4); put('water_wheel_mill', riverX(26) - 17, 26, P); put('weathered_barn', -234, -8 - 14, P / 2);
   for (const [x, z, a] of [[-310, 40, 0.4], [36, 300, 1.2], [330, 40, 2.2]]) { put('pond_with_pier', x, z, a, false); addPost(x, z, 6); }

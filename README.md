@@ -1,6 +1,6 @@
 # Toza ferma 3D
 
-Three.js'dagi ferma simulyatori. Tog'lar o'ragan vodiyda traktor bilan yerni shudgor qilasiz, tekislaysiz, urug' ekasiz, sug'orasiz, beda va somonni press qilasiz, g'aramlaysiz, sotasiz, yangi yer olasiz, daraxt ekasiz. Yo'l bo'yidagi axlatni terib, tabiatni tozalaysiz.
+Three.js'dagi ferma simulyatori. Tog'lar o'ragan vodiyda traktor bilan yerni shudgor qilasiz, tekislaysiz, urug' ekasiz, sug'orasiz, zararkunandaga dori sepasiz, ekinni o'rasiz, somonni press qilib somonxonaga olib borasiz, sotasiz, yangi yer olasiz, daraxt ekasiz. Yo'l bo'yidagi axlatni terib, tabiatni tozalaysiz.
 
 ## Ishga tushirish
 
@@ -45,20 +45,27 @@ Daryodagi to'g'ondan magistral kanal boshlanadi va hovuzga boradi. Nasos stansiy
 2. **Dlinnabaza** shudgorni tekislaydi: yer silliq va och rangga kiradi. Tekislanmagan yerga selka ekmaydi.
 3. **Selka** urug' sepadi. Urug' qopdan kamayadi, tugasa sotib olinadi. Tomorqada pushta oladi.
 4. **Suv.** Ekilgan yer darrov sug'oriladi, suvsiz urug' unmaydi.
-5. Avval **niholcha** chiqadi, keyin ekin o'sadi. Pishgach **press** yoki **yig'gich** ishlaydi.
+5. Avval **niholcha** chiqadi, keyin ekin o'sadi. O'sayotganda **zararkunanda** tushishi mumkin: barglar sarg'ayadi, qo'ng'izlar ko'rinadi va hosil kamayadi.
+6. **Purkagich** dori sepadi. Tabiiy dori qimmatroq, lekin tabiatga zarar qilmaydi. Kimyoviy dori arzon, ammo tabiat va tuproq kuchini kamaytiradi.
+7. **O'rgich** pishgan ekinni o'radi: don bunkerga tushadi, orqada poya uyumi qoladi. Don somonxona yoki bozorga borganda sotiladi.
+8. **Press** uyumni yig'ib, o'ram qiladi. O'rilmagan ekinda press ishlamaydi.
+9. **Arava** o'ramlarni yuklaydi. **Somonxona** ichidan yurib o'tsangiz, o'ramlar o'zi taxlanadi.
 
-**Borona** shart emas: shudgordan keyin yursangiz, hosil ko'payadi.
+Tomorqada hosilni **yig'gich**, olmani **olma tergich** oladi.
 
-Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda iz qoldiradi. Yo'lda uni ko'tarib yurish kerak: tushirilgan holda traktor sekinlashadi va tezroq eskiradi. G'ildiraklar ham yumshoq tuproqda iz qoldiradi.
+**Borona** shart emas: shudgor yoki o'rilgan poyadan keyin yursangiz, hosil ko'payadi.
+
+Vosita dalaga kirganda, unga ish bo'lsa, o'zi tushadi va daladan chiqqanda o'zi ko'tariladi. Richag bilan qo'lda ham boshqariladi. Navbati kelmagan vosita ulansa, tepada "Avval: ..." degan yozuv chiqadi. Vosita faqat tushirilganda ishlaydi va aynan traktor yurgan yo'lda iz qoldiradi. Yo'lda uni ko'tarib yurish kerak: tushirilgan holda traktor sekinlashadi va tezroq eskiradi. G'ildiraklar ham yumshoq tuproqda iz qoldiradi.
 
 ## Yerlar
 
-- **Katta dalalar:** bug'doy, beda, paxta, makkajo'xori, kungaboqar. Press bilan yig'iladi. Urug' seyalka ulanganda chiqadigan qatordan tanlanadi.
+- **Katta dalalar:** bug'doy, beda, paxta, makkajo'xori, kungaboqar. O'rgich bilan o'riladi, keyin press qilinadi. Urug' selka ulanganda chiqadigan qatordan tanlanadi.
 - **Almashlab ekish:** har bir hosil tuproq kuchini oladi, bir ekin ketma-ket ekilsa yer yana ham tez charchaydi. Beda aksincha tuproqni boyitadi. Beda o'zi qayta o'sadi, uni istalgan payt haydab, o'rniga boshqa ekin ekish mumkin.
-- **Tomorqa:** sabzi, kartoshka, piyoz, gul, olma, nihol, pomidor, tarvuz, qovun, karam. Har birining o'z yeri, panjarasi va taxta belgisi bor, yig'gich bilan yig'iladi va yashikka tushadi. Nihol yeri ekish uchun bepul nihol beradi.
+- **Tomorqa:** sabzi, kartoshka, piyoz, gul, olma, nihol, pomidor, tarvuz, qovun, karam. Har birining o'z yeri, panjarasi va taxta belgisi bor, yig'gich (olma esa olma tergich) bilan yig'iladi va yashikka tushadi. Nihol yeri ekish uchun bepul nihol beradi.
 - **Qo'yxona va otxona:** beda yoki somon o'ramini aravada yo'ldagi oq halqaga olib borsangiz, oxur to'ladi. To'q qo'ylar jun beradi, to'q otlardan go'ng chiqadi, u tuproqqa bepul o'g'it bo'ladi (go'ng bo'lmasa, o'g'it 12 tanga).
 - **Holat paneli:** yerga yaqinlashsangiz, chap tepada ekin nomi, o'sishi, qolgan vaqti, kutilayotgan hosil va datchik ko'rsatkichlari chiqadi.
-- **Garaj:** traktor kiradi, domkratda ko'tarilib ta'mirlanadi, rangi almashtiriladi. Yonidagi ayvonda ulanmagan aravalar turadi.
+- **Garaj:** traktor kiradi, domkratda ko'tarilib ta'mirlanadi, rangi almashtiriladi. Yonidagi ayvonda ulanmagan vositalar turadi, bo'sh joylariga traktorni qo'yish mumkin.
+- **Somonxona:** garaj oldidagi qizil bino, ikki tomoni ochiq. Chapda o'ramlar, o'ngda yashiklar taxlanadi. Ayvon, garaj va somonxona ichiga kirib, to'xtab turish mumkin.
 
 ## Urug' va suv
 
@@ -130,8 +137,8 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/plants.ts` | Ekinlar, yashiklar, yer belgilari |
 | `src/garage.ts` | Garaj, asboblar, domkratlar, ayvon |
 | `src/tractorModel.ts` | Traktor modeli (o'zimizniki, kod bilan yasalgan) |
-| `src/implements.ts` | Borona, selka, press, yig'gich, arava: kod bilan yasalgan |
-| `src/village.ts` | Qishloq uylari, darvoza, ishkom, bozor rastalari |
+| `src/implements.ts` | Plug, borona, selka, purkagich, o'rgich, press, yig'gich, olma tergich, arava: kod bilan yasalgan |
+| `src/village.ts` | Qishloq uylari, darvoza, ishkom, bozor rastalari, somonxona |
 | `src/noise.ts` | Rasmlar uchun tez shovqin |
 | `src/actors.ts` | Traktor va aravalar ko'rinishi, ekin, presslar, chang |
 | `src/main.ts` | Ekran, boshqaruv, kamera, karta |

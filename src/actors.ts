@@ -1,10 +1,10 @@
 // Harakatlanadigan narsalar: traktor va aravalarning ko'rinishi, presslar, dalalar, chang va tutun.
-import { baler, digger, flatbed, harrow, planter } from './implements';
+import { REEL, baler, digger, flatbed, harrow, mower, picker, planter, sprayer } from './implements';
 import * as THREE from 'three';
 import { wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BIG_CART, CROPS, FIELDS, TRACTORS, type CropId, type ToolId } from './config';
-import { bare, cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, type Farm } from './farm';
+import { bare, cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, type Farm, light } from './farm';
 import { LOOKS, SoilMap, wildMaterial, type Rect, type Spot3 } from './soil';
 import { APPLES, crate, fence, yardCorner, type Kit } from './plants';
 import { box, group, joined, model, solid, still, type Model } from './models';
@@ -20,19 +20,23 @@ export const RIGS: Record<ToolId, Rig> = {
   harrow: { mount: true, mass: 1500, axle: 2.6, drag: 9500, body: [{ x: 0, z: -3, r: 1.5 }, { x: -2.4, z: -3, r: 0.8 }, { x: 2.4, z: -3, r: 0.8 }] },
   leveler: { mass: 2100, axle: 7.4, work: 5, drag: 9000, body: [{ x: 0, z: -2, r: 0.8 }, { x: -1.9, z: -4.6, r: 1 }, { x: 1.9, z: -4.6, r: 1 }, { x: 0, z: -7.4, r: 1.3 }] },
   planter: { mass: 1800, axle: 4.1, drag: 6500, body: [{ x: 0, z: -3, r: 1.2 }, { x: -2, z: -3.4, r: 0.9 }, { x: 2, z: -3.4, r: 0.9 }] },
+  sprayer: { mount: true, mass: 1500, axle: 2.45, drag: 300, body: [{ x: 0, z: -1.7, r: 1.2 }] },
+  // O'rgich oldinda: work manfiy — ish joyi tirkama nuqtasidan oldinga
+  mower: { mount: true, mass: 1900, axle: 2, work: -7.1, drag: 5200, body: [{ x: 0, z: 6.6, r: 1 }, { x: -1.9, z: 6.6, r: 0.9 }, { x: 1.9, z: 6.6, r: 0.9 }, { x: 0, z: -1.6, r: 1.1 }] },
+  picker: { mass: 1700, axle: 4.3, work: 2.7, drag: 900, body: [{ x: 0, z: -2.4, r: 1.1 }, { x: 0, z: -4.8, r: 1.2 }] },
   baler: { mass: 2800, axle: 2.9, drag: 5500, body: [{ x: 0, z: -2.9, r: 1.55 }, { x: -2.7, z: -1.5, r: 0.6 }, { x: 2.7, z: -1.5, r: 0.6 }] },
   digger: { mass: 2200, axle: 3.6, drag: 8500, body: [{ x: 0, z: -3.2, r: 1.5 }, { x: -2.5, z: -2, r: 0.8 }, { x: 2.5, z: -2, r: 0.8 }] },
   cart: { mass: 1300, axle: 5.2, drag: 0, body: [{ x: 0, z: -2.6, r: 1.3 }, { x: 0, z: -5.2, r: 1.3 }, { x: 0, z: -7.8, r: 1.3 }] },
 };
 /** Plug korpuslari: o'rtadan yon masofa va uzunasiga joyi (tirkama nuqtasidan) */
 export const bodies = (big: boolean) => { const n = big ? 14 : 10; return Array.from({ length: n }, (_, i) => ({ x: ((n - 1) / 2 - i) * 0.5, z: -1.55 - i * (big ? 0.3 : 0.4) })); };
-const LIFT: Record<ToolId, number> = { plow: 0.62, harrow: 0.45, leveler: 0, planter: 0.38, baler: 0, digger: 0, cart: 0 };
+const LIFT: Record<ToolId, number> = { plow: 0.62, harrow: 0.45, leveler: 0, planter: 0.38, sprayer: 0.25, mower: 0, picker: 0, baler: 0, digger: 0, cart: 0 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /* ---------- Traktor ---------- */
 export class Tractor {
   root = new THREE.Group();
-  phys = new Vehicle(); man: THREE.Group; helm = new THREE.Group(); screen: THREE.Mesh; lift = 1; private heads: THREE.Object3D[] = []; private tip = 0; private tilt = 0; private mounds: THREE.Mesh[] = []; private pile = 0;
+  phys = new Vehicle(); man: THREE.Group; helm = new THREE.Group(); screen: THREE.Mesh; lift = 1; private heads: THREE.Object3D[] = []; folds: { o: THREE.Object3D; k: number }[] = []; private spins: { id: ToolId; o: THREE.Object3D; axis: 'x' | 'y'; k: number }[] = []; private tip = 0; private tilt = 0; private mounds: THREE.Mesh[] = []; private pile = 0;
   private bodies: { root: THREE.Group; wheels: { o: THREE.Object3D; r: number; front: boolean; right: boolean; track?: Track }[] }[] = []; kind = 0;
   /** v — oddiy va katta turi; wing — yo'lda yig'iladigan qanoti */
   tools = {} as Record<ToolId, { pivot: THREE.Group; axle: number; v: [THREE.Group, THREE.Group]; wing?: THREE.Object3D }>;
@@ -52,6 +56,18 @@ export class Tractor {
       const mk = (W: number) => { const m = digger(W), v = new THREE.Group(), head = new THREE.Group(); head.add(group(joined(m.head))); v.add(group(joined(m.frame)), head); this.heads.push(head); return { v, wing: head }; };
       this.add('digger', 3.6, mk(6.6).v, mk(9.4));
     }
+    { // Purkagich: ikki qanoti ikki bukilib ko'tariladi, dalada to'liq yoyiladi
+      const mk = (W: number) => { const m = sprayer(W), v = new THREE.Group(); v.add(group(joined(m.frame))); for (const i of [0, 1]) { const s = i ? 1 : -1, a = new THREE.Group(), b = new THREE.Group(); a.position.set(s * m.hinge[0], m.hinge[1], m.hinge[2]); b.position.x = s * m.reach; a.add(group(joined(m.inner[i])), b); b.add(group(joined(m.outer[i]))); v.add(a); this.folds.push({ o: a, k: s * 1.5 }, { o: b, k: -s * 3.02 }); } return v; };
+      this.add('sprayer', 2.45, mk(12), { v: mk(16) });
+    }
+    { // O'rgich: jatka oldinda, richag uni ko'taradi, barabani aylanadi
+      const mk = (W: number) => { const m = mower(W), v = new THREE.Group(), head = new THREE.Group(), reel = new THREE.Group(); reel.add(group(joined(m.reel))); reel.position.set(...REEL); head.userData.tilt = -0.045; head.add(group(joined(m.head)), reel); v.add(group(joined(m.frame)), head); this.heads.push(head); this.spins.push({ id: 'mower', o: reel, axis: 'x', k: 1.5 }); return v; };
+      this.add('mower', 2, mk(7), { v: mk(10) });
+    }
+    { // Olma tergich: yon to'rlari yo'lda yuqoriga yig'iladi, cho'tkalari aylanadi
+      const mk = (W: number) => { const m = picker(W), v = new THREE.Group(); v.add(group(joined(m.frame))); for (const i of [0, 1]) { const s = i ? 1 : -1, a = new THREE.Group(), b = new THREE.Group(); a.position.set(s * m.hinge[0], m.hinge[1], m.hinge[2]); b.position.set(s * m.at[0], m.at[1], m.at[2]); b.add(group(joined(m.brush))); a.add(group(joined(m.arm[i])), b); v.add(a); this.folds.push({ o: a, k: s * 1.15 }); this.spins.push({ id: 'picker', o: b, axis: 'y', k: s * 2.2 }); } return v; };
+      this.add('picker', 4.3, mk(6.8), { v: mk(10) });
+    }
     { // Dlinnabaza: uzun rama, o'rtasida tekislovchi pichoqlar. Richag faqat pichoqlarni tushiradi
       const mk = (big: boolean) => { const m = levelerModel(big), v = new THREE.Group(), head = new THREE.Group(); head.add(group(m.blade)); v.add(group(m.frame), head); this.heads.push(head); const h = heap(big ? 9 : 6.2); v.add(h); this.mounds.push(h); return { v, wing: head }; };
       this.add('leveler', 7.4, mk(false).v, mk(true));
@@ -66,6 +82,7 @@ export class Tractor {
     for (const x of [-1.42, 1.42]) { wagon.push(box(0.07, 0.42, 7.2, G2, x, 1.32, -5.2), box(0.03, 0.08, 7.1, 0xf3eee0, x * 1.02, 1.36, -5.2)); for (const z of [-3.9, -6.3]) wagon.push(box(0.09, 0.55, 0.1, 0x343a40, x, 1.36, z)); for (const z of [-3.4, -6.5, -7.7]) tyre(wagon, x * 0.86, z, 0.54, 0xf3eee0); }
     const c0 = group(joined(cart)), c1 = group(joined(wagon)); this.add('cart', 5.2, c0, { v: c1 }); this.cartLoad = new Goods(this.tools.cart.pivot, goods, BIG_CART);
     for (const t of Object.values(this.tools)) { this.root.add(t.pivot); t.pivot.traverse(o => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) { const m = o.material as THREE.MeshLambertMaterial; if (m.type === 'MeshLambertMaterial' && m.vertexColors && !m.map) o.material = gear; } }); }
+    for (const f of this.folds) f.o.rotation.z = f.k;   // boshida qanotlar yig'ilgan
     scene.add(this.root);
   }
   private add(id: ToolId, axle: number, small: THREE.Group, big: { v: THREE.Group; wing?: THREE.Object3D }) { const pivot = new THREE.Group(); pivot.position.z = -1.2; pivot.add(small, big.v); big.v.visible = false; this.tools[id] = { pivot, axle, v: [small, big.v], wing: big.wing }; }
@@ -109,15 +126,19 @@ export class Tractor {
     });
     this.helm.rotation.z = -this.turned;
     // Arava yer relyefiga moslashadi, borona va seyalka ishlamaganda ko'tariladi
-    const g = RIGS[fm.tool], t = this.tools[fm.tool].pivot, [ax, az] = this.phys.axle(fm, g), S = Math.sin(p.trail), C = Math.cos(p.trail);
+    const g = RIGS[fm.tool], t = this.tools[fm.tool].pivot, front = (g.work ?? 0) < 0, [ax, az] = this.phys.axle(fm, g, front ? g.work : g.axle), S = Math.sin(p.trail), C = Math.cos(p.trail);
     { const to = down || fm.tool === 'cart' ? 0 : 1; this.lift += Math.max(-dt * 1.3, Math.min(dt * 1.1, to - this.lift)); }
-    const eased = this.lift * this.lift * (3 - 2 * this.lift); for (const h of this.heads) { h.position.y = eased * 0.4; h.rotation.x = eased * 0.1; }
+    const eased = this.lift * this.lift * (3 - 2 * this.lift); for (const h of this.heads) { h.position.y = eased * 0.4; h.rotation.x = eased * ((h.userData.tilt as number) ?? 0.1); }
     const hy = V.set(0, 0, -1.2).applyMatrix4(r.matrixWorld).y, wide = 1.2, l = rideY(ax + C * wide, az - S * wide), q = rideY(ax - C * wide, az + S * wide), ay = (l + q) / 2 + eased * LIFT[fm.tool] + (fm.tool === 'plow' ? -0.03 : 0);
-    this.tip += (Math.atan2(ay - hy, g.axle) - this.tip) * Math.min(1, dt * 9); this.tilt += (Math.atan2(l - q, wide * 2) - this.tilt) * Math.min(1, dt * 9);
+    for (const f of this.folds) f.o.rotation.z = f.k * eased; for (const q of this.spins) if (q.id === fm.tool) q.o.rotation[q.axis] += q.k * (1 - eased) * (0.8 + Math.abs(p.v)) * dt;
+    this.tip += ((front ? -Math.atan2(ay - hy, -g.work!) : Math.atan2(ay - hy, g.axle)) - this.tip) * Math.min(1, dt * 9); this.tilt += (Math.atan2(l - q, wide * 2) - this.tilt) * Math.min(1, dt * 9);
     { const w = this.tools[fm.tool].wing; if (w) { const to = 0.72 + 0.28 * (1 - eased); w.scale.x += (to - w.scale.x) * Math.min(1, dt * 4); } }
     t.rotation.set(this.tip + p.pitch, wrap(p.trail - fm.a), this.tilt - p.roll, 'YXZ');
   }
-  showLoad(list: CropId[]) { this.cartLoad.fill(list, i => { const up = i > 7, j = up ? i - 8 : i; return [(j % 2 ? 0.68 : -0.68), up ? 2.5 : 1.15, (up ? -3.5 : -2.7) - Math.floor(j / 2) * 1.65, Math.PI / 2]; }); }
+  private loadAt(i: number): [number, number, number, number] { const up = i > 7, j = up ? i - 8 : i; return [(j % 2 ? 0.68 : -0.68), up ? 2.5 : 1.15, (up ? -3.5 : -2.7) - Math.floor(j / 2) * 1.65, Math.PI / 2]; }
+  showLoad(list: CropId[]) { this.cartLoad.fill(list, i => this.loadAt(i)); }
+  /** Aravadagi i-joyning kartadagi nuqtasi */
+  loadPoint(i: number) { const [x, y, z] = this.loadAt(i); return new THREE.Vector3(x, y + 0.75, z).applyMatrix4(this.tools.cart.pivot.matrixWorld); }
 }
 
 /* ---------- Presslar ---------- */
@@ -155,11 +176,38 @@ export function baleModel(): Model {
   const side = solid(g.rotateZ(Math.PI / 2), 0xffffff), ends = solid(mergeGeometries([1, -1].map(s => new THREE.CircleGeometry(R * 0.955, 26).rotateY(s * Math.PI / 2).translate(s * W / 2, 0, 0))), 0xffffff);
   return [{ geo: side.geo, mat: wrap, name: 'pichan' }, { geo: ends.geo, mat: face, name: 'pichan' }];
 }
-/** G'aramxonada mahsulotlar piramida bo'lib teriladi */
-export const storeSlot = (i: number): [number, number, number, number] => {
-  const back = i % 2, k = Math.floor(i / 2), [row, col] = k < 9 ? [0, k] : [1, k - 9];
-  return [SHELTER.x - 6.4 + col * 1.6 + row * 0.8, 0.12 + row * 1.36, SHELTER.z + (back ? -1.7 : 1.2), Math.PI / 2];
+/** O'rilgan poya uyumi: bir katak uzunlikda, ustidan somonlar chiqib turadi. z — uyum bo'ylab */
+export function heapModel(): THREE.BufferGeometry {
+  const r = rng(91), nx = 9, nz = 7, W = 1.9, L = 2.24, p: number[] = [], c: number[] = [], n: number[] = [], H = (i: number, j: number) => { const u = i / nx * 2 - 1; return Math.max(0, 1 - Math.abs(u) ** 2.2) * 0.52 * (0.86 + 0.28 * Math.abs(Math.sin(i * 2.7 + (j % nz) * 4.1))); }, P = (i: number, j: number) => [(i / nx - 0.5) * W + Math.sin((j % nz) * 2.1 + i) * 0.05, H(i, j), (j / nz - 0.5) * L];
+  const T = (a: number[], b: number[], d: number[], k: number) => { const e = new THREE.Vector3().subVectors(new THREE.Vector3(...b), new THREE.Vector3(...a)).cross(new THREE.Vector3().subVectors(new THREE.Vector3(...d), new THREE.Vector3(...a))).normalize(); if (e.y < 0) e.multiplyScalar(-1); for (const q of [a, b, d]) { p.push(...q); c.push(k, k * 0.97, k * 0.9); n.push(e.x, e.y, e.z); } };
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const k = 0.5 + r() * 0.26, a = P(i, j), b = P(i, j + 1), d = P(i + 1, j), e = P(i + 1, j + 1); T(a, b, d, k); T(d, b, e, k * (0.92 + r() * 0.16)); }
+  for (let q = 0; q < 150; q++) { const u = r() * 2 - 1, z = (r() - 0.5) * L, y = Math.max(0, 1 - Math.abs(u) ** 2.2) * 0.52 * 0.95 + 0.02, a = (r() - 0.5) * 2.2 + (r() < 0.25 ? 1.57 : 0), l = 0.16 + r() * 0.26, t = (r() - 0.35) * 0.3, x = u * W / 2, dx = Math.sin(a) * l, dz = Math.cos(a) * l, w = 0.011 + r() * 0.008, k = 0.72 + r() * 0.42; T([x - dx, y - t * 0.4, z - dz], [x + dx + Math.cos(a) * w, y + t, z + dz - Math.sin(a) * w], [x + dx - Math.cos(a) * w, y + t, z + dz + Math.sin(a) * w], k); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
+}
+/** Zararkunanda qo'ng'iz: katak boshiga uchtadan */
+function beetles(): THREE.BufferGeometry {
+  const p: Model = []; for (const [x, y, z, a] of [[-0.5, 0, 0.35, 0.4], [0.45, 0.16, -0.2, 2.2], [0.05, 0.3, 0.6, 4]]) for (const [g, c, dz, dy] of [[new THREE.IcosahedronGeometry(0.12, 1).scale(0.86, 0.62, 1.25), 0xe04a1e, 0, 0], [new THREE.IcosahedronGeometry(0.06, 1), 0x1b1512, 0.15, -0.01], [new THREE.BoxGeometry(0.016, 0.02, 0.27), 0x1b1512, -0.01, 0.066]] as [THREE.BufferGeometry, number, number, number][]) { const q = solid(g.translate(0, dy, dz).rotateY(a).translate(x, y, z), c); p.push(q); }
+  return joined(p)[0].geo;
+}
+/** Somonxona: o'ramlar chap bo'lmada, yashiklar o'ng bo'lmada qator-qator taxlanadi. n — shu turdagi nechanchisi */
+export const storeSlot = (n: number, round: boolean): [number, number, number, number, number?] => {
+  const lay = Math.floor(n / 28), k = n % 28, row = Math.floor(k / 4), col = k % 4, x = 5.3 + col * 1.42, z = -SHELTER.h / 2 + 1.35 + row * 1.6;
+  return round ? [SHELTER.x - x - 0.1, 0.22 + lay * 1.34, SHELTER.z + z, Math.PI / 2, lay] : [SHELTER.x + x, 0.22 + lay * 0.92, SHELTER.z + z, 0];
 };
+/** Uchib o'tadigan buyumlar: aravaga sakragan o'ram, somonxonaga taxlanayotgan yuk, daraxtdan tushgan olma */
+export class Fly {
+  private list: { c: CropId; apple: boolean; a: THREE.Vector3; b: () => THREE.Vector3; t: number; T: number; h: number; spin: number; end?: () => void }[] = []; private goods: Goods; private red: THREE.InstancedMesh;
+  constructor(scene: THREE.Scene, m: GoodsModel) { this.goods = new Goods(scene, m, 24); this.red = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.13, 1), new THREE.MeshPhongMaterial({ color: 0xe03a22, specular: 0x666666, shininess: 40 }), 160); this.red.count = 0; this.red.frustumCulled = false; this.red.castShadow = true; scene.add(this.red); }
+  toss(c: CropId, a: THREE.Vector3, b: () => THREE.Vector3, T: number, h: number, end?: () => void, apple = false) { if (this.list.length > 180) { end?.(); return; } this.list.push({ c, a, b, t: 0, T, h, spin: Math.random() * 6, end, apple }); }
+  get busy() { return this.list.some(o => !o.apple); }
+  step(dt: number) {
+    if (!this.list.length && !this.red.count && !this.live) return; for (const o of this.list) o.t += dt / o.T; const done = this.list.filter(o => o.t >= 1); if (done.length) { this.list = this.list.filter(o => o.t < 1); for (const o of done) o.end?.(); }
+    const at = (o: Fly['list'][number]) => { const e = o.b(), t = Math.max(0, o.t), k = t * t * (3 - 2 * t); return V.set(o.a.x + (e.x - o.a.x) * k, o.a.y + (e.y - o.a.y) * k + Math.sin(t * Math.PI) * o.h, o.a.z + (e.z - o.a.z) * k); };
+    let n = 0; for (const o of this.list) if (o.apple && o.t > 0) { const p = at(o); this.red.setMatrixAt(n++, M.compose(p, Q.setFromEuler(E.set(o.spin + o.t * 5, o.spin, 0)), ONE)); } this.red.count = Math.min(160, n); this.red.instanceMatrix.needsUpdate = true;
+    const big = this.list.filter(o => !o.apple).slice(0, 24); this.goods.fill(big.map(o => o.c), i => { const p = at(big[i]); return [p.x, p.y, p.z, big[i].spin * 0 + Math.PI / 2, big[i].t * 3]; }); this.live = big.length > 0;
+  }
+  private live = false;
+}
 
 /* ---------- Dalalar ---------- */
 const YOUNG = new THREE.Color(0xb9d98a), RIPE = new THREE.Color(0xffffff), GREEN = new THREE.Color(0x86c24e);
@@ -217,9 +265,10 @@ function hoses(k: number): THREE.Group {
   const hx = d.x - 0.28; p.push(solid(new THREE.CylinderGeometry(0.075, 0.075, d.h + 0.4, 8).rotateX(Math.PI / 2), BLUE, hx, y, d.z + d.h / 2), solid(new THREE.CylinderGeometry(0.24, 0.24, 0.8, 14), 0x2b72b8, hx - 0.5, 0.45, z1 - 0.8), solid(new THREE.CylinderGeometry(0.12, 0.24, 0.16, 14), 0x1f5a93, hx - 0.5, 0.93, z1 - 0.8), box(0.5, 0.09, 0.09, BLUE, hx - 0.25, 0.3, z1 - 0.8), solid(new THREE.TorusGeometry(0.13, 0.03, 6, 14).rotateX(Math.PI / 2), 0xe23d2c, hx, y + 0.28, z1 - 0.8), box(0.03, 0.26, 0.03, 0x9aa5ab, hx, y + 0.13, z1 - 0.8));
   const g = group(joined(p), false), w = new THREE.Mesh(mergeGeometries(damp), DAMP); w.renderOrder = 1; g.add(w); return g;
 }
+let HEAP: THREE.BufferGeometry | undefined, BUG: THREE.BufferGeometry | undefined; const STRAW = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), SHELL = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 60 }), SICK = new THREE.Color(0x9a6a1e);
 const swell = (g: number) => { const t = Math.min(1, g / 0.27); return (0.3 + 0.9 * t * t * (3 - 2 * t)) * Math.max(0, Math.min(1, (0.36 - g) / 0.09)); };
 export class FieldView {
-  private soil?: SoilMap; private seen: number[] = []; private mesh: THREE.Mesh; private flat: THREE.BufferGeometry; private fine?: THREE.BufferGeometry; private damp = 0; private ready = false; private sign0 = ''; private far = false; private plants = new Map<CropId, THREE.InstancedMesh>(); private fruit?: THREE.InstancedMesh; private apples?: THREE.InstancedMesh; private pool?: THREE.Mesh; private baby?: THREE.InstancedMesh; private hose?: THREE.Group; private dist = 0; sign = new THREE.Group();
+  private soil?: SoilMap; private seen: number[] = []; private mesh: THREE.Mesh; private flat: THREE.BufferGeometry; private fine?: THREE.BufferGeometry; private damp = 0; private ready = false; private sign0 = ''; private far = false; private plants = new Map<CropId, THREE.InstancedMesh>(); private fruit?: THREE.InstancedMesh; private apples?: THREE.InstancedMesh; private pool?: THREE.Mesh; private baby?: THREE.InstancedMesh; private hose?: THREE.Group; private heap?: THREE.InstancedMesh; private bugs?: THREE.InstancedMesh; private dist = 0; sign = new THREE.Group();
   constructor(private scene: THREE.Scene, private k: number, private kit: Kit) {
     const d = FIELDS[k], ridge = !!d.crop && d.crop !== 'olma', cx = d.x + d.w / 2, cz = d.z + d.h / 2;
     this.flat = new THREE.PlaneGeometry(d.w, d.h).rotateX(-Math.PI / 2); this.mesh = new THREE.Mesh(this.flat, wild ??= wildMaterial()); this.mesh.position.set(cx, 0.06, cz); this.mesh.receiveShadow = true; scene.add(this.mesh);
@@ -233,9 +282,9 @@ export class FieldView {
   private sow() {
     if (this.ready) return; this.ready = true; const k = this.k, d = FIELDS[k], n = Math.round(d.w * d.h / cw(k) / ch(k)), ball = new THREE.Sphere(new THREE.Vector3(d.x + d.w / 2, 1, d.z + d.h / 2), Math.hypot(d.w, d.h) / 2 + 3);
     const add = this.add = (g: THREE.BufferGeometry, m: THREE.Material, max: number, cast: boolean) => { const o = new THREE.InstancedMesh(g, m, max); o.setColorAt(0, new THREE.Color()); o.count = 0; o.boundingSphere = ball; o.receiveShadow = true; o.castShadow = cast; this.scene.add(o); return o; };
-    if (d.crop === 'olma') this.apples = add(new THREE.IcosahedronGeometry(0.15, 0), new THREE.MeshPhongMaterial({ specular: 0x666666, shininess: 40 }), n * APPLES.length, false);
+    if (d.crop === 'olma') this.apples = add(new THREE.IcosahedronGeometry(0.15, 1), new THREE.MeshPhongMaterial({ specular: 0x666666, shininess: 40 }), n * APPLES.length, false);
     else if (d.crop) this.bed(d.crop);
-    if (!d.crop) this.baby = add(sprouts(), SPROUT, n, false);
+    if (!d.crop) { this.baby = add(sprouts(), SPROUT, n, false); this.heap = add(HEAP ??= heapModel(), STRAW, n, true); }
   }
   private add!: (g: THREE.BufferGeometry, m: THREE.Material, max: number, cast: boolean) => THREE.InstancedMesh;
   /** Shu ekinning o'simliklari: birinchi marta kerak bo'lganda yaratiladi */
@@ -246,7 +295,7 @@ export class FieldView {
     if (on) this.fine ??= new THREE.PlaneGeometry(d.w, d.h, d.crop ? 56 : Math.round(d.w * 3.4), d.crop ? 96 : Math.round(d.h * 3.4)).rotateX(-Math.PI / 2); const g = on ? this.fine! : this.flat; if (this.mesh.geometry !== g) this.mesh.geometry = g;
     // Uzoqda: mevalar chizilmaydi, o'simliklar yengil shaklga o'tadi
     if (this.fruit) { this.fruit.visible = this.fruit.count > 0 && q < (d.crop ? 70 : 150); this.fruit.castShadow = !!d.crop && q < 22; } if (this.apples) this.apples.visible = q < 130; if (this.pool) this.pool.visible = this.damp > 0.75 && q < 90;
-    const far = q > 75; if (far !== this.far) { this.far = far; for (const [c, o] of this.plants) { const p = this.kit[c as Exclude<CropId, 'olma' | 'jun'>]; o.geometry = far ? p.lite : p.geo; } } for (const o of this.plants.values()) o.visible = o.count > 0 && q < 330; if (this.baby) this.baby.visible = this.baby.count > 0 && q < 95; if (this.hose) this.hose.visible = this.dripping && q < 190; this.dist = q; return q;
+    const far = q > 75; if (far !== this.far) { this.far = far; for (const [c, o] of this.plants) { const p = this.kit[c as Exclude<CropId, 'olma' | 'jun'>]; o.geometry = far ? p.lite : p.geo; } } for (const o of this.plants.values()) o.visible = o.count > 0 && q < 330; if (this.baby) this.baby.visible = this.baby.count > 0 && q < 95; if (this.hose) this.hose.visible = this.dripping && q < 190; if (this.heap) this.heap.visible = this.heap.count > 0 && q < 260; if (this.bugs) this.bugs.visible = this.bugs.count > 0 && q < 45; this.dist = q; return q;
   }
   flush(dt: number, now = false) { this.soil?.flush(dt, now); }
   private dripping = false;
@@ -264,9 +313,9 @@ export class FieldView {
   }
   /** Vosita p dan q gacha yurdi: aynan shu yo'l bo'ylab uning izi chiziladi. done — hozir ishlangan kataklar */
   trace(fm: Farm, p: Spot3, q: Spot3, s: number, done: number[]): boolean {
-    const f = fm.fields[this.k], t = fm.tool, half = halfOf(fm, t), cells = under(fm, this.k, q.x, q.z, t === 'plow' ? half + 2 : half, t); for (const i of done) this.seen[i] = f.look[i]; if (!this.soil) return false; const scratch = !cells.length; if (scratch && t !== 'harrow' && t !== 'leveler' && t !== 'planter') return false; if (scratch) cells.push(...bare(fm, this.k, q.x, q.z, half)); if (!cells.length) return false;   // tartibi kelmagan bo'lsa ham vosita yerni yengil tirnaydi
-    const look = LOOKS[lookOf(this.k, t, f.c[cellAt(this.k, q.x, q.z)])], at = (o: Spot3, x: number, z: number): Spot3 => { const C = Math.cos(o.a), S = Math.sin(o.a); return { x: o.x + C * x + S * z, z: o.z - S * x + C * z, a: o.a }; }, ax = RIGS.plow.axle;
-    this.soil.strip(look, t === 'plow' ? bodies(isBig(fm, t)).map(b => ({ p: at(p, b.x, b.z + ax), q: at(q, b.x, b.z + ax), half: 0.262 })) : [{ p, q, half }], s, cells.map(i => this.rect(i)), scratch ? 0.02 : 1); return true;
+    const f = fm.fields[this.k], t = fm.tool, half = halfOf(fm, t), cells = light(t) ? [] : under(fm, this.k, q.x, q.z, t === 'plow' ? half + 2 : half, t); for (const i of done) this.seen[i] = f.look[i]; if (!this.soil) return false; if (light(t)) return done.length > 0; const scratch = !cells.length; if (scratch && t !== 'leveler' && t !== 'planter') return false; if (scratch) cells.push(...bare(fm, this.k, q.x, q.z, half)); if (!cells.length) return false;   // tartibi kelmagan bo'lsa ham vosita yerni yengil tirnaydi
+    const look = LOOKS[lookOf(this.k, t, f.c[cellAt(this.k, q.x, q.z)])], at = (o: Spot3, x: number, z: number): Spot3 => { const C = Math.cos(o.a), S = Math.sin(o.a); return { x: o.x + C * x + S * z, z: o.z - S * x + C * z, a: o.a }; }, ax = RIGS.plow.axle, want = lookOf(this.k, t, f.c[cellAt(this.k, q.x, q.z)]), full = t !== 'plow' && !scratch, on = full ? cells.filter(i => f.look[i] === want) : cells;   // ishlangan katak chetigacha bo'yaladi, orada eski yer yo'li qolmaydi
+    this.soil.strip(look, t === 'plow' ? bodies(isBig(fm, t)).map(b => ({ p: at(p, b.x, b.z + ax), q: at(q, b.x, b.z + ax), half: 0.262 })) : [{ p, q, half: half + (full ? 0.95 : 0) }], s, on.map(i => this.rect(i)), scratch ? 0.03 : 1); return !scratch;
   }
   /** Traktor g'ildiraklari izi */
   tyres(fm: Farm, p: Spot3, q: Spot3, s: number, dual: boolean) {
@@ -275,10 +324,12 @@ export class FieldView {
     for (const hard of [true, false]) this.soil.strip('tyre', runs, s, cells.filter(i => (f.look[i] === 0) === hard).map(i => this.rect(i)), hard ? 0.3 : 1);
   }
   /** Ekin holati sezilarli o'zgargandagina qayta joylanadi */
-  tick(fm: Farm) { const f = fm.fields[this.k]; if (!f.own) return; this.wet(fm.wet[this.k], f.drip > 0); let a = 0, b = 0; for (let i = 0; i < f.s.length; i++) { a += f.s[i] * (i % 97 + 1); b += f.g[i]; } const key = `${a}|${Math.round(b / f.s.length * 90)}`; if (key !== this.sign0) { this.crops(fm); this.sign0 = key; } }
+  tick(fm: Farm) { const f = fm.fields[this.k]; if (!f.own) return; this.wet(fm.wet[this.k], f.drip > 0); let a = 0, b = 0, c = 0; for (let i = 0; i < f.s.length; i++) { a += f.s[i] * (i % 97 + 1); b += f.g[i]; c += Math.max(0, f.bug[i]); } const key = `${a}|${Math.round(b / f.s.length * 90)}|${Math.round(c / 6)}`; if (key !== this.sign0) { this.crops(fm); this.sign0 = key; } }
   crops(fm: Farm) {
     if (!fm.fields[this.k].own) return; this.sow(); this.wet(fm.wet[this.k], fm.fields[this.k].drip > 0);
-    const f = fm.fields[this.k], col = new THREE.Color(), n = new Map<CropId, number>(), S = new THREE.Vector3(); let nf = 0, nb = 0;
+    const f = fm.fields[this.k], col = new THREE.Color(), n = new Map<CropId, number>(), S = new THREE.Vector3(), sick = (i: number) => col.lerp(SICK, Math.max(0, f.bug[i]) / 9 * 0.85); let nf = 0, nb = 0, nh = 0;
+    { let nq = 0; if (f.bug.some(v => v > 0)) { const o = this.bugs ??= this.add(BUG ??= beetles(), SHELL, 260, false); for (let i = 0; i < f.s.length && nq < 260; i++) if (f.bug[i] > 0 && f.s[i] === 2) { const [x, z] = cellPos(this.k, i), tall = FIELDS[this.k].crop === 'olma' ? 2.2 : FIELDS[this.k].crop ? 0.5 : 0.25 + f.g[i] * 0.55; o.setMatrixAt(nq++, M.compose(V.set(x, tall, z), Q.setFromAxisAngle(UP, i * 2.3), S.setScalar(0.52 + f.bug[i] * 0.035))); } o.instanceMatrix.needsUpdate = true; } if (this.bugs) { for (let i = 0; i < nq; i++) this.bugs.setColorAt(i, col.set(0xffffff)); this.bugs.count = nq; this.bugs.visible = nq > 0 && this.dist < 45; this.bugs.instanceColor!.needsUpdate = true; } }
+    if (this.heap) { for (let i = 0; i < f.s.length; i++) if (f.s[i] === 5 && f.g[i]) { const [x, z] = cellPos(this.k, i); this.heap.setMatrixAt(nh, M.compose(V.set(x, 0.08, z), Q.setFromAxisAngle(UP, f.dir[i] / 20 + (i % 2) * Math.PI), S.set(1, 0.9 + (i % 5) * 0.06, 1))); this.heap.setColorAt(nh++, HAYTINT[f.c[i]] ?? RIPE); } this.heap.count = nh; this.heap.visible = nh > 0 && this.dist < 260; this.heap.instanceMatrix.needsUpdate = true; this.heap.instanceColor!.needsUpdate = true; }
     if (this.apples) {
       const o = this.apples; let j = 0; f.g.forEach((g, i) => { const [x, z] = appleTree(this.k, i), y = groundY(x, z), k = Math.max(0, (g - 0.3) / 0.7); APPLES.forEach(([a, b, c], q) => { S.setScalar(k * (0.8 + (q % 5) * 0.09)); o.setMatrixAt(j, M.compose(V.set(x + a, y + b * 1.12, z + c), Q.identity(), S)); o.setColorAt(j, col.set(0x9cc23c).lerp(TINT.olma, Math.max(0, k * 1.6 - 0.6))); j++; }); });
       o.count = j; o.instanceMatrix.needsUpdate = true; o.instanceColor!.needsUpdate = true; return;
@@ -292,12 +343,12 @@ export class FieldView {
       let j = n.get(c) ?? 0;
       if (this.kit[c as Exclude<CropId, 'olma' | 'jun'>].single) for (let q = 0; q < 4; q++) { // har pushtada metriga bittadan o'simlik
         const h = Math.abs(Math.sin(i * 12.9 + q * 78.2) * 43758.5) % 1, v = (0.2 + 0.8 * Math.pow(g, 0.75)) * (0.88 + h * 0.24), px = x + (q % 2 ? 0.5 : -0.5) + (h - 0.5) * 0.24, pz = z + (q > 1 ? 0.5 : -0.5) + (h * 7 % 1 - 0.5) * 0.08;
-        Q.setFromAxisAngle(UP, h * 6.28); o.setMatrixAt(j, M.compose(V.set(px, 0.29, pz), Q, S.setScalar(v))); o.setColorAt(j++, col.copy(YOUNG).lerp(RIPE, Math.min(1, g * 1.3)).multiplyScalar(0.9 + h * 0.16));
+        Q.setFromAxisAngle(UP, h * 6.28); o.setMatrixAt(j, M.compose(V.set(px, 0.29, pz), Q, S.setScalar(v))); col.copy(YOUNG).lerp(RIPE, Math.min(1, g * 1.3)).multiplyScalar(0.9 + h * 0.16); o.setColorAt(j++, sick(i));
         if (this.fruit) { const u = Math.max(0, (g - 0.45) / 0.55); if (u > 0.02) { this.fruit.setMatrixAt(nf, M.compose(V.set(px, 0.27, pz), Q, S.setScalar(v * (0.3 + u * 0.7)))); this.fruit.setColorAt(nf++, col.set(0x9fcf5a).lerp(RIPE, Math.max(0, u * 1.8 - 0.8))); } }
       } else {
         const v = 0.92 + (i * 37 % 17) / 100; o.setMatrixAt(j, M.compose(V.set(x, 0.1, z), Q.setFromAxisAngle(UP, i % 2 ? Math.PI : 0), S.set(1, (0.14 + g * 0.86) * v, 1)));
         if (c === 'paxta' && this.fruit) { const u = Math.max(0, (g - 0.55) / 0.45); if (u > 0.02) { this.fruit.setMatrixAt(nf, M.compose(V.set(x, 0.1, z), Q, S.set(1, (0.14 + g * 0.86) * v, 1).multiplyScalar(0.5 + u * 0.5))); this.fruit.setColorAt(nf++, col.set(0xb8cf8a).lerp(RIPE, Math.min(1, u * 1.6))); } }
-        o.setColorAt(j++, c === 'bugdoy' ? col.copy(GREEN).lerp(RIPE, Math.max(0, g * 1.7 - 0.7)).multiplyScalar(v) : c === 'makka' ? col.copy(YOUNG).lerp(RIPE, Math.min(1, g * 1.6)).lerp(DRY, Math.max(0, g * 4 - 3) * 0.55).multiplyScalar(v) : col.copy(YOUNG).lerp(RIPE, g).multiplyScalar(v));
+        if (c === 'bugdoy') col.copy(GREEN).lerp(RIPE, Math.max(0, g * 1.7 - 0.7)).multiplyScalar(v); else if (c === 'makka') col.copy(YOUNG).lerp(RIPE, Math.min(1, g * 1.6)).lerp(DRY, Math.max(0, g * 4 - 3) * 0.55).multiplyScalar(v); else col.copy(YOUNG).lerp(RIPE, g).multiplyScalar(v); o.setColorAt(j++, sick(i));
       }
       n.set(c, j);
     }

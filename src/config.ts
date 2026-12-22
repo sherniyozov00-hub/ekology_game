@@ -3,21 +3,21 @@ export type CropId = 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' 
 /** Katta dalaga ekiladiganlar */
 export type FieldCrop = 'bugdoy' | 'beda' | 'paxta' | 'makka' | 'kungaboqar';
 export const SEEDS: FieldCrop[] = ['bugdoy', 'beda', 'paxta', 'makka', 'kungaboqar'];
-export type ToolId = 'plow' | 'harrow' | 'leveler' | 'planter' | 'baler' | 'digger' | 'cart';
+export type ToolId = 'plow' | 'harrow' | 'leveler' | 'planter' | 'sprayer' | 'mower' | 'baler' | 'digger' | 'picker' | 'cart';
 
-/** seed — 100 kg urug' narxi (bir katakka 1 kg ketadi); hunger — hosil tuproqdan qancha kuch oladi; feed — hayvonlar yeydi; by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
-export interface CropDef { seed: number; hunger: number; name: string; grow: number; price: number; by: 'baler' | 'digger'; per: number; again?: boolean; feed?: boolean; tint: number }
+/** seed — 100 kg urug' narxi (bir katakka 1 kg ketadi); hunger — hosil tuproqdan qancha kuch oladi; feed — hayvonlar yeydi; don — o'rilganda har katakdan necha kg don chiqadi; by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
+export interface CropDef { seed: number; hunger: number; name: string; grow: number; price: number; by: 'baler' | 'digger' | 'picker'; per: number; don?: number; again?: boolean; feed?: boolean; tint: number }
 export const CROPS: Record<CropId, CropDef> = {
   beda: { seed: 6, hunger: -0.14, name: 'Beda', grow: 40, price: 8, by: 'baler', per: 22, again: true, feed: true, tint: 0x9fd35a },
-  bugdoy: { seed: 8, hunger: 0.13, name: "Bug'doy", grow: 50, price: 13, by: 'baler', per: 22, feed: true, tint: 0xffe08a },
+  bugdoy: { seed: 8, hunger: 0.13, name: "Bug'doy", grow: 50, price: 12, by: 'baler', per: 22, don: 12, feed: true, tint: 0xffe08a },
   paxta: { seed: 14, hunger: 0.2, name: 'Paxta', grow: 75, price: 24, by: 'baler', per: 22, tint: 0xf6f4ee },
-  makka: { seed: 10, hunger: 0.16, name: "Makkajo'xori", grow: 60, price: 17, by: 'baler', per: 20, feed: true, tint: 0xe9d24a },
-  kungaboqar: { seed: 11, hunger: 0.16, name: 'Kungaboqar', grow: 65, price: 19, by: 'baler', per: 22, tint: 0xf5b81e },
+  makka: { seed: 10, hunger: 0.16, name: "Makkajo'xori", grow: 60, price: 14, by: 'baler', per: 20, don: 18, feed: true, tint: 0xe9d24a },
+  kungaboqar: { seed: 11, hunger: 0.16, name: 'Kungaboqar', grow: 65, price: 13, by: 'baler', per: 22, don: 22, tint: 0xf5b81e },
   sabzi: { seed: 8, hunger: 0.1, name: 'Sabzi', grow: 45, price: 10, by: 'digger', per: 10, tint: 0xff8a2a },
   kartoshka: { seed: 10, hunger: 0.12, name: 'Kartoshka', grow: 55, price: 12, by: 'digger', per: 10, tint: 0xd9b27a },
   piyoz: { seed: 9, hunger: 0.1, name: 'Piyoz', grow: 50, price: 11, by: 'digger', per: 10, tint: 0xd98a4a },
   gul: { seed: 12, hunger: 0.06, name: 'Gullar', grow: 45, price: 16, by: 'digger', per: 10, again: true, tint: 0xff6fa0 },
-  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 60, price: 18, by: 'digger', per: 3, again: true, tint: 0xe5342a },
+  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 60, price: 18, by: 'picker', per: 3, again: true, tint: 0xe5342a },
   pomidor: { seed: 11, hunger: 0.12, name: 'Pomidor', grow: 50, price: 14, by: 'digger', per: 10, tint: 0xe8402f },
   tarvuz: { seed: 14, hunger: 0.13, name: 'Tarvuz', grow: 70, price: 22, by: 'digger', per: 10, tint: 0x2f7d3a },
   qovun: { seed: 13, hunger: 0.12, name: 'Qovun', grow: 65, price: 20, by: 'digger', per: 10, tint: 0xf2c53d },
@@ -31,8 +31,11 @@ export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; s
   harrow: { name: 'Borona', hint: 'Boronalang', half: 3.5, speed: 7.5 },
   leveler: { name: 'Dlinnabaza', hint: 'Yerni tekislang', half: 3.2, speed: 7 },
   planter: { name: 'Selka', hint: "Urug' eking", half: 3.5, speed: 6.5 },
+  sprayer: { name: 'Purkagich', hint: 'Dori seping', half: 6, speed: 7.5 },
+  mower: { name: "O'rgich", hint: "Ekinni o'ring", half: 3.5, speed: 6 },
   baler: { name: 'Press', hint: 'Press qiling', half: 3.5, speed: 7.5 },
   digger: { name: "Yig'gich", hint: "Hosilni yig'ing", half: 3.5, speed: 6 },
+  picker: { name: 'Olma tergich', hint: 'Olmani tering', half: 3.4, speed: 4.5 },
   cart: { name: 'Arava', hint: 'Aravaga yuklang', half: 0, speed: 99 },
 };
 /** x, z — shimoli-g'arbiy burchak; w, h — metr; cw, ch — katak o'lchami; crop — shu yerning doimiy ekini */
@@ -57,6 +60,9 @@ export const FIELDS: FieldDef[] = [
 export const isYard = (k: number) => !!FIELDS[k].crop;
 export const LANE = { x: -94, z0: 4, z1: 128, rows: [42, 62, 82, 102] };
 export const STORAGE = { x: -26, z: -20, r: 10 };
+/** Somonxona: o'rtasi ikki tomondan ochiq yo'lak, chapida o'ramlar, o'ngida yashiklar taxlanadi */
+export const BARN = { x: -26, z: -38, w: 22, h: 13 };
+export const atStore = (x: number, z: number) => Math.abs(x - BARN.x) < BARN.w / 2 && z > BARN.z - BARN.h / 2 - 3 && z < BARN.z + BARN.h / 2 + 6;
 export const MARKET = { x: 188, z: -9, r: 12 };
 /** Garaj sharqqa ochiq, ayvon janubga ochiq */
 export const GARAGE = { x: -72, z: -44, w: 14, h: 16 };
@@ -72,7 +78,8 @@ export const PENS: Record<Beast, Pen> = {
   horse: { name: 'Otxona', x0: -111, z0: -40, x1: -89, z1: -21, barn: { x: -100, z: -44, w: 22, h: 8 }, drop: { x: -118, z: -37 }, count: 4 },
 };
 export const HAY = { x: -118, z0: -60, z1: -4 };   // qo'ralar orasidagi yo'l
-export const AYVON = { x: -80, z: -64, w: 37.5, h: 13 };
+/** Bosh ayvon: sakkiz bo'lma, vositalar shu yerda turadi. Boshqa bazalarda ayvon SHED_W enida va bo'sh */
+export const AYVON = { x: -86.25, z: -72, w: 50, h: 13 }, SHED_W = 37.5, BAY_W = 6.25;
 export const VALLEY = 400;          // tog'lar shu radiusdan boshlanadi
 export const RULES = {
   coins: 20,
@@ -80,9 +87,11 @@ export const RULES = {
   water: 100, pumpWater: 300, pumpEvery: 2, waterPack: 50, waterPrice: 10, waterYard: 15, waterField: 30, dripShare: 0.4, dripTime: 110, dripSlow: 0.7, dryIn: 110, soak: 0.65,
   seeds: { bugdoy: 300 } as Partial<Record<CropId, number>>, seedPack: 100,
   fert: 0.72, sameCrop: 0.07, manure: 0.35, manurePrice: 12, dungTime: 60, dungMax: 5,   // tuproq kuchi 0…1: hosil oladi, beda va go'ng qaytaradi
+  // Zararkunanda: o'sayotgan ekinga tushadi, tarqaladi, o'sishni sekinlashtiradi. Dori — litr, bir katakka 1 litr
+  bugAt: [0.18, 0.42], bugYard: 0.4, bugSpread: 0.2, bugHarm: 0.65, sprayPack: 300, bioPrice: 9, chemPrice: 4, chemNature: 0.05, chemFert: 0.1, donPrice: 60,   // donPrice: necha kg don 1 tanga
   cartLoad: 8, pickRadius: 6,
   feedBale: 0.25, feedTime: 240, woolTime: 70, woolMax: 6,   // bitta o'ram ozuqaning choragi; to'la oxur 4 daqiqaga yetadi
-  storage: 36, marketBonus: 1.5,
+  storage: 72, marketBonus: 1.5,
   treeCost: 10, treeGrow: 45,
   litterStart: 9, litterMax: 12, litterCoins: 3, litterRadius: 4.5, litterEvery: 30,
   wearPerMeter: 1 / 9000, wearPerHit: 0.012, fixCost: 10,
@@ -102,8 +111,11 @@ export const BIGGER: Record<ToolId, { name: string; price: number; half: number;
   harrow: { name: 'Keng borona', price: 150, half: 5, about: '10 metr kenglikda yumshatadi' },
   leveler: { name: 'Keng dlinnabaza', price: 190, half: 4.6, about: '9 metr kenglikda tekislaydi' },
   planter: { name: 'Keng selka', price: 180, half: 5, about: '10 metr kenglikda ekadi' },
+  sprayer: { name: 'Keng purkagich', price: 160, half: 8, about: '16 metr kenglikka dori sepadi' },
+  mower: { name: "Keng o'rgich", price: 250, half: 5, about: "10 metr kenglikda o'radi" },
   baler: { name: 'Katta press', price: 260, half: 5, about: '10 metr kenglikda presslaydi' },
   digger: { name: "Keng yig'gich", price: 240, half: 5, about: "10 metr kenglikda yig'adi" },
+  picker: { name: 'Katta olma tergich', price: 180, half: 5, about: "Ikki qatorni birdan teradi" },
   cart: { name: 'Katta arava', price: 200, half: 0, about: '14 ta press yoki yashik sig\'adi' },
 };
 export const BIG_CART = 14;

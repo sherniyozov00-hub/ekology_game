@@ -8,6 +8,8 @@ const tri = (p: number[], w: number[]) => { const g = new THREE.BufferGeometry()
 export class Life {
   private u = { t: { value: 0 }, light: { value: new THREE.Color(1, 1, 1) }, show: { value: 1 }, at: { value: new THREE.Vector3() }, near: { value: 100 }, far: { value: 900 }, fog: { value: new THREE.Color() } };
   private birds: THREE.InstancedMesh; private moths: THREE.InstancedMesh; private sparks: THREE.Points; private ducks: THREE.InstancedMesh; private swim: { x: number; z: number; r: number; w: number; y: number; p: number; s: number }[] = []; private t = 0;
+  /** Garaj ko'rgazmasida kapalaklar polda qotib turmasin */
+  indoors(on: boolean) { this.moths.visible = !on; }
   /** ponds: [x, z, suv sathi, radius, nechta] */
   constructor(scene: THREE.Scene, ponds: [number, number, number, number, number][], private fog: THREE.Fog) {
     const mist = 'uniform vec3 light, fog; uniform float show, near, far; varying float d; varying vec3 k; void main(){ if (show < .02) discard; gl_FragColor = vec4(mix(k * light, fog, smoothstep(near, far, d)), 1.);\n#include <colorspace_fragment>\n}';

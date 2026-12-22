@@ -2,7 +2,7 @@
 import { gable } from './village';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { AYVON, GARAGE, HALL } from './config';
+import { AYVON, GARAGE, HALL, BARN, BAY_W, SHED_W } from './config';
 import { BASES, type Base } from './map';
 import { bake, box, group, solid, type Model, type Part } from './models';
 import { wheel } from './tractorModel';
@@ -60,7 +60,7 @@ function inside(): Part[] {
   // Tortmali shkaf
   p.push(box(0.75, 1.35, 1.2, RED, X + 0.55, 0.78, 6.1)); for (let i = 0; i < 5; i++) p.push(box(0.03, 0.2, 1.08, 0xdf4a3c, X + 0.94, 0.3 + i * 0.25, 6.1), box(0.05, 0.03, 0.7, STEEL, X + 0.97, 0.36 + i * 0.25, 6.1));
   // Domkratlar va tirgaklar
-  p.push(...at(trolleyJack(), 1.6, 0.09, 2, -0.6), ...at(trolleyJack(), -0.6, 0.09, 6.4, 1.5), ...[[3.1, 1.1], [3.7, 1.5], [3.2, 2], [3.9, 2.3]].flatMap(([x, z]) => at(jackStand(), x, 0.09, z)));
+  p.push(...at(trolleyJack(), 0.5, 0.09, 6.95, 1.5), ...[[2.2, 6.8], [2.8, 6.8], [2.2, 7.35], [2.8, 7.35]].flatMap(([x, z]) => at(jackStand(), x, 0.09, z)));
   // Shinalar, bochkalar, kompressor, motor ko'targich
   p.push(...at(barrel(0x2b72b8), X + 0.7, 0.09, -7.3), ...at(barrel(0xc93326), X + 1.45, 0.09, -7.35), ...at(barrel(0x4a5158), X + 0.65, 0.09, -6.55));
   p.push(cyl(0.36, 1.3, 0x2b72b8, 4.6, 0.62, 7, Math.PI / 2, Math.PI / 2), box(0.5, 0.4, 0.4, DARK, 4.4, 1.15, 7), cyl(0.16, 0.12, STEEL, 4.85, 1.15, 7, Math.PI / 2), cyl(0.1, 0.08, DARK, 4.1, 0.16, 6.7, Math.PI / 2), cyl(0.1, 0.08, DARK, 5.1, 0.16, 6.7, Math.PI / 2));
@@ -85,7 +85,7 @@ const HOME: Base = { x: GARAGE.x, z: GARAGE.z, rot: 0, hall: true, shed: [AYVON.
 const spot = (b: Base, x: number, z: number): [number, number] => { const C = Math.cos(b.rot), S = Math.sin(b.rot); return [b.x + x * C + z * S, b.z - x * S + z * C]; };
 type Box4 = [number, number, number, number];
 const area = (b: Base, x: number, z: number, w: number, h: number): Box4 => { const [cx, cz] = spot(b, x, z), t = Math.abs(Math.sin(b.rot)) > 0.5, W = (t ? h : w) / 2, H = (t ? w : h) / 2; return [cx - W, cz - H, cx + W, cz + H]; };
-const GARAGES: Box4[] = [HOME, ...BASES].map(b => area(b, 0, 0, GARAGE.w, GARAGE.h)), ROOFS: Box4[] = [...GARAGES, ...[HOME, ...BASES].flatMap(b => [...(b.hall ? [area(b, 0, 16, HALL.w, HALL.h)] : []), ...(b.shed ? [area(b, ...b.shed, AYVON.w, AYVON.h)] : [])])];
+const GARAGES: Box4[] = [HOME, ...BASES].map(b => area(b, 0, 0, GARAGE.w, GARAGE.h)), ROOFS: Box4[] = [...GARAGES, ...[HOME, ...BASES].flatMap(b => [...(b.hall ? [area(b, 0, 16, HALL.w, HALL.h)] : []), ...(b.shed ? [area(b, ...b.shed, b === HOME ? AYVON.w : SHED_W, AYVON.h)] : [])]), [BARN.x - BARN.w / 2, BARN.z - BARN.h / 2, BARN.x + BARN.w / 2, BARN.z + BARN.h / 2]];
 const within = (l: Box4[], x: number, z: number, m: number) => l.find(([a, b, c, d]) => x > a - m && z > b - m && x < c + m && z < d + m);
 /** Hamma bazalar: bosh garaj va kartaning narigi tomonidagilari */
 export function buildGarages(scene: THREE.Scene, wall: Wall) { for (const b of BASES) buildBase(scene, wall, b, false); return buildBase(scene, wall, HOME, true); }
@@ -101,17 +101,17 @@ function buildBase(scene0: THREE.Scene, wall0: Wall, B: Base, main: boolean) {
   for (const [x, z, y, flat, R] of [[-5.9, 7.25, 0.42, 1, 0.98], [-5.9, 7.25, 1.05, 1, 0.98], [-4.2, 7.3, 0.36, 1, 0.7], [-4.2, 7.3, 0.86, 1, 0.7], [-4.2, 7.3, 1.36, 1, 0.7], [0.4, -7.55, 1.05, 0, 0.98]] as number[][]) { const o = group(wheel(R, R > 0.8 ? 0.62 : 0.48, 18, 1)); o.position.set(x, y, z); if (flat) o.rotation.z = Math.PI / 2; else o.rotation.set(0.16, Math.PI / 2, 0, 'XYZ'); g.add(o); }
   const s = sign(); s.position.set(w / 2 + 0.2, 4.75, 0); g.add(s); scene.add(g);
   const X = 0, Z = 0; wall(X - w / 2, Z, 0.15, h / 2); wall(X, Z - h / 2, w / 2, 0.15); wall(X, Z + h / 2, w / 2, 0.15); wall(X + w / 2, Z, 0.2, 0.2);
-  wall(X - w / 2 + 0.7, Z + 2.4, 0.6, 4.4); wall(X - 5, Z + 7, 1.9, 0.9); wall(X - 3, Z + 5, 0.9, 1.4); wall(X + 4.6, Z + 7, 0.8, 0.5); wall(X - 6, Z - 7, 0.9, 0.7); wall(X + 0.4, Z - 7.6, 1, 0.3); wall(X + 1.6, Z + 2, 0.7, 0.8); wall(X + 3.5, Z + 1.7, 0.6, 0.8);
+  wall(X - w / 2 + 0.7, Z + 2.4, 0.6, 4.4); wall(X - 5, Z + 7, 1.9, 0.9); wall(X - 3, Z + 5, 0.9, 1.4); wall(X + 4.6, Z + 7, 0.8, 0.5); wall(X - 6, Z - 7, 0.9, 0.7); wall(X + 0.4, Z - 7.6, 1, 0.3); wall(X + 0.5, Z + 6.95, 0.9, 0.4); wall(X + 2.5, Z + 7.1, 0.6, 0.5);   // asboblar devor tagida: ikkala joyga ham traktor sig'adi
 
   if (B.hall) { hall(scene, main); const H = { x: 0, z: 16, w: HALL.w, h: HALL.h }; wall(H.x - H.w / 2, H.z, 0.15, H.h / 2); wall(H.x, H.z + H.h / 2, H.w / 2, 0.15); if (main) for (let i = 0; i < 4; i++) wall(H.x + 0.6, H.z - H.h / 2 + (i + 0.5) * H.h / 4, 2.9, 1.2); else wall(H.x - H.w / 2 + 1.6, H.z, 1.5, H.h / 2 - 0.6); for (const k of [0, 1]) wall(H.x + H.w / 2, H.z + k * H.h / 2, 0.2, 0.2); }
   /* Ayvon: old tomoni ochiq, ichkarisida aravalar qatori */
   if (!B.shed) { bake(scene); return { slot: (): [number, number] => [B.x, B.z] }; }
-  const a: Part[] = [], A = { x: B.shed[0], z: B.shed[1], w: AYVON.w, h: AYVON.h }, bay = A.w / 6; a.push(box(A.w, 0.08, A.h, 0xb9ad95, 0, 0.04, 0));
-  for (let i = 0; i <= 6; i++) { const x = -A.w / 2 + i * bay; a.push(box(0.3, 5.2, 0.3, 0x7a5230, x, 2.6, A.h / 2 - 0.2), box(0.3, 4.2, 0.3, 0x7a5230, x, 2.1, -A.h / 2 + 0.2)); const k = box(0.18, 0.24, A.h + 0.6, 0x7a5230); k.geo.rotateX(-0.078).translate(x, 4.75, 0); a.push(k); if (i < 6) a.push(box(0.1, 0.012, A.h - 6, 0xf4f1e6, x + bay, 0.09, 2.6)); }
+  const a: Part[] = [], A = { x: B.shed[0], z: B.shed[1], w: main ? AYVON.w : SHED_W, h: AYVON.h }, bay = BAY_W, N = Math.round(A.w / bay); a.push(box(A.w, 0.08, A.h, 0xb9ad95, 0, 0.04, 0));
+  for (let i = 0; i <= N; i++) { const x = -A.w / 2 + i * bay; a.push(box(0.3, 5.2, 0.3, 0x7a5230, x, 2.6, A.h / 2 - 0.2), box(0.3, 4.2, 0.3, 0x7a5230, x, 2.1, -A.h / 2 + 0.2)); const k = box(0.18, 0.24, A.h + 0.6, 0x7a5230); k.geo.rotateX(-0.078).translate(x, 4.75, 0); a.push(k); if (i < N) a.push(box(0.1, 0.012, A.h - 6, 0xf4f1e6, x + bay, 0.09, 2.6)); }
   a.push(box(A.w + 0.4, 0.26, 0.26, 0x7a5230, 0, 5.2, A.h / 2 - 0.2), box(A.w, 3.6, 0.1, 0xc19a68, 0, 1.8, -A.h / 2 + 0.05)); for (let x = -A.w / 2 + 0.5; x < A.w / 2; x += 1) a.push(box(0.05, 3.6, 0.06, 0xa07c4e, x, 1.8, -A.h / 2 + 0.12));
   const top = box(A.w + 1.4, 0.12, A.h + 1.4, 0x3c86ae); top.geo.rotateX(-0.078).translate(0, 4.95, 0); a.push(top); for (let x = -A.w / 2 - 0.4; x <= A.w / 2 + 0.4; x += 1.1) { const k = box(0.08, 0.06, A.h + 1.4, 0x2f6f93); k.geo.rotateX(-0.078).translate(x, 5.03, 0); a.push(k); }
   const y = group(merged(a)); y.position.set(A.x, 0, A.z); scene.add(y);
-  wall(A.x, A.z - A.h / 2, A.w / 2, 0.15); for (let i = 0; i <= 6; i++) wall(A.x - A.w / 2 + i * bay, A.z + A.h / 2 - 0.2, 0.16, 0.16); wall(A.x, A.z - A.h / 2 + 2.6, A.w / 2, 2.6);
+  wall(A.x, A.z - A.h / 2, A.w / 2, 0.15); for (let i = 0; i <= N; i++) wall(A.x - A.w / 2 + i * bay, A.z + A.h / 2 - 0.2, 0.16, 0.16);   // ichi bo'sh: traktor istalgan bo'lmaga kirib to'xtaydi, vosita turgan joyni showParked to'sadi
   bake(scene); return { slot: (i: number): [number, number] => spot(B, A.x - A.w / 2 + bay * (i + 0.5), A.z - A.h / 2) };
 }
 /** Traktorlar zali: garajga yopishgan, to'rtta joyi bor */

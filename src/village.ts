@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ANI, shiny } from './look';
-import { box, solid, still, type Part } from './models';
+import { BARN } from './config';
+import { box, joined, solid, still, type Part } from './models';
 import { solar } from './streets';
 import { seeThrough } from './trees';
 
@@ -84,10 +85,24 @@ export function buildMarket(scene: THREE.Scene, x: number, z: number, wall: AddW
   const s = plate('BOZOR', 8.4, 1.15); s.position.set(x, 5.83, z - 19 + 6.18); scene.add(s); const m = plate("Yangi hosil · to'g'ridan dalangizdan", 6.4, 0.5, '#f6f3ea', '#23482f'); m.position.set(x, 3.66, z - 19 + 8.36); scene.add(m);
 }
 
-/* ---------- Ombor shiyponi ---------- */
-export function shelterKit(): Part[] {
-  const p: Part[] = [box(17.6, 0.14, 11, 0xb9b4a6, 0, 0.05, 0)]; for (let i = 0; i < 16; i++) p.push(box(0.94, 3.6, 0.08, i % 3 ? 0xa9845a : 0x98754c, -7.12 + i * 0.95, 1.9, -4.15)); for (const y of [0.9, 2.9]) p.push(box(15.2, 0.16, 0.1, 0x7a5533, 0, y, -4.06));
-  for (let i = 1; i < 6; i++) p.push(box(0.1, 0.012, 7.4, 0xf0b51e, -7.5 + i * 2.5, 0.128, 0.2)); for (const x of [-5.6, -3.2]) for (let k = 0; k < 3; k++) p.push(box(1.4, 0.05, 1.2, 0xb98147, x, 0.16 + k * 0.16, -3.2), box(1.4, 0.1, 0.1, 0x8a5c33, x, 0.24 + k * 0.16, -3.2 + (k % 2 ? 0.5 : -0.5))); return p;
+/* ---------- Somonxona ---------- */
+/** Uch bo'lmali yog'och bino: o'rta yo'lagi ikki tomondan ochiq, traktor aravasi bilan kirib, narigi tomondan chiqadi */
+export function buildBarn(scene: THREE.Scene, wall: (x: number, z: number, w: number, d: number) => void) {
+  const { x: X, z: Z, w: W, h: H } = BARN, A = W / 2, B = H / 2, C = 4.1, EAVE = 4.9, TOP = 8.1, WOOD = 0x7a5230, RED = 0xa63a2a, p: Part[] = [box(W + 0.6, 0.14, H + 0.6, 0xb4afa2, 0, 0.05, 0)], tilt = Math.atan2(TOP - EAVE, A), len = Math.hypot(TOP - EAVE, A) + 0.9;
+  for (const x of [-A, -C, C, A]) for (const z of [-B, 0, B]) p.push(box(0.36, EAVE + (Math.abs(x) < A ? (TOP - EAVE) * (1 - Math.abs(x) / A) : 0), 0.36, WOOD, x, (EAVE + (Math.abs(x) < A ? (TOP - EAVE) * (1 - Math.abs(x) / A) : 0)) / 2, z));
+  for (const z of [-B, 0, B]) { p.push(box(W, 0.3, 0.26, WOOD, 0, EAVE, z)); for (const s of [-1, 1]) { const r = box(len - 0.5, 0.22, 0.22, WOOD); r.geo.rotateZ(-s * tilt).translate(s * A / 2, (EAVE + TOP) / 2 - 0.1, z); p.push(r); } }
+  // Qizil taxta devorlar: yonlari to'liq, orqa tomonda faqat chet bo'lmalar yopiq
+  for (const s of [-1, 1]) { for (let i = 0; i < 14; i++) p.push(box(0.1, 4.4, 0.88, i % 3 ? RED : 0x953224, s * (A - 0.02), 2.4, -B + 0.5 + i * (H - 0.9) / 13)); for (let i = 0; i < 7; i++) p.push(box(0.92, 4.4, 0.1, i % 3 ? RED : 0x953224, s * (C + 0.6 + i * (A - C - 0.9) / 6), 2.4, -B)); p.push(box(0.16, 0.16, H, 0xf1ecdd, s * (A + 0.05), 4.5, 0), box(0.16, 0.16, H, 0xf1ecdd, s * (A + 0.05), 0.75, 0)); }
+  // Peshtoq: ikki uchburchak devor va oq hoshiya
+  for (const z of [-B, B]) { const g = gable(W, TOP - EAVE, 0.12, RED, 0, EAVE + 0.1); g.geo.rotateY(Math.PI / 2).translate(0, 0, z); p.push(g); for (const s of [-1, 1]) { const k = box(len, 0.2, 0.1, 0xf1ecdd); k.geo.rotateZ(-s * tilt).translate(s * A / 2, (EAVE + TOP) / 2 + 0.12, z + Math.sign(z) * 0.36); p.push(k); } }
+  for (const s of [-1, 1]) { const r = box(len, 0.14, H + 1.6, s < 0 ? 0x3c86ae : 0x347799); r.geo.rotateZ(-s * tilt).translate(s * (A / 2 + 0.16), (EAVE + TOP) / 2 + 0.18, 0); p.push(r); for (let i = 0; i < 13; i++) { const k = box(len, 0.07, 0.08, 0x2c678a); k.geo.rotateZ(-s * tilt).translate(s * (A / 2 + 0.16), (EAVE + TOP) / 2 + 0.28, -B - 0.7 + i * (H + 1.4) / 12); p.push(k); } } p.push(box(0.5, 0.16, H + 1.7, 0x2c678a, 0, TOP + 0.24, 0));
+  // Yo'lak chiziqlari, tagliklar, sochilgan somon, narvon, panshaxa
+  for (const s of [-1, 1]) { p.push(box(0.14, 0.012, H - 0.6, 0xf0b51e, s * (C - 0.5), 0.13, 0)); for (let i = 0; i < 4; i++) for (const q of [-0.5, 0.5]) p.push(box(5.6, 0.09, 0.14, 0x8a5c33, s * (C + 3.6), 0.17, -B + 2 + i * 3 + q)); }
+  const r = rng(17); for (let i = 0; i < 260; i++) { const b = box(0.5 + r() * 0.5, 0.02, 0.05, r() < 0.5 ? 0xdcc078 : 0xc4a55c); b.geo.rotateY(r() * 6.3).translate((r() - 0.5) * (W - 1), 0.135 + r() * 0.02, (r() - 0.5) * (H + 1)); p.push(b); }
+  for (const s of [-1, 1]) p.push(box(0.07, 4.6, 0.07, 0x9a6b3d, C + 0.4 + s * 0.24, 2.35, -B + 0.35)); for (let i = 0; i < 11; i++) p.push(box(0.5, 0.05, 0.05, 0x9a6b3d, C + 0.4, 0.4 + i * 0.4, -B + 0.35));
+  p.push(box(0.05, 1.7, 0.05, 0xb98147, -C - 0.36, 1, B - 0.4), box(0.4, 0.05, 0.05, 0x8f979c, -C - 0.36, 1.85, B - 0.4)); for (const q of [-0.18, 0, 0.18]) p.push(box(0.04, 0.4, 0.04, 0x8f979c, -C - 0.36 + q, 2.05, B - 0.4));
+  still.add(joined(p), X, 0, Z); const s = plate('SOMONXONA', 7.6, 1.15, '#23482f'); s.position.set(X, 5.95, Z + B + 0.22); scene.add(s); const t = plate('SOMONXONA', 7.6, 1.15, '#23482f'); t.position.set(X, 5.95, Z - B - 0.22); t.rotation.y = Math.PI; scene.add(t);
+  for (const s of [-1, 1]) { wall(X + s * A, Z, 0.16, B); wall(X + s * (A + C) / 2, Z - B, (A - C) / 2, 0.16); for (const z of [-B, 0, B]) wall(X + s * C, Z + z, 0.2, 0.2); }
 }
 export const nightWindows = (night: number) => { warm.emissiveIntensity = Math.max(0, night - 0.25) * 1.25; };
 export const villageGloss = (env: THREE.Texture | null, k: number) => { for (const m of [pane, warm]) { if (env) m.envMap = env; m.envMapIntensity = k; } };
