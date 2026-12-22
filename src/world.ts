@@ -43,17 +43,19 @@ export const groundY = (x: number, z: number) => (onRoad(x, z, 0.1) ? 0.07 : onW
 
 /* ---------- Yer turi va mayda notekislik ---------- */
 const DIRT: [number, number, number, number][] = [[56, -75, 62, 60], [-50, -33, -4, -27], [STORAGE.x - 13, STORAGE.z - 13, STORAGE.x + 13, STORAGE.z + 13], [-59, -41, -37, -27], [MARKET.x - 17, MARKET.z - 11, MARKET.x + 17, MARKET.z + 5],
-  [STORAGE.x - 4, -7.5, STORAGE.x + 4, -4], [-65, -53, -58, -35], [-95, -57.4, -56, -52.2], [-59, -57.4, -37, -41], [LANE.x - 3.6, LANE.z0, LANE.x + 3.6, LANE.z1], ...LANE.rows.map((z): [number, number, number, number] => [-127, z - 3, -61, z + 3]), [HAY.x - 3, HAY.z0, HAY.x + 3, HAY.z1], [-65, -35, -57, -20], [-59, -41, -54, -20]];
+  [STORAGE.x - 4, -7.5, STORAGE.x + 4, -4], [-65, -53, -58, -35], [-99, -57.4, -56, -52.2], [-59, -57.4, -37, -41], [LANE.x - 3.6, LANE.z0, LANE.x + 3.6, LANE.z1], ...LANE.rows.map((z): [number, number, number, number] => [-127, z - 3, -61, z + 3]), [HAY.x - 3, HAY.z0, HAY.x + 3, HAY.z1], [-65, -35, -57, -20], [-59, -41, -54, -20]];
 /** Qo'yxona va otxona hududi */
 export const inPen = (x: number, z: number, m = 0) => Object.values(PENS).some(p => x > p.x0 - m && x < p.x1 + m && z > p.barn.z - p.barn.h / 2 - m && z < p.z1 + m);
 export const onDirt = (x: number, z: number, m = 0) => DIRT.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
 export const inField = (x: number, z: number, m = 0) => FIELDS.some(f => x > f.x - m && x < f.x + f.w + m && z > f.z - m && z < f.z + f.h + m);
 export const surfaceAt = (x: number, z: number): Surface => (onRoad(x, z, 0.6) || onWalk(x, z) ? 'road' : inField(x, z) ? 'soil' : onDirt(x, z) ? 'dirt' : 'grass');
 const ROUGH: Record<Surface, number> = { road: 0.008, dirt: 0.035, grass: 0.07, soil: 0.075 };
+/** Dala holati: shudgorda g'ildirak balandroq va notekis yuradi. [balandlik, notekislik] — main.ts to'ldiradi */
+export const tilth: { at: (x: number, z: number) => [number, number] } = { at: () => [0.04, 1] };
 /** G'ildirak sezadigan balandlik: ariqcha va do'ngchalar bilan */
 export function rideY(x: number, z: number): number {
-  const k = surfaceAt(x, z), n = (noise(x * 0.9, z * 0.9) - 0.5) + (noise(x * 2.3 + 40, z * 2.3) - 0.5) * 0.45;
-  return groundY(x, z) + (k === 'soil' && FIELDS.some((f, i) => i >= BIG && f.crop !== 'olma' && x > f.x && x < f.x + f.w && z > f.z && z < f.z + f.h) ? 0.09 : 0) + n * ROUGH[k] * 1.5 + (k === 'soil' ? Math.sin(z * 6.28) * 0.012 : 0);
+  const k = surfaceAt(x, z), n = (noise(x * 0.9, z * 0.9) - 0.5) + (noise(x * 2.3 + 40, z * 2.3) - 0.5) * 0.45, [up, rough] = k === 'soil' ? tilth.at(x, z) : [0, 1];
+  return groundY(x, z) + up + n * ROUGH[k] * 1.5 * rough;
 }
 
 /* ---------- To'siqlar: tana — aylana, bino — burilgan to'rtburchak ---------- */

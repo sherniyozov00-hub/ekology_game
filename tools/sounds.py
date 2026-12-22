@@ -41,3 +41,5 @@ for i, (n, a, c) in enumerate([('2-182508-A-8', 2.35, 3.6), ('5-200329-A-8', 1.9
 save('neigh', M('horse_neigh_02', clean=8), .15); save('snort1', M('horse_snort_01'), .12); save('snort2', M('horse_snort_02'), .12)
 save('rooster', cut(band(E('5-200339-A-1'), 300), 1.25, 3.35), .16); save('hen', cut(band(E('4-197103-A-6'), 250), .1, 4.9, .1, .4), .1); save('cow', cut(E('3-163727-A-3'), 0, 2.15), .16)
 save('dog', cut(E('3-180977-A-0'), 0, 2.35), .14); save('coin', M('coin'), .13); save('clang', M('node_dug_metal.1'), .2); save('hitch', M('node_step_metal.1'), .2); save('door', M('door_open'), .14)
+# Gidravlika: yozuv topilmagani uchun sintez qilingan
+n = int(.95 * R); t = np.arange(n) / R; f = 172 + 26 * np.minimum(1, t * 5) - 14 * t; ph = np.cumsum(f) / R * 2 * np.pi; w = sum(np.sin(ph * k + k) / k ** 1.1 for k in (1, 2, 3, 4, 6, 9)) + .5 * band(np.random.default_rng(2).normal(size=n), 900, 4200); save('lift', cut(band(w * (1 + .15 * np.sin(t * 2 * np.pi * 27)), 120, 3000), 0, .95, .06, .16), .13)

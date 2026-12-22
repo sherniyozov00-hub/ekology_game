@@ -90,12 +90,12 @@ export function buildGarage(scene: THREE.Scene, wall: (x: number, z: number, w: 
 
   hall(scene); { const H = HALL; wall(H.x - H.w / 2, H.z, 0.15, H.h / 2); wall(H.x, H.z + H.h / 2, H.w / 2, 0.15); for (let i = 0; i < 4; i++) wall(H.x + 0.6, H.z - H.h / 2 + (i + 0.5) * H.h / 4, 2.9, 1.2); for (const k of [0, 1]) wall(H.x + H.w / 2, H.z + k * H.h / 2, 0.2, 0.2); }
   /* Ayvon: old tomoni ochiq, ichkarisida aravalar qatori */
-  const a: Part[] = [], A = AYVON, bay = A.w / 4; a.push(box(A.w, 0.08, A.h, 0xb9ad95, 0, 0.04, 0));
-  for (let i = 0; i <= 4; i++) { const x = -A.w / 2 + i * bay; a.push(box(0.3, 5.2, 0.3, 0x7a5230, x, 2.6, A.h / 2 - 0.2), box(0.3, 4.2, 0.3, 0x7a5230, x, 2.1, -A.h / 2 + 0.2)); const k = box(0.18, 0.24, A.h + 0.6, 0x7a5230); k.geo.rotateX(-0.078).translate(x, 4.75, 0); a.push(k); if (i < 4) a.push(box(0.1, 0.012, A.h - 6, 0xf4f1e6, x + bay, 0.09, 2.6)); }
+  const a: Part[] = [], A = AYVON, bay = A.w / 5; a.push(box(A.w, 0.08, A.h, 0xb9ad95, 0, 0.04, 0));
+  for (let i = 0; i <= 5; i++) { const x = -A.w / 2 + i * bay; a.push(box(0.3, 5.2, 0.3, 0x7a5230, x, 2.6, A.h / 2 - 0.2), box(0.3, 4.2, 0.3, 0x7a5230, x, 2.1, -A.h / 2 + 0.2)); const k = box(0.18, 0.24, A.h + 0.6, 0x7a5230); k.geo.rotateX(-0.078).translate(x, 4.75, 0); a.push(k); if (i < 5) a.push(box(0.1, 0.012, A.h - 6, 0xf4f1e6, x + bay, 0.09, 2.6)); }
   a.push(box(A.w + 0.4, 0.26, 0.26, 0x7a5230, 0, 5.2, A.h / 2 - 0.2), box(A.w, 3.6, 0.1, 0xc19a68, 0, 1.8, -A.h / 2 + 0.05)); for (let x = -A.w / 2 + 0.5; x < A.w / 2; x += 1) a.push(box(0.05, 3.6, 0.06, 0xa07c4e, x, 1.8, -A.h / 2 + 0.12));
   const top = box(A.w + 1.4, 0.12, A.h + 1.4, 0x3c86ae); top.geo.rotateX(-0.078).translate(0, 4.95, 0); a.push(top); for (let x = -A.w / 2 - 0.4; x <= A.w / 2 + 0.4; x += 1.1) { const k = box(0.08, 0.06, A.h + 1.4, 0x2f6f93); k.geo.rotateX(-0.078).translate(x, 5.03, 0); a.push(k); }
   const y = group(merged(a)); y.position.set(A.x, 0, A.z); scene.add(y);
-  wall(A.x, A.z - A.h / 2, A.w / 2, 0.15); for (let i = 0; i <= 4; i++) wall(A.x - A.w / 2 + i * bay, A.z + A.h / 2 - 0.2, 0.16, 0.16); wall(A.x, A.z - A.h / 2 + 2.6, A.w / 2, 2.6);
+  wall(A.x, A.z - A.h / 2, A.w / 2, 0.15); for (let i = 0; i <= 5; i++) wall(A.x - A.w / 2 + i * bay, A.z + A.h / 2 - 0.2, 0.16, 0.16); wall(A.x, A.z - A.h / 2 + 2.6, A.w / 2, 2.6);
   return { slot: (i: number): [number, number] => [A.x - A.w / 2 + bay * (i + 0.5), A.z - A.h / 2] };
 }
 /** Traktorlar zali: garajga yopishgan, to'rtta joyi bor */

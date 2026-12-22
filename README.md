@@ -17,17 +17,27 @@ npm run build    # dist papkasi: index.html va models.glb
 |---|---|---|
 | Burish | chapdagi rul (kabinada traktorning o'z ruli) | A, D yoki chap-o'ng strelka |
 | Gaz, tormoz va orqaga | o'ngdagi pedallar | W, S yoki strelkalar |
+| Vositani tushirish va ko'tarish | tormoz yonidagi qizil richag | F |
 | Signal | rul o'rtasi | H |
 | Kabina yoki tashqi ko'rinish | rul tugmasi | C |
 | Kamera | ekranni surish | sichqoncha bilan surish |
-| Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–5 |
-| Beda yoki bug'doy tanlash | seyalkani yana bir bosish | 2 |
+| Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–6 |
+| Beda yoki bug'doy tanlash | seyalkani yana bir bosish | 3 |
 | Nihol ekish | daraxt tugmasi | T |
 | Sotish, yer olish, ta'mirlash | sariq katta tugma | Space |
 
 ## Do'kon
 
 O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS` va `BIGGER` da.
+
+## Dalada ishlash tartibi
+
+1. **Plug** yerni ag'darib shudgor qiladi.
+2. **Borona** kesaklarni maydalab, yerni tekislaydi.
+3. **Seyalka** urug' sepadi. Tomorqada pushta oladi.
+4. Hosil pishgach **press** yoki **yig'gich** ishlaydi.
+
+Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda iz qoldiradi. Yo'lda uni ko'tarib yurish kerak: tushirilgan holda traktor sekinlashadi va tezroq eskiradi. G'ildiraklar ham yumshoq tuproqda iz qoldiradi.
 
 ## Yerlar
 
@@ -39,12 +49,13 @@ O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. 
 
 ## Ovozlar
 
-`src/sounds` dagi hamma ovoz haqiqiy yozuv. O'zingiz yozgan ovozni shu nom bilan `.mp3` qilib almashtirsangiz, o'yin uni ishlatadi.
+`src/sounds` dagi ovozlar haqiqiy yozuv (faqat `lift`, gidravlika ovozi, kompyuterda yasalgan). O'zingiz yozgan ovozni shu nom bilan `.mp3` qilib almashtirsangiz, o'yin uni ishlatadi.
 
 | Fayl | Nima |
 |---|---|
 | `idle`, `run` | dvigatel: joyida turgani va gaz bosilgani (aylanma, uzunligi `src/sound.ts` dagi `LENGTH` da) |
 | `horn` | signal |
+| `lift` | vositani ko'tarish va tushirish |
 | `hitch`, `clang`, `door` | arava ulanishi, zarba, yuk tushishi |
 | `sheep1`–`sheep3`, `neigh`, `snort1`, `snort2` | qo'y va ot |
 | `rooster`, `hen`, `cow`, `dog`, `birds` | qishloq va tabiat |
@@ -58,6 +69,7 @@ O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. 
 | `src/farm.ts` | Ferma qoidalari |
 | `src/physics.ts` | Traktor fizikasi: dvigatel kuchi, tishlashish, osma, to'qnashuv, dumaloq presslar |
 | `src/world.ts` | Tog'lar, daryo, yo'llar, qishloq, daraxtlar joylashuvi |
+| `src/soil.ts` | Tuproq: har bir vositaning izi, rang va balandlik kartasi |
 | `src/streets.ts` | Ko'chalar: asfalt, chorraha, yo'lak, belgilar, chiroqlar |
 | `src/shop.ts` | Garajdagi tanlov va xarid |
 | `src/farmyard.ts` | Qo'yxona, otxona, hayvonlar, pichan g'aramlari |

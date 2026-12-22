@@ -25,6 +25,7 @@ export class Vehicle {
   v = 0; u = 0; w = 0;            // bo'ylama, yon tezlik va burilish tezligi
   steer = 0; trail = 0; gas = 0;
   y = 0; vy = 0; pitch = 0; vp = 0; roll = 0; vr = 0;   // osma holati
+  cap = 99;                      // vosita yerga tushganda tezlik chegarasi
   tune = 1; power = 1; fast = 1; agile = 1; hold = 1; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
    spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
   wheels = [0, 0, 0, 0];          // g'ildirak ostidagi yer: old chap/o'ng, orqa chap/o'ng
@@ -57,7 +58,7 @@ export class Vehicle {
     this.steer += clamp(want - this.steer, dt * this.agile * (turn === 0 || Math.sign(want) !== Math.sign(this.steer) ? 2.6 : 1.5));
 
     /* Bo'ylama kuchlar: dvigatel, tormoz, qarshilik, qiyalik */
-    const dir = Math.sign(this.v) || Math.sign(this.gas), braking = this.gas * this.v < -0.05, top = this.gas < 0 ? 4.2 : working ? 8.6 * Math.min(1.35, Math.sqrt(this.power) * this.fast ** 0.5) : g.top;
+    const dir = Math.sign(this.v) || Math.sign(this.gas), braking = this.gas * this.v < -0.05, top = Math.min(this.cap, this.gas < 0 ? 4.2 : g.top);
     const grip = g.grip * m * G * 0.72;
     let f = 0;
     if (braking) f = -Math.sign(this.v) * Math.min(grip, m * 6.5) * Math.abs(this.gas);
