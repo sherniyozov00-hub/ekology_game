@@ -56,16 +56,17 @@ attribute vec4 pose; vec3 bend(vec3 p, out float na){ na = 0.;
   return m;
 }
 export class Herd {
-  list: Animal[] = []; private mesh: THREE.InstancedMesh[] = []; private pose: THREE.InstancedBufferAttribute; private L: Look; private call = 4; private t = 0; mid: [number, number];
+  list: Animal[] = []; private mesh: THREE.InstancedMesh[] = []; private lite: THREE.InstancedMesh[] = []; private pose: THREE.InstancedBufferAttribute; private L: Look; private call = 4; private t = 0; mid: [number, number];
   constructor(scene: THREE.Scene, private kind: Beast, private rackAt: { x: number; z: number; len: number }) {
     const p = PENS[kind], L = this.L = LOOK[kind], n = p.count, r = rnd(kind === 'sheep' ? 3 : 8); this.mid = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2]; this.pose = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
     for (let i = 0; i < n; i++) { const x = p.x0 + 3 + r() * (p.x1 - p.x0 - 6), z = p.z0 + 3 + r() * (p.z1 - p.z0 - 6); this.list.push({ x, z, a: r() * 6.28, tx: x, tz: z, v: 0, ph: r() * 6, bow: 0, to: r() > 0.5 ? 1 : 0, wait: r() * 6, size: L.size * (0.88 + r() * 0.2) * (kind === 'sheep' && i % 5 === 4 ? 0.62 : 1) }); }
-    for (const part of model(kind)) { const g = part.geo.clone(); g.setAttribute('pose', this.pose); const o = new THREE.InstancedMesh(g, alive(part.mat, L, kind === 'horse'), n), body = part.mat.name === 'h_body'; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(body ? L.coats[i % L.coats.length] : 0xffffff)); o.castShadow = o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(this.mid[0], 1, this.mid[1]), Math.hypot(p.x1 - p.x0, p.z1 - p.z0) / 2 + 3); scene.add(o); this.mesh.push(o); }
+    for (const part of model(kind)) { const g = part.geo.clone(); g.setAttribute('pose', this.pose); const o = new THREE.InstancedMesh(g, alive(part.mat, L, kind === 'horse'), n), body = part.mat.name === 'h_body'; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(body ? L.coats[i % L.coats.length] : 0xffffff)); o.castShadow = o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(this.mid[0], 1, this.mid[1]), Math.hypot(p.x1 - p.x0, p.z1 - p.z0) / 2 + 3); scene.add(o); this.mesh.push(o);
+      const f = model(`${kind}_far`).find(q => q.mat.name === part.mat.name); if (f) { const h = f.geo.clone(); h.setAttribute('pose', this.pose); const l = new THREE.InstancedMesh(h, o.material, n); l.instanceMatrix = o.instanceMatrix; l.instanceColor = o.instanceColor; l.boundingSphere = o.boundingSphere; l.receiveShadow = true; l.visible = false; scene.add(l); this.lite.push(l); } }
     this.place(0);
   }
   /** Traktor yaqinlashsa qochadi, ozuqa bo'lsa oxurga keladi, bo'lmasa o'tlab yuradi */
   step(dt: number, by: { x: number; z: number; v: number }, food: number, snd: Sound, scare: boolean) {
-    const p = PENS[this.kind], L = this.L, near = Math.hypot(by.x - this.mid[0], by.z - this.mid[1]); for (const k of this.mesh) { k.visible = near < 170; k.castShadow = near < 80; } if (near > 170) return; this.t += dt; const m = L.r + 0.5;
+    const p = PENS[this.kind], L = this.L, near = Math.hypot(by.x - this.mid[0], by.z - this.mid[1]); for (const k of this.mesh) k.visible = near < 34; for (const k of this.lite) { k.visible = near >= 34 && near < 170; k.castShadow = near < 80; } if (near > 170) return; this.t += dt; const m = L.r + 0.5;
     for (const [i, o] of this.list.entries()) {
       const dx = o.x - by.x, dz = o.z - by.z, d = Math.hypot(dx, dz), fear = (d < 7 && Math.abs(by.v) > 2) || (scare && d < 26);
       if (fear) { o.tx = o.x + dx / d * 9 + Math.sin(i * 7) * 3; o.tz = o.z + dz / d * 9 + Math.cos(i * 5) * 3; o.wait = 0; o.v = Math.max(o.v, L.run * 0.9); }

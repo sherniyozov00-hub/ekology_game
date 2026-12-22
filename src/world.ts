@@ -5,6 +5,7 @@ import { cellPos } from './farm';
 import { buildGarages } from './garage';
 import { buildIrrigation } from './irrigation';
 import { metres, waterMaterial } from './water';
+import { craggy } from './relief';
 import { BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
 import { box, cut, joined, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
@@ -88,13 +89,13 @@ export const footprints = () => walls.filter(w => w.w > 1.3 && w.d > 1.3 && !w.l
 export const indoors = (x: number, z: number, m: number) => (Math.abs(x - SHELTER.x) < 9 + m && Math.abs(z - SHELTER.z) < 5.4 + m) || walls.some(w => { if (w.d < 1) return false; const ox = x - w.x, oz = z - w.z; return Math.abs(ox * w.c - oz * w.s) < w.w + m && Math.abs(ox * w.s + oz * w.c) < w.d + m; });
 export function allowedAt(x: number, z: number): boolean {
   if (Math.hypot(x, z) > VALLEY - 1) return false; if (onRoad(x, z, 0.4) || onBridge(x, z)) return true;
-  const y = mesh(x, z); return y > -1 && y < 12;
+  const y = mesh(x, z); return y > -0.45 && y < 12;
 }
 
 /** Yer 160 metrlik bo'laklarga bo'lib quriladi: yaqin joylar mayda to'rda, uzoq tog'lar yirik to'rda, ko'rinmagani umuman chizilmaydi */
 function terrain(scene: THREE.Scene) {
   const grain = canvasTex(256, 256, k => { k.fillStyle = '#e9e9e4'; k.fillRect(0, 0, 256, 256); const q = rng(17); for (let i = 0; i < 2600; i++) { const v = 205 + q() * 50; k.strokeStyle = `rgb(${v},${v},${v - 12})`; k.lineWidth = 1 + q() * 1.4; const x = q() * 256, y = q() * 256; k.beginPath(); k.moveTo(x, y); k.lineTo(x + (q() - 0.5) * 9, y + (q() - 0.5) * 9); k.stroke(); } });
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), P = 32, c = new THREE.Color(), t = new THREE.Color(), rock = new THREE.Color(0x6f6860), W = SEG + 1, H = (i: number, j: number) => grid[Math.max(0, Math.min(SEG, j)) * W + Math.max(0, Math.min(SEG, i))];
+  const mat = craggy(new THREE.MeshLambertMaterial({ vertexColors: true, map: grain })), P = 32, c = new THREE.Color(), t = new THREE.Color(), rock = new THREE.Color(0x6f6860), W = SEG + 1, H = (i: number, j: number) => grid[Math.max(0, Math.min(SEG, j)) * W + Math.max(0, Math.min(SEG, i))];
   for (let cj = 0; cj < SEG; cj += P) for (let ci = 0; ci < SEG; ci += P) {
     const w = Math.min(P, SEG - ci), h = Math.min(P, SEG - cj), mx = (ci + w / 2) * STEP - SIZE / 2, mz = (cj + h / 2) * STEP - SIZE / 2, far = Math.hypot(mx, mz), q = w < P || h < P ? 1 : far > VALLEY + 260 ? 4 : far > VALLEY + 130 ? 2 : 1, nx = w / q, nz = h / q, pos: number[] = [], nor: number[] = [], col: number[] = [], uv: number[] = [], ix: number[] = [];
     const vert = (i: number, j: number, drop: number) => {
@@ -205,7 +206,7 @@ function village(scene: THREE.Scene) {
   put('grain_warehouse', MARKET.x, MARKET.z - 19); put('grain_silos_pair', 168.5, -34, 0.3); put('small_farmhouse', 212, 15); put('small_farmhouse_blue', 176, 15);
   for (const r of ROADS) if (r.ew) { const x = riverX(r.at); b.add(model('concrete_bridge'), x, 0, r.at, P / 2); for (const s of [-1, 1]) addWall(x, r.at + s * 5.1, 16, 0.3); }
   b.add(model('wooden_bridge'), BRIDGE.x, 0.1, BRIDGE.z, P / 2); for (const s of [-1, 1]) addWall(BRIDGE.x, BRIDGE.z + s * 4, 12.4, 0.2);
-  for (const [x, z, r] of [[0, 2 - END, 0], [0, END - 2, P], [2 - END, 0, P / 2], [END - 2, 0, -P / 2]]) put('tunnel_portal', x, z, r, false);
+  for (const [x, z, r] of [[0, 2 - END, 0], [0, END - 2, P], [2 - END, 0, P / 2], [END - 2, 0, -P / 2]]) { put('tunnel_portal', x, z, r, false); const u = Math.sign(x) * 2.6, v = Math.sign(z) * 2.6; still.add([box(x ? 0.2 : 11, 7.2, x ? 11 : 0.2, 0x050607, 0, 3.4, 0)], x + u, 0, z + v, 0, 1, false); }
   { const q = rng(41); for (let z = -300; z < 300; z += 5) for (const s of [-1, 1]) if (q() < 0.55 && roadGap(riverX(z), z) > 18 && !onBridge(riverX(z), z, 8) && Math.abs(z + 150) > 12) for (let k = 0; k < 3; k++) { const Z = z + q() * 3, X = riverX(Z) + s * (10.6 + q() * 1.6); b.add(model('reeds'), X, mesh(X, Z) - 0.1, Z, q() * 6, 0.9 + q() * 0.7, false); } }
   // Simyog'ochlar va dala orqasidagi simto'rlar
   const pole = (x: number, z: number, rot: number) => { put('wooden_utility_pole', x, z, rot, false); addPost(x, z, 0.16); };

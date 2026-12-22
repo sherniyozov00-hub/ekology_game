@@ -34,6 +34,8 @@ function tri(q, a, b, c, col) { const u = b.map((v, i) => v - a[i]), w = c.map((
     for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [0, 1, 2].map(k => P[b + k] - P[a + k]), w = [0, 1, 2].map(k => P[c + k] - P[a + k]), f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const v of [a, b, c]) for (let k = 0; k < 3; k++) N[v + k] += f[k]; }
     if (I.length / 3 > tris) [I] = MeshoptSimplifier.simplify(I, P, 3, tris * 3, 0.05, []); const q = { p: [], n: [], c: [] };
     for (const i of I) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) { q.p.push(P[i * 3 + k] * S); q.n.push(N[i * 3 + k] / l); q.c.push(o.c[i * 3 + k]); } } console.log(o.i.length / 3, '->', I.length / 3, n); return q; };
-  put('horse', { h_body: make(A.horse, 3600, 0.76), h_hair: make(A.horse_hair, 1e9, 0.76) }); put('sheep', { h_body: make(A.sheep, 2600, 1), h_hair: make(A.sheep_skin, 900, 1) }); }
+  put('horse', { h_body: make(A.horse, 3600, 0.76), h_hair: make(A.horse_hair, 1e9, 0.76) }); put('sheep', { h_body: make(A.sheep, 2600, 1), h_hair: make(A.sheep_skin, 900, 1) });
+  // Uzoqdan ko'rinadigan yengil nusxalari
+  put('horse_far', { h_body: make(A.horse, 900, 0.76), h_hair: make(A.horse_hair, 420, 0.76) }); put('sheep_far', { h_body: make(A.sheep, 560, 1), h_hair: make(A.sheep_skin, 240, 1) }); }
 // Butun sonli koordinatalar: fayl ikki baravardan ko'proq kichrayadi
 await doc.transform(prune(), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeColor: 8, quantizeTexcoord: 12 }), unpartition()); await io.write('public/models.glb', doc); console.log(scene.listChildren().map(n => n.getName()).join(' '));

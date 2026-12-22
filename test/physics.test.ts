@@ -57,3 +57,8 @@ describe('presslar', () => {
     expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.45); expect(b.z).toBeGreaterThan(3.3);
   });
 });
+describe('karta cheti', () => {
+  const edge = world({ kind: 'grass', allowed: x => x < 20 });
+  it("yonlab kelganda chet bo'ylab yuradi, tashqariga chiqmaydi", () => { const v = new Vehicle(), p = { x: 0, z: 0, a: 0.9 }; let max = 0; for (let i = 0; i < 900; i++) { v.step(p, edge, rig, 1, 0, 1 / 60, false); max = Math.max(max, p.x); } expect(max).toBeLessThan(20); expect(p.z).toBeGreaterThan(60); });
+  it("to'g'ri kelganda to'xtaydi", () => { const v = new Vehicle(), p = { x: 0, z: 0, a: Math.PI / 2 }; for (let i = 0; i < 900; i++) v.step(p, edge, rig, 1, 0, 1 / 60, false); expect(p.x).toBeLessThan(20); expect(p.x).toBeGreaterThan(14); });
+});

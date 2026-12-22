@@ -85,7 +85,11 @@ export class Vehicle {
     this.u += (ideal - target) * this.v * 0.35 * dt; this.u -= this.u * Math.min(1, dt * g.grip * 11);
     p.a = p.a + this.w * dt;
     let nx = p.x + (s * this.v + c * this.u) * dt, nz = p.z + (c * this.v - s * this.u) * dt;
-    if (!env.allowed(nx + s * 3.4 * dir, nz + c * 3.4 * dir) || !env.allowed(nx, nz)) { nx = p.x; nz = p.z; this.bump(Math.abs(this.v)); this.v *= -0.12; this.u = 0; }
+    if (!env.allowed(nx + s * 3.4 * dir, nz + c * 3.4 * dir) || !env.allowed(nx, nz)) {
+      // Karta cheti yoki suv: to'g'ri kelsa to'xtaydi, yonlab kelsa chet bo'ylab sirg'alib o'tadi
+      const slide = Math.abs(this.v) > 0.4 ? [0.5, -0.5].find(q => { const S = Math.sin(p.a + q), C = Math.cos(p.a + q); const X = p.x + S * 4 * dir, Z = p.z + C * 4 * dir; return env.allowed(X, Z) && Math.abs(env.height(X, Z) - env.height(p.x, p.z)) < 0.55; }) : undefined;
+      nx = p.x; nz = p.z; if (slide !== undefined) { p.a += Math.sign(slide) * dt * 1.1; this.v *= 1 - dt * 1.6; nx = p.x + Math.sin(p.a + slide) * this.v * dt; nz = p.z + Math.cos(p.a + slide) * this.v * dt; if (!env.allowed(nx, nz)) { nx = p.x; nz = p.z; } }
+      else { this.bump(Math.abs(this.v)); this.v *= -0.12; this.u = 0; } }
     p.x = nx; p.z = nz;
 
     /* Arava ulangan joyidan ergashadi */

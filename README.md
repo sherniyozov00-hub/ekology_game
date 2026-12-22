@@ -25,7 +25,7 @@ npm run build    # dist papkasi: index.html va models.glb
 | Urug' tanlash | seyalka ulanganda chiqadigan qator | 3 |
 | Nihol ekish | daraxt tugmasi | T |
 | Sotish, yer olish, ta'mirlash | sariq katta tugma | Space |
-| Katta karta va manzil qo'yish | kichik kartani bosish | kichik kartani bosish |
+| Katta karta va manzil qo'yish | kichik kartani bosish | M yoki kichik kartani bosish |
 
 ## Do'kon
 
