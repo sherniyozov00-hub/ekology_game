@@ -10,7 +10,7 @@ export interface Lights { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLig
 export class Weather {
   /** 0 — tong, 0.4 — tush, 0.8 — kun botishi, undan keyin tun */
   time = 0.15; rain = 0; gloom = 0; night = 0; dusk = 0; cast: 'clear' | 'rain' = 'clear';
-  private wait = 95; private damp = 0; private flash = 0; private bolt = 9; private bow = 0; private t = 0;
+  private wait = 400; private damp = 0; private flash = 0; private bolt = 9; private bow = 0; private t = 0;
   private drops: THREE.LineSegments; private arc: THREE.Mesh; private stars: THREE.Points; private uni = { t: { value: 0 }, amt: { value: 0 }, at: { value: new THREE.Vector3() }, light: { value: 1 } };
   constructor(scene: THREE.Scene, private L: Lights, private on: { thunder(): void; dawn(): void }) {
     /* Yomg'ir: kamera atrofidagi qutida tomchi chiziqlari, hammasi videokartada hisoblanadi */
@@ -30,16 +30,22 @@ export class Weather {
   }
   /** Belgi uchun: hozir nima ko'rinadi */
   get sign(): 'sun' | 'moon' | 'rain' { return this.rain > 0.15 ? 'rain' : this.night > 0.5 ? 'moon' : 'sun'; }
+  /** Datchiklar o'lchaydigan havo: harorat, shamol, namlik. dir — shamol qayoqqa esyapti */
+  air = { temp: 22, wind: 3, hum: 0.45 }; dir = 0.8;
+  private feel() {
+    const t = this.t, day = this.time < SPLIT ? Math.sin(this.time / SPLIT * Math.PI) : -0.35, gust = 2.6 + 1.7 * Math.sin(t * 0.045) + 1.1 * Math.sin(t * 0.13 + 1) + 0.5 * Math.sin(t * 0.61);
+    this.air.temp = 17 + 15 * day - 7 * this.gloom + 1.6 * Math.sin(t * 0.021); this.air.wind = Math.max(0.3, gust + this.gloom * 4.2); this.air.hum = Math.max(0.15, Math.min(0.98, 0.5 - 0.2 * day + 0.42 * this.gloom + 0.05 * Math.sin(t * 0.03))); this.dir = 0.8 + 0.9 * Math.sin(t * 0.017) + 0.25 * Math.sin(t * 0.09);
+  }
   /** Yo'l qanchalik ho'l: 0…1 */
   get wet() { return this.damp; }
   /** Vaqtni yurgizadi. Yomg'ir kuchini qaytaradi */
   tick(dt: number): number {
     this.t += dt; const was = this.time; this.time = (this.time + dt / DAY) % 1; if (this.time < was) this.on.dawn();
-    if ((this.wait -= dt) < 0) { this.cast = this.cast === 'clear' ? 'rain' : 'clear'; this.wait = this.cast === 'rain' ? 42 + Math.random() * 16 : 150 + Math.random() * 110; this.bolt = 14; }
+    if ((this.wait -= dt) < 0) { this.cast = this.cast === 'clear' ? 'rain' : 'clear'; this.wait = this.cast === 'rain' ? 42 + Math.random() * 16 : 230 + Math.random() * 150; this.bolt = 14; }
     const wet = this.cast === 'rain'; this.gloom += ((wet ? 1 : 0) - this.gloom) * Math.min(1, dt * (wet ? 0.32 : 0.16)); const to = wet && this.gloom > 0.55 ? 1 : 0; this.rain = Math.max(0, Math.min(1, this.rain + Math.sign(to - this.rain) * dt * 0.16));
     this.damp += (Math.min(1, this.rain * 2) - this.damp) * Math.min(1, dt * (this.rain > 0.1 ? 0.3 : 0.05));
     if (this.rain > 0.7 && (this.bolt -= dt) < 0) { this.bolt = 9 + Math.random() * 13; this.flash = 1; setTimeout(() => this.on.thunder(), 700 + Math.random() * 1300); } this.flash = Math.max(0, this.flash - dt * 3.4);
-    return this.rain;
+    this.feel(); return this.rain;
   }
   /** Yorug'lik va ranglar. eco — tabiat holati 0…1, roof — tom ostida */
   apply(eye: THREE.Vector3, x: number, z: number, tx: number, tz: number, eco: number, roof: number, dt: number) {

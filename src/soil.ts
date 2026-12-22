@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import type { FieldDef } from './config';
 
-export type Look = 'stubble' | 'till' | 'ridge' | 'plow' | 'grass' | 'dug' | 'mown' | 'seed' | 'tyre' | 'wild';
+export type Look = 'stubble' | 'till' | 'ridge' | 'plow' | 'grass' | 'dug' | 'mown' | 'seed' | 'tyre' | 'wild' | 'flat';
 /** farm.ts dagi look raqamlari shu tartibda */
-export const LOOKS: Look[] = ['stubble', 'till', 'ridge', 'plow', 'grass', 'dug', 'mown', 'seed'];
+export const LOOKS: Look[] = ['stubble', 'till', 'ridge', 'plow', 'grass', 'dug', 'mown', 'seed', 'flat'];
 export const TALL = 0.42;   // balandlik kartasidagi oq rang necha metr
 export interface Spot3 { x: number; z: number; a: number }
 export interface Rect { x: number; z: number; w: number; h: number }
@@ -34,7 +34,9 @@ const MAKE: Record<Exclude<Look, 'tyre'>, () => Brush> = {
   plow: () => make('#25160b', '#7a5232', (u, v) => { const s = fr(u / 0.5 + (noise(u, v, 12, 3) - 0.5) * 0.34), p = s < 0.7 ? Math.pow(s / 0.7, 1.25) : 1 - sm(0.7, 1, s), k = crumb(u, v), L = noise(u, v, 36, 4), l = L * L; return [0.015 + 0.2 * p + 0.11 * l * (0.35 + p) + 0.05 * (k - 0.5), 0.1 + 0.42 * p + 0.3 * l + 0.55 * (k - 0.5) + (s > 0.86 ? -0.12 : 0)]; }, straws(150, ['#b99a5c', '#8f7340'], 0.09)),
   // Borona: tuproq maydalangan, tishlar izi mayda parallel chiziqlar
   till: () => make('#4d301b', '#a17a52', (u, v) => { const w = Math.sin((u + (noise(u, v, 14, 5) - 0.5) * 0.09) * Math.PI * 2 / 0.25), k = crumb(u, v), l = Math.pow(noise(u, v, 90, 6), 3); return [0.085 + 0.022 * w + 0.045 * (k - 0.5) + 0.05 * l, 0.42 + 0.2 * w + 0.75 * (k - 0.5) + 0.35 * l]; }),
-  // Seyalka: har yarim metrda ariqcha, ichida va atrofida sepilgan don
+  // Dlinnabaza: yer silliq va tekis, pichoqdan ingichka uzun chiziqlar qoladi
+  flat: () => make('#7d5a3a', '#c39c70', (u, v) => { const k = crumb(u, v), m = 0.5 + 0.5 * Math.cos(v / M * Math.PI * 2), w = noise(u, 1.7, 40, 13) * m + noise(u, 5.1, 40, 13) * (1 - m), l = Math.pow(noise(u, 2.3, 96, 14) * m + noise(u, 6.2, 96, 14) * (1 - m), 4); return [0.05 + 0.008 * (k - 0.5) + 0.012 * l, 0.44 + 0.2 * (w - 0.5) + 0.26 * (k - 0.5) + 0.3 * l]; }),
+  // Selka: har yarim metrda ariqcha, ichida va atrofida sepilgan don
   seed: () => make('#472b17', '#966e47', (u, v) => { const d = Math.abs(fr(u / 0.5) - 0.5) * 0.5, k = crumb(u, v), g = 1 - sm(0.02, 0.085, d), e = sm(0.06, 0.1, d) * (1 - sm(0.12, 0.17, d)); return [0.09 - 0.05 * g + 0.028 * e + 0.022 * (k - 0.5), 0.46 - 0.3 * g + 0.16 * e + 0.5 * (k - 0.5)]; }, (c, t, r) => { grain(0.5, 0.25, 0.085, 0.036, '#f6d685', 0.05)(c, t, r); grain(0.5, 0.25, 0.4, 0.03, '#e8bf62', 0.34)(c, t, r); }),
   // Tomorqa pushtasi: har metrda bittadan, tepasida urug'
   ridge: () => make('#2c190c', '#80563a', (u, v) => { const p = Math.pow(0.5 - 0.5 * Math.cos(u * Math.PI * 2), 0.8), k = crumb(u, v), l = noise(u, v, 40, 8) ** 2; return [0.015 + 0.24 * p + 0.05 * (k - 0.5) + 0.03 * l * p, 0.08 + 0.5 * p + 0.5 * (k - 0.5) + 0.15 * l]; }, grain(1, 0.5, 0.25, 0.05, '#f3d795', 0.08)),

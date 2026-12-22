@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BIG_CART, CROPS, FIELDS, TRACTORS, type CropId, type ToolId } from './config';
-import { cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, type Farm } from './farm';
+import { bare, cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, type Farm } from './farm';
 import { LOOKS, SoilMap, wildMaterial, type Rect, type Spot3 } from './soil';
 import { APPLES, crate, fence, yardCorner, type Kit } from './plants';
 import { box, cut, group, joined, model, solid, still, type Model } from './models';
@@ -16,6 +16,7 @@ import { SHELTER, addWall, appleTree, groundY, rideY, rng } from './world';
 export const RIGS: Record<ToolId, Rig> = {
   plow: { mount: true, mass: 1700, axle: 3.4, drag: 12500, body: [{ x: 0, z: -2.4, r: 1.2 }, { x: -1.4, z: -4.6, r: 1 }, { x: 1.2, z: -2, r: 0.9 }] },
   harrow: { mount: true, mass: 1500, axle: 2.6, drag: 9500, body: [{ x: 0, z: -3, r: 1.5 }, { x: -2.4, z: -3, r: 0.8 }, { x: 2.4, z: -3, r: 0.8 }] },
+  leveler: { mass: 2100, axle: 7.4, work: 5, drag: 9000, body: [{ x: 0, z: -2, r: 0.8 }, { x: -1.9, z: -4.6, r: 1 }, { x: 1.9, z: -4.6, r: 1 }, { x: 0, z: -7.4, r: 1.3 }] },
   planter: { mass: 1800, axle: 4.1, drag: 6500, body: [{ x: 0, z: -3, r: 1.2 }, { x: -2, z: -3.4, r: 0.9 }, { x: 2, z: -3.4, r: 0.9 }] },
   baler: { mass: 2800, axle: 2.9, drag: 5500, body: [{ x: 0, z: -2.9, r: 1.55 }, { x: -2.7, z: -1.5, r: 0.6 }, { x: 2.7, z: -1.5, r: 0.6 }] },
   digger: { mass: 2200, axle: 3.6, drag: 8500, body: [{ x: 0, z: -3.2, r: 1.5 }, { x: -2.5, z: -2, r: 0.8 }, { x: 2.5, z: -2, r: 0.8 }] },
@@ -23,13 +24,13 @@ export const RIGS: Record<ToolId, Rig> = {
 };
 /** Plug korpuslari: o'rtadan yon masofa va uzunasiga joyi (tirkama nuqtasidan) */
 export const bodies = (big: boolean) => { const n = big ? 14 : 10; return Array.from({ length: n }, (_, i) => ({ x: ((n - 1) / 2 - i) * 0.5, z: -1.55 - i * (big ? 0.3 : 0.4) })); };
-const LIFT: Record<ToolId, number> = { plow: 0.62, harrow: 0.45, planter: 0.38, baler: 0, digger: 0, cart: 0 };
+const LIFT: Record<ToolId, number> = { plow: 0.62, harrow: 0.45, leveler: 0, planter: 0.38, baler: 0, digger: 0, cart: 0 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /* ---------- Traktor ---------- */
 export class Tractor {
   root = new THREE.Group();
-  phys = new Vehicle(); man: THREE.Group; helm = new THREE.Group(); screen: THREE.Mesh; lift = 1; private heads: THREE.Object3D[] = []; private tip = 0; private tilt = 0;
+  phys = new Vehicle(); man: THREE.Group; helm = new THREE.Group(); screen: THREE.Mesh; lift = 1; private heads: THREE.Object3D[] = []; private tip = 0; private tilt = 0; private mounds: THREE.Mesh[] = []; private pile = 0;
   private bodies: { root: THREE.Group; wheels: { o: THREE.Object3D; r: number; front: boolean; right: boolean; track?: Track }[] }[] = []; kind = 0;
   /** v — oddiy va katta turi; wing — yo'lda yig'iladigan qanoti */
   tools = {} as Record<ToolId, { pivot: THREE.Group; axle: number; v: [THREE.Group, THREE.Group]; wing?: THREE.Object3D }>;
@@ -58,6 +59,10 @@ export class Tractor {
     { // Yig'gich: tishli old qismi alohida, richag bosilganda faqat u tushadi
       const mk = (k: number, more: Model) => { const all = joined([...diggerModel(k), ...more]), v = new THREE.Group(), head = new THREE.Group(); head.add(group(cut(all, (_x, _y, z) => z > -2.35))); v.add(group(cut(all, (_x, _y, z) => z <= -2.35)), head); this.heads.push(head); return { v, wing: head }; };
       this.add('digger', 3.6, mk(1, []).v, mk(1.43, frameModel(-1.9)));
+    }
+    { // Dlinnabaza: uzun rama, o'rtasida tekislovchi pichoqlar. Richag faqat pichoqlarni tushiradi
+      const mk = (big: boolean) => { const m = levelerModel(big), v = new THREE.Group(), head = new THREE.Group(); head.add(group(m.blade)); v.add(group(m.frame), head); this.heads.push(head); const h = heap(big ? 9 : 6.2); v.add(h); this.mounds.push(h); return { v, wing: head }; };
+      this.add('leveler', 7.4, mk(false).v, mk(true));
     }
     this.add('plow', 3.4, group(plowModel(false)), { v: group(plowModel(true)) });
     // Arava: press va yashik tashish uchun ochiq platforma
@@ -94,7 +99,11 @@ export class Tractor {
   sizes(fm: Farm) { for (const [k, t] of Object.entries(this.tools)) { const b = isBig(fm, k as ToolId); t.v[0].visible = !b; t.v[1].visible = b; } }
   select(id: ToolId, fm: Farm) { this.sizes(fm);  for (const [k, t] of Object.entries(this.tools)) t.pivot.visible = k === id; this.phys.trail = fm.a; this.lift = 1; }
   rig(fm: Farm): Rig { const r = RIGS[fm.tool]; return fm.tool === 'cart' ? { ...r, mass: r.mass + fm.cart.length * 280 } : isBig(fm, fm.tool) ? { ...r, mass: r.mass * 1.35, drag: r.drag * 1.4 } : r; }
-  toolPos(fm: Farm) { return this.phys.axle(fm, RIGS[fm.tool]); }
+  /** Vosita yerga ishlov berayotgan nuqta */
+  toolPos(fm: Farm) { const r = RIGS[fm.tool]; return this.phys.axle(fm, r, r.work ?? r.axle); }
+
+  /** Tekislagich oldida to'planib boradigan tuproq uyumi: 0 — yo'q, 1 — to'la */
+  push(on: boolean, dt: number, v: number) { this.pile += ((on ? 1 : 0) - this.pile) * Math.min(1, dt * (on ? 0.9 : 2.5)); for (const m of this.mounds) { m.visible = this.pile > 0.04; m.scale.set(1, this.pile * (1 + Math.sin(performance.now() * 0.011) * 0.05 * Math.min(1, v)), 0.5 + this.pile * 0.5); } }
 
   /** Fizika holatini ekranga ko'chiradi. down — vosita yerga tushirilganmi */
   pose(fm: Farm, dt: number, down: boolean) {
@@ -110,7 +119,7 @@ export class Tractor {
     });
     this.helm.rotation.z = -this.turned;
     // Arava yer relyefiga moslashadi, borona va seyalka ishlamaganda ko'tariladi
-    const g = RIGS[fm.tool], t = this.tools[fm.tool].pivot, [ax, az] = this.toolPos(fm), S = Math.sin(p.trail), C = Math.cos(p.trail);
+    const g = RIGS[fm.tool], t = this.tools[fm.tool].pivot, [ax, az] = this.phys.axle(fm, g), S = Math.sin(p.trail), C = Math.cos(p.trail);
     { const to = down || fm.tool === 'cart' ? 0 : 1; this.lift += Math.max(-dt * 1.3, Math.min(dt * 1.1, to - this.lift)); }
     const eased = this.lift * this.lift * (3 - 2 * this.lift); for (const h of this.heads) { h.position.y = eased * 0.4; h.rotation.x = eased * 0.1; }
     const hy = V.set(0, 0, -1.2).applyMatrix4(r.matrixWorld).y, wide = 1.2, l = rideY(ax + C * wide, az - S * wide), q = rideY(ax - C * wide, az + S * wide), ay = (l + q) / 2 + eased * LIFT[fm.tool] + (fm.tool === 'plow' ? -0.03 : 0);
@@ -188,10 +197,49 @@ function plowModel(big: boolean): Model {
   const w = b.z + 0.5, x = b.x - 0.55; p.push(solid(new THREE.CylinderGeometry(0.34, 0.34, 0.2, 18).rotateZ(Math.PI / 2), 0x1d2023, x, 0.36, w), solid(new THREE.CylinderGeometry(0.17, 0.17, 0.24, 12).rotateZ(Math.PI / 2), 0xf3eee0, x, 0.36, w), box(0.1, 0.75, 0.1, D, x + 0.2, 0.7, w), box(0.5, 0.1, 0.1, R, x + 0.35, 1, w)); // chuqurlik g'ildiragi
   return joined(p);
 }
+/** Pichoq oldidagi tuproq uyumi */
+function heap(w: number): THREE.Mesh {
+  const g = new THREE.PlaneGeometry(w, 1.5, Math.round(w * 7), 9).rotateX(-Math.PI / 2), p = g.attributes.position, col = new Float32Array(p.count * 3), r = rng(23), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { const v = p.getZ(i) / 1.5 + 0.5, x = p.getX(i) / w * 2, b = Math.sin(v * Math.PI) * (0.42 + 0.1 * Math.sin(p.getX(i) * 3.1) + r() * 0.1) * (1 - Math.pow(Math.abs(x), 6)); p.setY(i, Math.max(0, b)); p.setZ(i, p.getZ(i) + (r() - 0.5) * 0.08); c.set(0x5a3a22).multiplyScalar(0.72 + b * 1.1 + r() * 0.25); col.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); const o = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); o.position.set(0, 0.03, -4.1); o.castShadow = o.receiveShadow = true; o.visible = false; return o;
+}
+/** Dlinnabaza (yer tekislagich): sariq rama, ko'k pichoqlar, orqada to'rt g'ildirak */
+function levelerModel(big: boolean): { frame: Model; blade: Model } {
+  const Y = 0xf0b51e, B = 0x1f6fb5, D = 0x2b3035, S = 0xc3ccd1, W = big ? 9.2 : 6.4, p: Model = [], q: Model = [], beam = (m: Model, a: [number, number, number], b: [number, number, number], w: number, c: number) => { const v = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.BoxGeometry(w, w, v.length()); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.clone().normalize())); m.push(solid(g, c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)); };
+  for (const s of [-1, 1]) { beam(p, [s * 0.12, 0.62, 0], [s * 1.05, 0.95, -2.4], 0.16, Y); beam(p, [s * 1.05, 0.95, -2.3], [s * 1.05, 0.95, -7.9], 0.18, Y); beam(p, [s * 1.05, 1.75, -3.4], [s * 1.05, 1.75, -6.8], 0.12, Y); beam(p, [s * 1.05, 0.95, -2.4], [s * 1.05, 1.75, -3.4], 0.11, Y); beam(p, [s * 1.05, 1.75, -6.8], [s * 1.05, 0.95, -7.8], 0.11, Y); for (let i = 0; i < 4; i++) { const z = -3.4 - i * 0.85; beam(p, [s * 1.05, 1.75, z], [s * 1.05, 0.95, z - 0.42], 0.07, Y); beam(p, [s * 1.05, 0.95, z - 0.42], [s * 1.05, 1.75, z - 0.85], 0.07, Y); } }
+  for (const z of [-2.4, -3.9, -6, -7.9]) p.push(box(2.2, 0.14, 0.14, Y, 0, 0.95, z)); for (const z of [-3.4, -6.8]) p.push(box(2.2, 0.1, 0.1, Y, 0, 1.75, z)); p.push(box(0.5, 0.12, 0.3, D, 0, 0.6, -0.05));
+  for (const s of [-1, 1]) p.push(solid(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 10), D, s * 0.7, 1.5, -5), solid(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), S, s * 0.7, 0.95, -5));
+  p.push(box(3.6, 0.16, 0.16, D, 0, 0.42, -7.9)); for (const x of [-1.75, -0.75, 0.75, 1.75]) p.push(solid(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 18).rotateZ(Math.PI / 2), 0x1d2023, x, 0.42, -7.9), solid(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 12).rotateZ(Math.PI / 2), 0xf3eee0, x, 0.42, -7.9)); for (const s of [-1, 1]) p.push(box(0.12, 0.5, 0.12, D, s * 1.05, 0.68, -7.9));
+  p.push(box(1.5, 0.34, 0.03, B, 0, 1.36, -6.86)); for (const s of [-1, 1]) p.push(box(0.03, 0.28, 0.5, 0xe23d2c, s * 1.15, 1.36, -7.3));
+  // Pichoqlar: old qirqish, o'rtadagi cho'michsimon katta pichoq, orqadagi silliqlagich
+  for (const [z, h, w] of [[-3.7, 0.3, W * 0.86], [-5, 0.62, W], [-6.3, 0.22, W]]) { const g = new THREE.CylinderGeometry(h, h, w, 10, 1, true, Math.PI * 0.5, Math.PI * 0.62).rotateZ(Math.PI / 2).rotateX(0.1).translate(0, h * 0.86, z + h * 0.5), back = g.clone(), ix = back.index!; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t); } back.computeVertexNormals(); back.translate(0, 0, -0.03); q.push(solid(g, B), solid(back, 0x17578f)); q.push(box(w, 0.05, 0.1, S, 0, 0.03, z + 0.02), box(w, 0.09, 0.09, D, 0, h * 1.5, z)); for (const s of [-1, 1]) q.push(box(0.05, h * 1.5, h * 1.1, B, s * w / 2, h * 0.75, z + h * 0.35)); for (const s of [-1, 1]) q.push(box(0.1, 0.95 - h, 0.1, D, s * 1.05, (0.95 + h) / 2 + 0.05, z)); }
+  if (big) for (const s of [-1, 1]) beam(q, [s * 1.05, 1.02, -5], [s * W * 0.46, 0.8, -5], 0.12, Y);
+  return { frame: joined(p), blade: joined(q) };
+}
 const POOL = new THREE.MeshPhongMaterial({ color: 0x5f97ad, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0, depthWrite: false });
 let wild: THREE.Material | undefined;
+/** Niholchalar: 2×2 metrlik katakda to'rt qator, har birida ikki-uch bargli mayda nihol */
+let sproutGeo: THREE.BufferGeometry | undefined;
+const SPROUT = (() => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 root;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz = root + (transformed.xz - root) * min(1.1, instanceMatrix[1].y);'); }; return m; })();   // har bir nihol o'z ildizi atrofida kattalashadi
+function sprouts(): THREE.BufferGeometry {
+  if (sproutGeo) return sproutGeo; const r = rng(17), pos: number[] = [], col: number[] = [], root: number[] = [], c = new THREE.Color();
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
+    const x = -0.75 + i * 0.5 + (r() - 0.5) * 0.05, z = -0.83 + j / 6 * 2 + (r() - 0.5) * 0.1, a = r() * 3.14, h = 0.2 + r() * 0.08, L = 0.17 + r() * 0.06, C = Math.cos(a), S = Math.sin(a), P = (u: number, y: number, w: number): number[] => [x + C * u - S * w, y, z + S * u + C * w];
+    const put = (t: number[][], k: number) => { c.set(k); for (const p of t) { pos.push(...p); col.push(c.r, c.g, c.b); root.push(x, z); } };
+    put([P(-0.012, 0, 0), P(0.012, 0, 0), P(0, h, 0)], 0x9ccf62); for (const s of [-1, 1]) { put([P(0, h * 0.8, 0), P(s * L * 0.55, h * 1.18, 0.055), P(s * L * 0.55, h * 1.18, -0.055)], 0x8fdc4c); put([P(s * L * 0.55, h * 1.18, 0.055), P(s * L, h * 1.02, 0), P(s * L * 0.55, h * 1.18, -0.055)], 0x6fc23a); } put([P(0, h * 0.9, 0), P(0.03, h * 1.5, 0.04), P(-0.03, h * 1.5, -0.04)], 0xb9f07a);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('root', new THREE.Float32BufferAttribute(root, 2)); return (sproutGeo = g);
+}
+const DAMP = new THREE.MeshBasicMaterial({ color: 0x1d0f05, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+/** Tomchilatish: bosh quvur, qator shlanglar, ko'k tomizgichlar va ular ostidagi nam yo'laklar */
+function hoses(k: number): THREE.Group {
+  const d = FIELDS[k], yard = !!d.crop, y = yard ? 0.42 : 0.33, p: Model = [], damp: THREE.BufferGeometry[] = [], X = d.x + d.w / 2, z1 = d.z + d.h, HOSE = 0x17191b, BLUE = 0x2b8fe0; let rows = 0;
+  for (let z = d.z + (yard ? 0.5 : 1); z < z1; z += 2) { rows++; p.push(box(d.w + 0.5, 0.07, 0.07, HOSE, X, y, z)); for (let x = d.x + 1 + (rows % 2); x < d.x + d.w; x += 2) p.push(box(0.13, 0.11, 0.11, BLUE, x, y, z)); damp.push(new THREE.PlaneGeometry(d.w - 0.3, 0.78).rotateX(-Math.PI / 2).translate(X, yard ? 0.3 : 0.17, z)); }
+  const hx = d.x - 0.28; p.push(solid(new THREE.CylinderGeometry(0.075, 0.075, d.h + 0.4, 8).rotateX(Math.PI / 2), BLUE, hx, y, d.z + d.h / 2), solid(new THREE.CylinderGeometry(0.24, 0.24, 0.8, 14), 0x2b72b8, hx - 0.5, 0.45, z1 - 0.8), solid(new THREE.CylinderGeometry(0.12, 0.24, 0.16, 14), 0x1f5a93, hx - 0.5, 0.93, z1 - 0.8), box(0.5, 0.09, 0.09, BLUE, hx - 0.25, 0.3, z1 - 0.8), solid(new THREE.TorusGeometry(0.13, 0.03, 6, 14).rotateX(Math.PI / 2), 0xe23d2c, hx, y + 0.28, z1 - 0.8), box(0.03, 0.26, 0.03, 0x9aa5ab, hx, y + 0.13, z1 - 0.8));
+  const g = group(joined(p), false), w = new THREE.Mesh(mergeGeometries(damp), DAMP); w.renderOrder = 1; g.add(w); return g;
+}
+const swell = (g: number) => { const t = Math.min(1, g / 0.27); return (0.3 + 0.9 * t * t * (3 - 2 * t)) * Math.max(0, Math.min(1, (0.36 - g) / 0.09)); };
 export class FieldView {
-  private soil?: SoilMap; private seen: number[] = []; private mesh: THREE.Mesh; private flat: THREE.BufferGeometry; private fine?: THREE.BufferGeometry; private damp = 0; private ready = false; private sign0 = ''; private far = false; private plants = new Map<CropId, THREE.InstancedMesh>(); private fruit?: THREE.InstancedMesh; private apples?: THREE.InstancedMesh; private pool?: THREE.Mesh; sign = new THREE.Group();
+  private soil?: SoilMap; private seen: number[] = []; private mesh: THREE.Mesh; private flat: THREE.BufferGeometry; private fine?: THREE.BufferGeometry; private damp = 0; private ready = false; private sign0 = ''; private far = false; private plants = new Map<CropId, THREE.InstancedMesh>(); private fruit?: THREE.InstancedMesh; private apples?: THREE.InstancedMesh; private pool?: THREE.Mesh; private baby?: THREE.InstancedMesh; private hose?: THREE.Group; private dist = 0; sign = new THREE.Group();
   constructor(private scene: THREE.Scene, private k: number, private kit: Kit) {
     const d = FIELDS[k], ridge = !!d.crop && d.crop !== 'olma', cx = d.x + d.w / 2, cz = d.z + d.h / 2;
     this.flat = new THREE.PlaneGeometry(d.w, d.h).rotateX(-Math.PI / 2); this.mesh = new THREE.Mesh(this.flat, wild ??= wildMaterial()); this.mesh.position.set(cx, 0.06, cz); this.mesh.receiveShadow = true; scene.add(this.mesh);
@@ -207,6 +255,7 @@ export class FieldView {
     const add = this.add = (g: THREE.BufferGeometry, m: THREE.Material, max: number, cast: boolean) => { const o = new THREE.InstancedMesh(g, m, max); o.setColorAt(0, new THREE.Color()); o.count = 0; o.boundingSphere = ball; o.receiveShadow = true; o.castShadow = cast; this.scene.add(o); return o; };
     if (d.crop === 'olma') this.apples = add(new THREE.IcosahedronGeometry(0.15, 0), new THREE.MeshPhongMaterial({ specular: 0x666666, shininess: 40 }), n * APPLES.length, false);
     else if (d.crop) this.bed(d.crop);
+    if (!d.crop) this.baby = add(sprouts(), SPROUT, n, false);
   }
   private add!: (g: THREE.BufferGeometry, m: THREE.Material, max: number, cast: boolean) => THREE.InstancedMesh;
   /** Shu ekinning o'simliklari: birinchi marta kerak bo'lganda yaratiladi */
@@ -216,11 +265,16 @@ export class FieldView {
     const d = FIELDS[this.k], q = Math.hypot(Math.max(d.x - x, 0, x - d.x - d.w), Math.max(d.z - z, 0, z - d.z - d.h)), on = !!this.soil && d.crop !== 'olma' && q < (d.crop ? 55 : 30);
     if (on) this.fine ??= new THREE.PlaneGeometry(d.w, d.h, d.crop ? 56 : Math.round(d.w * 3.4), d.crop ? 96 : Math.round(d.h * 3.4)).rotateX(-Math.PI / 2); const g = on ? this.fine! : this.flat; if (this.mesh.geometry !== g) this.mesh.geometry = g;
     // Uzoqda: mevalar chizilmaydi, o'simliklar yengil shaklga o'tadi
-    if (this.fruit) { this.fruit.visible = this.fruit.count > 0 && q < (d.crop ? 70 : 150); this.fruit.castShadow = !!d.crop && q < 22; } if (this.apples) this.apples.visible = q < 130; if (this.pool) this.pool.visible = this.damp > 0.01 && q < 90;
-    const far = q > 75; if (far !== this.far) { this.far = far; for (const [c, o] of this.plants) { const p = this.kit[c as Exclude<CropId, 'olma' | 'jun'>]; o.geometry = far ? p.lite : p.geo; } } for (const o of this.plants.values()) o.visible = o.count > 0 && q < 330; return q;
+    if (this.fruit) { this.fruit.visible = this.fruit.count > 0 && q < (d.crop ? 70 : 150); this.fruit.castShadow = !!d.crop && q < 22; } if (this.apples) this.apples.visible = q < 130; if (this.pool) this.pool.visible = this.damp > 0.75 && q < 90;
+    const far = q > 75; if (far !== this.far) { this.far = far; for (const [c, o] of this.plants) { const p = this.kit[c as Exclude<CropId, 'olma' | 'jun'>]; o.geometry = far ? p.lite : p.geo; } } for (const o of this.plants.values()) o.visible = o.count > 0 && q < 330; if (this.baby) this.baby.visible = this.baby.count > 0 && q < 95; if (this.hose) this.hose.visible = this.dripping && q < 190; this.dist = q; return q;
   }
   flush(dt: number, now = false) { this.soil?.flush(dt, now); }
-  wet(v: number) { if (this.pool) { const m = this.pool.material as THREE.MeshPhongMaterial; m.opacity = Math.min(0.78, v * 1.1); if (v <= 0.01) this.pool.visible = false; } this.damp = v; this.soil?.mat.color.setScalar(1 - Math.min(1, v * 1.6) * 0.32); }
+  private dripping = false;
+  /** v — namlik: quruq yer och, nam yer to'q rangda. Suv faqat ko'p quyilganda egatda turib qoladi */
+  wet(v: number, drip = false) {
+    const pond = Math.max(0, (v - 0.74) * 3); if (this.pool) { const m = this.pool.material as THREE.MeshPhongMaterial; m.opacity = Math.min(0.78, pond); this.pool.visible = pond > 0.01 && this.dist < 90; }
+    this.damp = v; this.soil?.mat.color.setScalar(1.1 - 0.52 * Math.min(1, v * 1.05)); if (drip !== this.dripping) { this.dripping = drip; if (drip && !this.hose) { this.hose = hoses(this.k); this.scene.add(this.hose); } if (this.hose) this.hose.visible = drip && this.dist < 190; }
+  }
   private rect(i: number): Rect { const d = FIELDS[this.k], n = Math.round(d.w / cw(this.k)); return { x: d.x + i % n * cw(this.k), z: d.z + Math.floor(i / n) * ch(this.k), w: cw(this.k), h: ch(this.k) }; }
   /** Holati o'zgargan, lekin hali chizilmagan kataklar */
   ground(fm: Farm) {
@@ -230,9 +284,9 @@ export class FieldView {
   }
   /** Vosita p dan q gacha yurdi: aynan shu yo'l bo'ylab uning izi chiziladi. done — hozir ishlangan kataklar */
   trace(fm: Farm, p: Spot3, q: Spot3, s: number, done: number[]): boolean {
-    const f = fm.fields[this.k], t = fm.tool, half = halfOf(fm, t), cells = under(fm, this.k, q.x, q.z, t === 'plow' ? half + 2 : half, t); for (const i of done) this.seen[i] = f.look[i]; if (!cells.length || !this.soil) return false;
+    const f = fm.fields[this.k], t = fm.tool, half = halfOf(fm, t), cells = under(fm, this.k, q.x, q.z, t === 'plow' ? half + 2 : half, t); for (const i of done) this.seen[i] = f.look[i]; if (!this.soil) return false; const scratch = !cells.length; if (scratch) cells.push(...bare(fm, this.k, q.x, q.z, half)); if (!cells.length) return false;   // tartibi kelmagan bo'lsa ham vosita yerni yengil tirnaydi
     const look = LOOKS[lookOf(this.k, t, f.c[cellAt(this.k, q.x, q.z)])], at = (o: Spot3, x: number, z: number): Spot3 => { const C = Math.cos(o.a), S = Math.sin(o.a); return { x: o.x + C * x + S * z, z: o.z - S * x + C * z, a: o.a }; }, ax = RIGS.plow.axle;
-    this.soil.strip(look, t === 'plow' ? bodies(isBig(fm, t)).map(b => ({ p: at(p, b.x, b.z + ax), q: at(q, b.x, b.z + ax), half: 0.262 })) : [{ p, q, half }], s, cells.map(i => this.rect(i))); return true;
+    this.soil.strip(look, t === 'plow' ? bodies(isBig(fm, t)).map(b => ({ p: at(p, b.x, b.z + ax), q: at(q, b.x, b.z + ax), half: 0.262 })) : [{ p, q, half }], s, cells.map(i => this.rect(i)), scratch ? 0.12 : 1); return true;
   }
   /** Traktor g'ildiraklari izi */
   tyres(fm: Farm, p: Spot3, q: Spot3, s: number, dual: boolean) {
@@ -241,17 +295,20 @@ export class FieldView {
     for (const hard of [true, false]) this.soil.strip('tyre', runs, s, cells.filter(i => (f.look[i] === 0) === hard).map(i => this.rect(i)), hard ? 0.3 : 1);
   }
   /** Ekin holati sezilarli o'zgargandagina qayta joylanadi */
-  tick(fm: Farm) { const f = fm.fields[this.k]; if (!f.own) return; this.wet(fm.wet[this.k]); let a = 0, b = 0; for (let i = 0; i < f.s.length; i++) { a += f.s[i] * (i % 97 + 1); b += f.g[i]; } const key = `${a}|${Math.round(b / f.s.length * 90)}`; if (key !== this.sign0) { this.crops(fm); this.sign0 = key; } }
+  tick(fm: Farm) { const f = fm.fields[this.k]; if (!f.own) return; this.wet(fm.wet[this.k], f.drip > 0); let a = 0, b = 0; for (let i = 0; i < f.s.length; i++) { a += f.s[i] * (i % 97 + 1); b += f.g[i]; } const key = `${a}|${Math.round(b / f.s.length * 90)}`; if (key !== this.sign0) { this.crops(fm); this.sign0 = key; } }
   crops(fm: Farm) {
-    if (!fm.fields[this.k].own) return; this.sow(); this.wet(fm.wet[this.k]);
-    const f = fm.fields[this.k], col = new THREE.Color(), n = new Map<CropId, number>(), S = new THREE.Vector3(); let nf = 0;
+    if (!fm.fields[this.k].own) return; this.sow(); this.wet(fm.wet[this.k], fm.fields[this.k].drip > 0);
+    const f = fm.fields[this.k], col = new THREE.Color(), n = new Map<CropId, number>(), S = new THREE.Vector3(); let nf = 0, nb = 0;
     if (this.apples) {
       const o = this.apples; let j = 0; f.g.forEach((g, i) => { const [x, z] = appleTree(this.k, i), y = groundY(x, z), k = Math.max(0, (g - 0.3) / 0.7); APPLES.forEach(([a, b, c], q) => { S.setScalar(k * (0.8 + (q % 5) * 0.09)); o.setMatrixAt(j, M.compose(V.set(x + a, y + b * 1.12, z + c), Q.identity(), S)); o.setColorAt(j, col.set(0x9cc23c).lerp(TINT.olma, Math.max(0, k * 1.6 - 0.6))); j++; }); });
       o.count = j; o.instanceMatrix.needsUpdate = true; o.instanceColor!.needsUpdate = true; return;
     }
     for (let i = 0; i < f.s.length; i++) {
-      if (f.s[i] !== 2 || (f.g[i] < 0.07 && f.look[i] !== 6)) continue; // yangi sepilgan don avval tuproqda ko'rinib turadi, keyin unadi
-      const c = f.c[i], g = f.g[i], [x, z] = cellPos(this.k, i), o = this.plants.get(c) ?? this.bed(c);
+      if (f.s[i] !== 2 || (f.g[i] < 0.03 && f.look[i] !== 6)) continue; // yangi sepilgan don avval tuproqda ko'rinib turadi, keyin unadi
+      const c = f.c[i], g = f.g[i], [x, z] = cellPos(this.k, i);
+      if (this.baby && f.look[i] !== 6 && g < 0.36) { const h = i * 37 % 17 / 17, v = swell(g); this.baby.setMatrixAt(nb, M.compose(V.set(x, 0.1, z), Q.setFromAxisAngle(UP, f.dir[i] / 20 + (i % 2) * Math.PI), S.set(1, v * (0.9 + h * 0.3), 1))); this.baby.setColorAt(nb++, col.set(0xffffff).multiplyScalar(0.88 + h * 0.2)); if (g < 0.24) continue; }
+      if (g < 0.07 && f.look[i] !== 6) continue;
+      const o = this.plants.get(c) ?? this.bed(c);
       let j = n.get(c) ?? 0;
       if (this.kit[c as Exclude<CropId, 'olma' | 'jun'>].single) for (let q = 0; q < 4; q++) { // har pushtada metriga bittadan o'simlik
         const h = Math.abs(Math.sin(i * 12.9 + q * 78.2) * 43758.5) % 1, v = (0.2 + 0.8 * Math.pow(g, 0.75)) * (0.88 + h * 0.24), px = x + (q % 2 ? 0.5 : -0.5) + (h - 0.5) * 0.24, pz = z + (q > 1 ? 0.5 : -0.5) + (h * 7 % 1 - 0.5) * 0.08;
@@ -264,6 +321,7 @@ export class FieldView {
       }
       n.set(c, j);
     }
+    if (this.baby) { this.baby.count = nb; this.baby.visible = nb > 0 && this.dist < 95; this.baby.instanceMatrix.needsUpdate = true; this.baby.instanceColor!.needsUpdate = true; }
     for (const [c, o] of this.plants) { o.count = n.get(c) ?? 0; o.instanceMatrix.needsUpdate = true; o.instanceColor!.needsUpdate = true; }
     if (this.fruit) { this.fruit.count = nf; this.fruit.instanceMatrix.needsUpdate = true; this.fruit.instanceColor!.needsUpdate = true; }
   }
@@ -304,14 +362,14 @@ export class Dust {
 /** Suv tomchisi: chetlari yumshoq dumaloq dog' */
 const blob = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d')!, g = c.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#ffffffb0'); g.addColorStop(1, '#ffffff00'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); };
 export class Rain {
-  private p: THREE.Points; private v: Float32Array; private at = 0; private live = 0; private jobs: { jets: Jet[]; t: number }[] = []; private n = 2800;
+  private p: THREE.Points; private v: Float32Array; private at = 0; private live = 0; private jobs: { jets: Jet[]; t: number; rate?: number }[] = []; private n = 2800;
   constructor(scene: THREE.Scene) { const n = this.n, g = new THREE.BufferGeometry(); this.v = new Float32Array(n * 3); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3).fill(-99), 3)); this.p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe6f6ff, map: blob(), size: 0.42, transparent: true, opacity: 0.62, depthWrite: false })); this.p.visible = false; this.p.frustumCulled = false; scene.add(this.p); }
-  start(jets: Jet[], t: number) { this.jobs.push({ jets, t }); }
+  start(jets: Jet[], t: number, rate?: number) { if (jets.length) this.jobs.push({ jets, t, rate }); }
   private drop(x: number, y: number, z: number, vx: number, vy: number, vz: number) { const i = this.at = (this.at + 1) % this.n; this.p.geometry.attributes.position.setXYZ(i, x, y, z); this.v.set([vx, vy, vz], i * 3); this.live = 4; }
   /** Mashina qanoti ostidan tushadigan mayda yomg'ir */
   curtain = (x: number, z0: number, z1: number, dt: number) => { for (let k = dt * 760; k > Math.random(); k--) this.drop(x + (Math.random() - 0.5) * 1.6, 2.3, z0 + Math.random() * (z1 - z0), (Math.random() - 0.5) * 2, 0, (Math.random() - 0.5)); };
   step(dt: number) {
-    for (const j of this.jobs) { j.t -= dt; const big = j.jets[0].far > 12, rate = (big ? 420 : 110) * j.jets.length; for (let k = dt * rate; k > Math.random(); k--) { const e = j.jets[Math.floor(Math.random() * j.jets.length)], sweep = big ? Math.sin(j.t * 1.1 + e.x) * e.wide * 0.5 + (Math.random() - 0.5) * 0.16 : (Math.random() - 0.5) * e.wide, a = e.a + sweep, R = e.far * (big ? 0.45 + Math.sqrt(Math.random()) * 0.55 : Math.sqrt(Math.random())), th = big ? 0.6 : 0.85, v = Math.sqrt(R * 9.8 / Math.sin(2 * th)); this.drop(e.x + Math.sin(a) * 0.9 * (big ? 1 : 0), e.y + (big ? 0.5 : 0), e.z + Math.cos(a) * 0.9 * (big ? 1 : 0), Math.sin(a) * v * Math.cos(th), v * Math.sin(th), Math.cos(a) * v * Math.cos(th)); } }
+    for (const j of this.jobs) { j.t -= dt; const big = j.jets[0].far > 12, rate = j.rate ?? (big ? 420 : 110) * j.jets.length; for (let k = dt * rate; k > Math.random(); k--) { const e = j.jets[Math.floor(Math.random() * j.jets.length)], sweep = big ? Math.sin(j.t * 1.1 + e.x) * e.wide * 0.5 + (Math.random() - 0.5) * 0.16 : (Math.random() - 0.5) * e.wide, a = e.a + sweep, R = e.far * (big ? 0.45 + Math.sqrt(Math.random()) * 0.55 : Math.sqrt(Math.random())), th = big ? 0.6 : 0.85, v = Math.sqrt(R * 9.8 / Math.sin(2 * th)); this.drop(e.x + Math.sin(a) * 0.9 * (big ? 1 : 0), e.y + (big ? 0.5 : 0), e.z + Math.cos(a) * 0.9 * (big ? 1 : 0), Math.sin(a) * v * Math.cos(th), v * Math.sin(th), Math.cos(a) * v * Math.cos(th)); } }
     this.jobs = this.jobs.filter(j => j.t > 0); if (this.live <= 0) { this.p.visible = false; return; } this.live -= dt; this.p.visible = true; const b = this.p.geometry.attributes.position, a = b.array as Float32Array;
     for (let i = 0; i < this.n; i++) { const o = i * 3; if (a[o + 1] < 0.1) { a[o + 1] = -99; continue; } this.v[o + 1] -= 9.8 * dt; for (let q = 0; q < 3; q++) a[o + q] += this.v[o + q] * dt; } b.needsUpdate = true;
   }

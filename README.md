@@ -1,6 +1,6 @@
 # Toza ferma 3D
 
-Three.js'dagi ferma simulyatori. Tog'lar o'ragan vodiyda traktor haydab yer yumshatasiz, ekasiz, beda va somonni press qilasiz, g'aramlaysiz, sotasiz, yangi yer olasiz, daraxt ekasiz. Yo'l bo'yidagi axlatni terib, tabiatni tozalaysiz.
+Three.js'dagi ferma simulyatori. Tog'lar o'ragan vodiyda traktor bilan yerni shudgor qilasiz, tekislaysiz, urug' ekasiz, sug'orasiz, beda va somonni press qilasiz, g'aramlaysiz, sotasiz, yangi yer olasiz, daraxt ekasiz. Yo'l bo'yidagi axlatni terib, tabiatni tozalaysiz.
 
 ## Ishga tushirish
 
@@ -21,8 +21,10 @@ npm run build    # dist papkasi: index.html va models.glb
 | Signal | rul o'rtasi | H |
 | Kabina yoki tashqi ko'rinish | rul tugmasi | C |
 | Kamera | ekranni surish | sichqoncha bilan surish |
-| Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–6 |
-| Urug' tanlash | seyalka ulanganda chiqadigan qator | 3 |
+| Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–7 |
+| Urug' tanlash va olish | selka ulanganda vosita tugmasini yana bosish | 4 (ikki marta) |
+| Sug'orish | chap paneldagi ko'k tugma, keyin tomchilatib yoki oddiy | sichqoncha |
+| Suv sotib olish | tepadagi suv belgisi | sichqoncha |
 | Nihol ekish | daraxt tugmasi | T |
 | Sotish, yer olish, ta'mirlash | sariq katta tugma | Space |
 | Katta karta va manzil qo'yish | kichik kartani bosish | M yoki kichik kartani bosish |
@@ -31,7 +33,7 @@ npm run build    # dist papkasi: index.html va models.glb
 
 O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
 
-"Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300), tomchilatish (suv ikki baravar kam ketadi), avto sug'orish va quyosh paneli.
+"Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300, o'zi sekin to'ladi), aqlli tomchilatish (ekin sekinlashmaydi), avto sug'orish va quyosh paneli.
 
 ## Suv
 
@@ -39,25 +41,42 @@ Daryodagi to'g'ondan magistral kanal boshlanadi va hovuzga boradi. Nasos stansiy
 
 ## Dalada ishlash tartibi
 
-1. **Plug** yerni ag'darib shudgor qiladi.
-2. **Borona** kesaklarni maydalab, yerni tekislaydi.
-3. **Seyalka** urug' sepadi. Tomorqada pushta oladi.
-4. Hosil pishgach **press** yoki **yig'gich** ishlaydi.
+1. **Plug** yerni ag'darib shudgor qiladi: to'q rangli, kesakli jo'yaklar paydo bo'ladi.
+2. **Dlinnabaza** shudgorni tekislaydi: yer silliq va och rangga kiradi. Tekislanmagan yerga selka ekmaydi.
+3. **Selka** urug' sepadi. Urug' qopdan kamayadi, tugasa sotib olinadi. Tomorqada pushta oladi.
+4. **Suv.** Ekilgan yer darrov sug'oriladi, suvsiz urug' unmaydi.
+5. Avval **niholcha** chiqadi, keyin ekin o'sadi. Pishgach **press** yoki **yig'gich** ishlaydi.
+
+**Borona** shart emas: shudgordan keyin yursangiz, hosil ko'payadi.
 
 Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda iz qoldiradi. Yo'lda uni ko'tarib yurish kerak: tushirilgan holda traktor sekinlashadi va tezroq eskiradi. G'ildiraklar ham yumshoq tuproqda iz qoldiradi.
 
 ## Yerlar
 
 - **Katta dalalar:** bug'doy, beda, paxta, makkajo'xori, kungaboqar. Press bilan yig'iladi. Urug' seyalka ulanganda chiqadigan qatordan tanlanadi.
-- **Almashlab ekish:** bir ekin ketma-ket ekilsa yer charchaydi (20% sekin), boshqasi ekilsa 10%, bedadan keyin esa 25% tez o'sadi. Beda o'zi qayta o'sadi, uni istalgan payt plug bilan haydab, o'rniga boshqa ekin ekish mumkin.
+- **Almashlab ekish:** har bir hosil tuproq kuchini oladi, bir ekin ketma-ket ekilsa yer yana ham tez charchaydi. Beda aksincha tuproqni boyitadi. Beda o'zi qayta o'sadi, uni istalgan payt haydab, o'rniga boshqa ekin ekish mumkin.
 - **Tomorqa:** sabzi, kartoshka, piyoz, gul, olma, nihol, pomidor, tarvuz, qovun, karam. Har birining o'z yeri, panjarasi va taxta belgisi bor, yig'gich bilan yig'iladi va yashikka tushadi. Nihol yeri ekish uchun bepul nihol beradi.
-- **Qo'yxona va otxona:** beda yoki somon o'ramini aravada yo'ldagi oq halqaga olib borsangiz, oxur to'ladi. To'q qo'ylar jun beradi, to'q otlarning go'ngi esa hosilni 25% tezlatadi.
-- **Holat paneli:** yerga yaqinlashsangiz, chap tepada ekin nomi, o'sishi va qolgan vaqti chiqadi. Suv quyilsa, ekin 2 baravar tez o'sadi.
+- **Qo'yxona va otxona:** beda yoki somon o'ramini aravada yo'ldagi oq halqaga olib borsangiz, oxur to'ladi. To'q qo'ylar jun beradi, to'q otlardan go'ng chiqadi, u tuproqqa bepul o'g'it bo'ladi (go'ng bo'lmasa, o'g'it 12 tanga).
+- **Holat paneli:** yerga yaqinlashsangiz, chap tepada ekin nomi, o'sishi, qolgan vaqti, kutilayotgan hosil va datchik ko'rsatkichlari chiqadi.
 - **Garaj:** traktor kiradi, domkratda ko'tarilib ta'mirlanadi, rangi almashtiriladi. Yonidagi ayvonda ulanmagan aravalar turadi.
+
+## Urug' va suv
+
+- O'yin boshida 300 kg bug'doy urug'i va 100 birlik suv bepul beriladi. Katta dalaga 300 kg atrofida urug' ketadi. Urug' 100 kg lik qopda sotiladi, narxi `CROPS` dagi `seed`.
+- **Oddiy sug'orish:** katta dalaga 30 suv, yer birdan namlanadi. **Tomchilatish:** 12 suv, 110 soniya davom etadi, ekin sekinroq o'sadi.
+- Suv tugasa, 50 birligi 10 tangaga olinadi. Yomg'ir ham zaxiraga ozroq qo'shadi.
+
+## Datchiklar
+
+Har bir olingan yer yonida stansiya turadi: shamolga qarab buriladigan parrak, aylanadigan qalpoqchalar, shamol qopi (katta dalalarda), namlik va tuproq ustunlari, jonli ekran. Issiq va shamol yerni tez quritadi. Namlik, tuproq kuchi va ob-havo hosil foiziga ta'sir qiladi: yaxshi qaralgan yer ko'proq o'ram beradi.
+
+## Kun yakuni
+
+Har kuni kechqurun yoki garajga qaytganda qilingan ishlar sanaladi: haydash, tekislash, ekish, sug'orish, tejalgan suv, hosil, axlat, daraxt. Hosil sifatiga qarab 1–3 yulduz va qo'shimcha tanga beriladi. Hisob `src/farm.ts` dagi `prize` da. Garajdagi aylana tugma o'yinni boshidan boshlaydi.
 
 ## Vaqt va ob-havo
 
-Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yonadi. Vaqti-vaqti bilan yomg'ir yog'adi: hamma yerni bepul sug'oradi va suv zaxirasini to'ldiradi, keyin kamalak chiqadi. Hammasi `src/weather.ts` da.
+Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yonadi. Vaqti-vaqti bilan yomg'ir yog'adi: yerlarni namlaydi va suv zaxirasiga qo'shiladi, keyin kamalak chiqadi. Hammasi `src/weather.ts` da.
 
 ## Ovozlar
 
@@ -87,6 +106,7 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/water.ts` | Suv yuzasi: to'lqin, osmon aksi, ko'pik |
 | `src/life.ts` | Qushlar, o'rdaklar, kapalaklar, yaltiroqqo'ng'izlar |
 | `src/weather.ts` | Kun va tun, yomg'ir, kamalak, chiroqlar |
+| `src/sensors.ts` | Dala datchiklari: parrak, shamol qopi, ustunlar, ekran |
 | `src/soil.ts` | Tuproq: har bir vositaning izi, rang va balandlik kartasi |
 | `src/streets.ts` | Ko'chalar: asfalt, chorraha, yo'lak, belgilar, chiroqlar |
 | `src/shop.ts` | Garajdagi tanlov va xarid |

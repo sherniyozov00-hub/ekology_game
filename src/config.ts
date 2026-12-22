@@ -3,33 +3,34 @@ export type CropId = 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' 
 /** Katta dalaga ekiladiganlar */
 export type FieldCrop = 'bugdoy' | 'beda' | 'paxta' | 'makka' | 'kungaboqar';
 export const SEEDS: FieldCrop[] = ['bugdoy', 'beda', 'paxta', 'makka', 'kungaboqar'];
-export type ToolId = 'plow' | 'harrow' | 'planter' | 'baler' | 'digger' | 'cart';
+export type ToolId = 'plow' | 'harrow' | 'leveler' | 'planter' | 'baler' | 'digger' | 'cart';
 
-/** feed — hayvonlar yeydi; by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
-export interface CropDef { name: string; grow: number; price: number; by: 'baler' | 'digger'; per: number; again?: boolean; feed?: boolean; tint: number }
+/** seed — 100 kg urug' narxi (bir katakka 1 kg ketadi); hunger — hosil tuproqdan qancha kuch oladi; feed — hayvonlar yeydi; by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
+export interface CropDef { seed: number; hunger: number; name: string; grow: number; price: number; by: 'baler' | 'digger'; per: number; again?: boolean; feed?: boolean; tint: number }
 export const CROPS: Record<CropId, CropDef> = {
-  beda: { name: 'Beda', grow: 40, price: 8, by: 'baler', per: 22, again: true, feed: true, tint: 0x9fd35a },
-  bugdoy: { name: "Bug'doy", grow: 50, price: 13, by: 'baler', per: 22, feed: true, tint: 0xffe08a },
-  paxta: { name: 'Paxta', grow: 75, price: 24, by: 'baler', per: 22, tint: 0xf6f4ee },
-  makka: { name: "Makkajo'xori", grow: 60, price: 17, by: 'baler', per: 20, feed: true, tint: 0xe9d24a },
-  kungaboqar: { name: 'Kungaboqar', grow: 65, price: 19, by: 'baler', per: 22, tint: 0xf5b81e },
-  sabzi: { name: 'Sabzi', grow: 45, price: 10, by: 'digger', per: 12, tint: 0xff8a2a },
-  kartoshka: { name: 'Kartoshka', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xd9b27a },
-  piyoz: { name: 'Piyoz', grow: 50, price: 11, by: 'digger', per: 12, tint: 0xd98a4a },
-  gul: { name: 'Gullar', grow: 45, price: 16, by: 'digger', per: 12, again: true, tint: 0xff6fa0 },
-  olma: { name: 'Olma', grow: 60, price: 18, by: 'digger', per: 3, again: true, tint: 0xe5342a },
-  pomidor: { name: 'Pomidor', grow: 50, price: 14, by: 'digger', per: 12, tint: 0xe8402f },
-  tarvuz: { name: 'Tarvuz', grow: 70, price: 22, by: 'digger', per: 12, tint: 0x2f7d3a },
-  qovun: { name: 'Qovun', grow: 65, price: 20, by: 'digger', per: 12, tint: 0xf2c53d },
-  karam: { name: 'Karam', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xa9d06a },
-  jun: { name: 'Jun', grow: 60, price: 26, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
-  nihol: { name: 'Nihollar', grow: 60, price: 0, by: 'digger', per: 8, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
+  beda: { seed: 6, hunger: -0.14, name: 'Beda', grow: 40, price: 8, by: 'baler', per: 22, again: true, feed: true, tint: 0x9fd35a },
+  bugdoy: { seed: 8, hunger: 0.13, name: "Bug'doy", grow: 50, price: 13, by: 'baler', per: 22, feed: true, tint: 0xffe08a },
+  paxta: { seed: 14, hunger: 0.2, name: 'Paxta', grow: 75, price: 24, by: 'baler', per: 22, tint: 0xf6f4ee },
+  makka: { seed: 10, hunger: 0.16, name: "Makkajo'xori", grow: 60, price: 17, by: 'baler', per: 20, feed: true, tint: 0xe9d24a },
+  kungaboqar: { seed: 11, hunger: 0.16, name: 'Kungaboqar', grow: 65, price: 19, by: 'baler', per: 22, tint: 0xf5b81e },
+  sabzi: { seed: 8, hunger: 0.1, name: 'Sabzi', grow: 45, price: 10, by: 'digger', per: 12, tint: 0xff8a2a },
+  kartoshka: { seed: 10, hunger: 0.12, name: 'Kartoshka', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xd9b27a },
+  piyoz: { seed: 9, hunger: 0.1, name: 'Piyoz', grow: 50, price: 11, by: 'digger', per: 12, tint: 0xd98a4a },
+  gul: { seed: 12, hunger: 0.06, name: 'Gullar', grow: 45, price: 16, by: 'digger', per: 12, again: true, tint: 0xff6fa0 },
+  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 60, price: 18, by: 'digger', per: 3, again: true, tint: 0xe5342a },
+  pomidor: { seed: 11, hunger: 0.12, name: 'Pomidor', grow: 50, price: 14, by: 'digger', per: 12, tint: 0xe8402f },
+  tarvuz: { seed: 14, hunger: 0.13, name: 'Tarvuz', grow: 70, price: 22, by: 'digger', per: 12, tint: 0x2f7d3a },
+  qovun: { seed: 13, hunger: 0.12, name: 'Qovun', grow: 65, price: 20, by: 'digger', per: 12, tint: 0xf2c53d },
+  karam: { seed: 10, hunger: 0.12, name: 'Karam', grow: 55, price: 12, by: 'digger', per: 12, tint: 0xa9d06a },
+  jun: { seed: 0, hunger: 0, name: 'Jun', grow: 60, price: 26, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
+  nihol: { seed: 6, hunger: 0.06, name: 'Nihollar', grow: 60, price: 0, by: 'digger', per: 8, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
 };
 /** half — yarim eni (m), speed — ish paytidagi eng katta tezlik (m/s) */
 export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; speed: number }> = {
   plow: { name: 'Plug', hint: 'Yerni haydang', half: 2.5, speed: 5.5 },
   harrow: { name: 'Borona', hint: 'Boronalang', half: 3.5, speed: 7.5 },
-  planter: { name: 'Seyalka', hint: "Urug' eking", half: 3.5, speed: 6.5 },
+  leveler: { name: 'Dlinnabaza', hint: 'Yerni tekislang', half: 3.2, speed: 7 },
+  planter: { name: 'Selka', hint: "Urug' eking", half: 3.5, speed: 6.5 },
   baler: { name: 'Press', hint: 'Press qiling', half: 3.5, speed: 7.5 },
   digger: { name: "Yig'gich", hint: "Hosilni yig'ing", half: 3.5, speed: 6 },
   cart: { name: 'Arava', hint: 'Aravaga yuklang', half: 0, speed: 99 },
@@ -75,9 +76,12 @@ export const AYVON = { x: -80, z: -64, w: 37.5, h: 13 };
 export const VALLEY = 400;          // tog'lar shu radiusdan boshlanadi
 export const RULES = {
   coins: 20,
-  water: 100, waterEvery: 2, waterYard: 15, waterField: 30, pumpWater: 300, pumpEvery: 0.8, dryIn: 45, sameCrop: 0.8, newCrop: 1.1, afterBeda: 1.25, // suv zaxirasi; sug'orilgan yer shuncha soniya nam turadi va 2 baravar tez o'sadi
+  // Suv: zaxira tugaydi va sotib olinadi. Oddiy sug'orish tez, tomchilatish kam suv oladi, lekin sekinroq
+  water: 100, pumpWater: 300, pumpEvery: 2, waterPack: 50, waterPrice: 10, waterYard: 15, waterField: 30, dripShare: 0.4, dripTime: 110, dripSlow: 0.7, dryIn: 110, soak: 0.65,
+  seeds: { bugdoy: 300 } as Partial<Record<CropId, number>>, seedPack: 100,
+  fert: 0.72, sameCrop: 0.07, manure: 0.35, manurePrice: 12, dungTime: 60, dungMax: 5,   // tuproq kuchi 0…1: hosil oladi, beda va go'ng qaytaradi
   cartLoad: 8, pickRadius: 6,
-  feedBale: 0.25, feedTime: 240, woolTime: 70, woolMax: 6, manure: 0.25,   // bitta o'ram ozuqaning choragi; to'la oxur 4 daqiqaga yetadi
+  feedBale: 0.25, feedTime: 240, woolTime: 70, woolMax: 6,   // bitta o'ram ozuqaning choragi; to'la oxur 4 daqiqaga yetadi
   storage: 36, marketBonus: 1.5,
   treeCost: 10, treeGrow: 45,
   litterStart: 9, litterMax: 12, litterCoins: 3, litterRadius: 4.5, litterEvery: 30,
@@ -96,7 +100,8 @@ export const TRACTORS: TractorDef[] = [
 export const BIGGER: Record<ToolId, { name: string; price: number; half: number; about: string }> = {
   plow: { name: 'Katta plug', price: 170, half: 3.5, about: "14 korpusli, 7 metr kenglikda haydaydi" },
   harrow: { name: 'Keng borona', price: 150, half: 5, about: '10 metr kenglikda yumshatadi' },
-  planter: { name: 'Keng seyalka', price: 180, half: 5, about: '10 metr kenglikda ekadi' },
+  leveler: { name: 'Keng dlinnabaza', price: 190, half: 4.6, about: '9 metr kenglikda tekislaydi' },
+  planter: { name: 'Keng selka', price: 180, half: 5, about: '10 metr kenglikda ekadi' },
   baler: { name: 'Katta press', price: 260, half: 5, about: '10 metr kenglikda presslaydi' },
   digger: { name: "Keng yig'gich", price: 240, half: 5, about: "10 metr kenglikda yig'adi" },
   cart: { name: 'Katta arava', price: 200, half: 0, about: '14 ta press yoki yashik sig\'adi' },
@@ -105,8 +110,8 @@ export const BIG_CART = 14;
 /** Ferma uchun qurilmalar: bir marta sotib olinadi */
 export type UpId = 'pump' | 'drip' | 'auto' | 'solar';
 export const UPS: Record<UpId, { name: string; price: number; about: string }> = {
-  pump: { name: 'Kuchli nasos', price: 250, about: "Suv zaxirasi 300 ga chiqadi va tezroq to'ladi" },
-  drip: { name: 'Tomchilatish', price: 350, about: 'Sug\'orishga ikki baravar kam suv ketadi' },
+  pump: { name: 'Nasos', price: 250, about: "Suv zaxirasi 300 ga chiqadi va o'zi asta to'lib turadi" },
+  drip: { name: 'Aqlli tomchilatish', price: 350, about: "Tomchilatib sug'orilganda ham ekin tez o'sadi" },
   auto: { name: "Avto sug'orish", price: 500, about: "Tomorqani o'zi sug'orib turadi" },
   solar: { name: 'Quyosh paneli', price: 600, about: 'Toza energiya: har 20 soniyada 1 tanga' },
 };

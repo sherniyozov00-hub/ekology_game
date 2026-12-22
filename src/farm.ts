@@ -2,34 +2,41 @@
 import { START as HOME, isYard, BIGGER, PENS, UPS, BIG_CART, CROPS, FIELDS, RULES, TOOLS, TRACTORS, type Beast, type CropId, type FieldCrop, type ToolId, type UpId } from './config';
 import type { Roller } from './physics';
 
-/** s: 0 — o'rilgan yer, 1 — boronalangan, 2 — ekin bor, 3 — shudgor. look — tuproq ko'rinishi (soil.ts LOOKS), dir — vosita yurgan yo'nalish */
+/** s: 0 — bo'sh yer, 1 — tekislangan (ekishga tayyor), 2 — ekin bor, 3 — shudgor, 4 — boronalangan shudgor. look — tuproq ko'rinishi (soil.ts LOOKS), dir — vosita yurgan yo'nalish */
 /** prev — shu yerda undan oldin o'sgan ekin: almashlab ekish uchun */
-export interface Field { prev?: CropId; own: boolean; look: number[]; dir: number[]; s: number[]; g: number[]; c: CropId[]; cols: number; rows: number }
+/** fert — tuproq kuchi 0…1, sum/time — ekin o'sgan sharoitning o'rtachasi (hosildorlik), soft — boronalab yumshatilgan kataklar, drip — tomchilatish yana necha soniya ishlaydi */
+export interface Field { fert: number; sum: number; time: number; soft: number; drip: number; prev?: CropId; own: boolean; look: number[]; dir: number[]; s: number[]; g: number[]; c: CropId[]; cols: number; rows: number }
 export interface Bale extends Roller { c: CropId }
 export interface Tree { x: number; z: number; g: number; kind: number }
 export interface Litter { x: number; z: number; rot: number }
+/** Kun davomida qilingan ishlar: kun oxirida shunga qarab mukofot beriladi */
+export interface Log { plow: number; level: number; sow: number; classic: number; drip: number; bales: number; litter: number; trees: number; saved: number; q: number; qn: number }
+export const newLog = (): Log => ({ plow: 0, level: 0, sow: 0, classic: 0, drip: 0, bales: 0, litter: 0, trees: 0, saved: 0, q: 0, qn: 0 });
+/** Havo: harorat (°C), shamol (m/s), havo namligi 0…1 */
+export interface Air { temp: number; wind: number; hum: number }
+export const CALM: Air = { temp: 24, wind: 3, hum: 0.45 };
 export interface Farm {
   coins: number; fields: Field[]; bales: Bale[]; cart: CropId[]; store: CropId[]; trees: Tree[]; litter: Litter[];
-  part: Partial<Record<CropId, number>>; saplings: number; seed: FieldCrop; tool: ToolId; x: number; z: number; a: number; cleaned: number; water: number; wet: number[]; feed: Record<Beast, number>; wool: number; up: UpId[]; sun: number; wear: number; tractor: number; garage: number[]; paints: number[]; big: ToolId[]; use: ToolId[]; done: Record<string, number>;
+  part: Partial<Record<CropId, number>>; saplings: number; seed: FieldCrop; tool: ToolId; x: number; z: number; a: number; cleaned: number; water: number; wet: number[]; feed: Record<Beast, number>; wool: number; up: UpId[]; sun: number; seeds: Partial<Record<CropId, number>>; dung: number; log: Log; day: number; wear: number; tractor: number; garage: number[]; paints: number[]; big: ToolId[]; use: ToolId[]; done: Record<string, number>;
 }
 export const cw = (k: number) => FIELDS[k].cw ?? 2;
 export const ch = (k: number) => FIELDS[k].ch ?? 2;
 const START: Partial<Record<CropId, number>> = { nihol: 0.75, piyoz: 0.7, kartoshka: 0.85 };
 export function newField(k: number): Field {
-  const d = FIELDS[k], cols = Math.round(d.w / cw(k)), rows = Math.round(d.h / ch(k)), n = cols * rows, live = k === 0 || !!d.crop, crop = d.crop ?? 'beda';
-  return { own: d.price === 0, look: Array(n).fill(crop === 'olma' ? 4 : d.crop ? 2 : live ? 6 : 0), dir: Array(n).fill(31), cols, rows, s: Array(n).fill(live ? 2 : 0), g: Array(n).fill(live ? START[crop] ?? 1 : 0), c: Array(n).fill(crop) };
+  const d = FIELDS[k], cols = Math.round(d.w / cw(k)), rows = Math.round(d.h / ch(k)), n = cols * rows, live = !!d.crop, crop = d.crop ?? 'beda';
+  return { fert: RULES.fert, sum: 0, time: 0, soft: 0, drip: 0, own: d.price === 0, look: Array(n).fill(crop === 'olma' ? 4 : d.crop ? 2 : live ? 6 : 0), dir: Array(n).fill(31), cols, rows, s: Array(n).fill(live ? 2 : 0), g: Array(n).fill(live ? START[crop] ?? 1 : 0), c: Array(n).fill(crop) };
 }
 const FREE = TRACTORS.flatMap((t, i) => (t.price ? [] : [i]));
-export const newFarm = (): Farm => ({ coins: RULES.coins, fields: FIELDS.map((_, k) => newField(k)), bales: [], cart: [], store: [], trees: [], litter: [], part: {}, saplings: 0, seed: 'bugdoy', tool: 'baler', ...HOME, cleaned: 0, water: RULES.water, wet: FIELDS.map(() => 0), wear: 0, tractor: 0, garage: FREE.slice(), feed: { sheep: 0.35, horse: 0.35 }, wool: 0.4, up: [], sun: 0, paints: TRACTORS.map(t => t.paint), big: [], use: [], done: {} });
+export const newFarm = (): Farm => ({ coins: RULES.coins, fields: FIELDS.map((_, k) => newField(k)), bales: [], cart: [], store: [], trees: [], litter: [], part: {}, saplings: 0, seed: 'bugdoy', tool: 'plow', ...HOME, cleaned: 0, water: RULES.water, wet: FIELDS.map(d => (d.crop ? 0.55 : 0.3)), wear: 0, tractor: 0, garage: FREE.slice(), feed: { sheep: 0.35, horse: 0.35 }, wool: 0.4, up: [], sun: 0, seeds: { ...RULES.seeds }, dung: 2, log: newLog(), day: 1, paints: TRACTORS.map(t => t.paint), big: [], use: [], done: {} });
 /** Saqlash uchun ixcham ko'rinish: faqat olingan yerlar, har katak bitta belgi. Telefonda har safar minglab sonni yozmaslik uchun */
 const CODE = Object.keys(CROPS) as CropId[], pct = (v: number) => String.fromCharCode(48 + Math.round(Math.min(1, v) * 70));
-type Packed = { cols: number; rows: number; prev?: CropId; z: [string, string, string, string, string] };
-export const pack = (fm: Farm) => ({ ...fm, x: 0, z: 0, wet: fm.wet.map(v => +v.toFixed(2)), bales: fm.bales.map(b => ({ ...b, x: +b.x.toFixed(2), z: +b.z.toFixed(2), rot: +b.rot.toFixed(2), y: undefined })), fields: fm.fields.map((f): Packed | 0 => (f.own ? { cols: f.cols, rows: f.rows, prev: f.prev, z: [f.s.join(''), f.look.join(''), f.g.map(pct).join(''), f.c.map(c => String.fromCharCode(97 + CODE.indexOf(c))).join(''), f.dir.map(d => String.fromCharCode(200 + ((Math.round(d) % 126) + 126) % 126)).join('')] } : 0)) });
-const unpack = (o: Field | Packed | 0 | undefined): Field | undefined => { if (!o || !('z' in o)) return o as Field | undefined; const [s, l, g, c, d] = o.z, num = (t: string) => Array.from(t, Number); return { own: true, cols: o.cols, rows: o.rows, prev: o.prev, s: num(s), look: num(l), g: Array.from(g, q => (q.charCodeAt(0) - 48) / 70), c: Array.from(c, q => CODE[q.charCodeAt(0) - 97] ?? 'beda'), dir: Array.from(d, q => q.charCodeAt(0) - 200) }; };
+type Packed = { cols: number; rows: number; prev?: CropId; e?: number[]; z: [string, string, string, string, string] };
+export const pack = (fm: Farm) => ({ ...fm, x: 0, z: 0, wet: fm.wet.map(v => +v.toFixed(2)), bales: fm.bales.map(b => ({ ...b, x: +b.x.toFixed(2), z: +b.z.toFixed(2), rot: +b.rot.toFixed(2), y: undefined })), fields: fm.fields.map((f): Packed | 0 => (f.own ? { cols: f.cols, rows: f.rows, prev: f.prev, e: [f.fert, f.sum, f.time, f.soft, f.drip].map(v => +v.toFixed(3)), z: [f.s.join(''), f.look.join(''), f.g.map(pct).join(''), f.c.map(c => String.fromCharCode(97 + CODE.indexOf(c))).join(''), f.dir.map(d => String.fromCharCode(200 + ((Math.round(d) % 126) + 126) % 126)).join('')] } : 0)) });
+const unpack = (o: Field | Packed | 0 | undefined): Field | undefined => { if (!o || !('z' in o)) return o as Field | undefined; const [s, l, g, c, d] = o.z, num = (t: string) => Array.from(t, Number); const [fert = RULES.fert, sum = 0, time = 0, soft = 0, drip = 0] = o.e ?? []; return { fert, sum, time, soft, drip, own: true, cols: o.cols, rows: o.rows, prev: o.prev, s: num(s), look: num(l), g: Array.from(g, q => (q.charCodeAt(0) - 48) / 70), c: Array.from(c, q => CODE[q.charCodeAt(0) - 97] ?? 'beda'), dir: Array.from(d, q => q.charCodeAt(0) - 200) }; };
 /** Eski saqlangan o'yinni yangi yerlar bilan to'ldiradi */
 export function upgrade(old: Partial<Farm> & { paint?: number }): Farm {
-  const base = newFarm(), fields = base.fields.map((f, k) => { const o = unpack(old.fields?.[k]); return o && o.cols === f.cols && o.rows === f.rows && o.s?.length === f.s.length ? { ...o, look: o.look ?? o.s.map((s, i) => (FIELDS[k].crop === 'olma' ? 4 : s === 2 ? (FIELDS[k].crop ? 2 : o.c[i] === 'beda' ? 6 : 7) : s === 1 ? 1 : FIELDS[k].crop ? 5 : 0)), dir: o.dir ?? f.dir } : f; });
-  return { ...base, ...old, ...HOME, feed: { ...base.feed, ...old.feed }, fields, part: old.part ?? {}, wet: FIELDS.map((_, k) => old.wet?.[k] ?? 0), trees: old.trees ?? [], paints: TRACTORS.map((t, i) => old.paints?.[i] ?? (i ? t.paint : old.paint ?? t.paint)), garage: [...new Set([...FREE, ...(old.garage ?? [])])], tool: old.tool && ['plow', 'harrow', 'planter', 'baler', 'digger', 'cart'].includes(old.tool) ? old.tool : 'baler' };
+  const base = newFarm(), fields = base.fields.map((f, k) => { const o = unpack(old.fields?.[k]); return o && o.cols === f.cols && o.rows === f.rows && o.s?.length === f.s.length ? { ...f, ...o, look: o.look ?? o.s.map((s, i) => (FIELDS[k].crop === 'olma' ? 4 : s === 2 ? (FIELDS[k].crop ? 2 : o.c[i] === 'beda' ? 6 : 7) : s === 1 ? 1 : FIELDS[k].crop ? 5 : 0)), dir: o.dir ?? f.dir } : f; });
+  return { ...base, ...old, ...HOME, feed: { ...base.feed, ...old.feed }, fields, part: old.part ?? {}, wet: FIELDS.map((_, k) => (old.seeds ? old.wet?.[k] : undefined) ?? base.wet[k]), seeds: { ...base.seeds, ...old.seeds }, log: { ...base.log, ...old.log }, trees: old.trees ?? [], paints: TRACTORS.map((t, i) => old.paints?.[i] ?? (i ? t.paint : old.paint ?? t.paint)), garage: [...new Set([...FREE, ...(old.garage ?? [])])], tool: old.tool && Object.keys(TOOLS).includes(old.tool) ? old.tool : 'plow' };
 }
 export const cellPos = (k: number, i: number): [number, number] => { const d = FIELDS[k], c = Math.round(d.w / cw(k)); return [d.x + (i % c + 0.5) * cw(k), d.z + (Math.floor(i / c) + 0.5) * ch(k)]; };
 export const cellAt = (k: number, x: number, z: number) => { const d = FIELDS[k], c = Math.round(d.w / cw(k)), r = Math.round(d.h / ch(k)), q = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(v))); return q((z - d.z) / ch(k), r) * c + q((x - d.x) / cw(k), c); };
@@ -42,96 +49,144 @@ export const loadMax = (fm: Farm) => (isBig(fm, 'cart') ? BIG_CART : RULES.cartL
 export function buyTractor(fm: Farm, i: number): boolean { const p = TRACTORS[i].price; if (fm.garage.includes(i) || fm.coins < p) return false; fm.coins -= p; fm.garage.push(i); fm.tractor = i; fm.wear = 0; return true; }
 export function buyUp(fm: Farm, u: UpId): boolean { const p = UPS[u].price; if (fm.up.includes(u) || fm.coins < p) return false; fm.coins -= p; fm.up.push(u); return true; }
 /** Avto sug'orish: qurib qolgan, o'sayotgan birinchi tomorqani topadi */
-export const thirsty = (fm: Farm): number => (fm.up.includes('auto') ? fm.fields.findIndex((f, k) => f.own && isYard(k) && fm.wet[k] <= 0 && fm.water >= waterCost(fm, k) && info(fm, k).state === 'grow') : -1);
+export const thirsty = (fm: Farm): number => (fm.up.includes('auto') ? fm.fields.findIndex((_, k) => isYard(k) && needsWater(fm, k) && fm.water >= waterCost(fm, k, 'drip')) : -1);
 export function buyTool(fm: Farm, t: ToolId): boolean { const p = BIGGER[t].price; if (fm.big.includes(t) || fm.coins < p) return false; fm.coins -= p; fm.big.push(t); useTool(fm, t, true); return true; }
 /** big — katta turini ishlatish; sotib olinmagan bo'lsa ulanmaydi */
 export function useTool(fm: Farm, t: ToolId, big: boolean): boolean { if (big && !fm.big.includes(t)) return false; fm.use = fm.use.filter(k => k !== t); if (big) fm.use.push(t); return true; }
 
 /** Shu vosita shu katakda ish qila oladimi */
 export function canWork(f: Field, i: number, t: ToolId): boolean {
-  if (t === 'plow') return f.c[i] !== 'olma' && (f.s[i] < 2 || (f.s[i] === 2 && (f.g[i] < 0.25 || f.c[i] === 'beda')));   // unib chiqqan ekin haydalmaydi. Beda o'zi qayta o'sadi, shuning uchun uni istalgan payt haydab, o'rniga boshqa ekin ekish mumkin
+  if (t === 'plow') return f.s[i] !== 3 && !(f.s[i] === 2 && f.c[i] === 'olma');   // plug hamma yerni ag'daradi, ustida ekin bo'lsa ham. Faqat olma bog'i saqlanadi
   if (t === 'harrow') return f.s[i] === 3;
+  if (t === 'leveler') return f.s[i] === 3 || f.s[i] === 4;
   if (t === 'planter') return f.s[i] === 1;
   return f.s[i] === 2 && f.g[i] >= 1 && CROPS[f.c[i]].by === t;
 }
 /** Vositadan keyin tuproq qanday ko'rinishda qoladi */
-export const lookOf = (k: number, t: ToolId, c: CropId): number => (FIELDS[k].crop === 'olma' ? 4 : t === 'plow' ? 3 : t === 'harrow' ? 1 : t === 'planter' ? (FIELDS[k].crop ? 2 : 7) : t === 'digger' ? (FIELDS[k].crop && CROPS[FIELDS[k].crop!].again ? 2 : 5) : c === 'beda' ? 6 : 0);
+export const lookOf = (k: number, t: ToolId, c: CropId): number => (FIELDS[k].crop === 'olma' ? 4 : t === 'plow' ? 3 : t === 'harrow' ? 1 : t === 'leveler' ? 8 : t === 'planter' ? (FIELDS[k].crop ? 2 : 7) : t === 'digger' ? (FIELDS[k].crop && CROPS[FIELDS[k].crop!].again ? 2 : 5) : c === 'beda' ? 6 : 0);
 /** Vosita ostidagi, iz qoldirsa bo'ladigan kataklar */
 export function under(fm: Farm, k: number, x: number, z: number, reach: number, t: ToolId | 'tyre'): number[] {
   const f = fm.fields[k], out: number[] = [], want = t === 'tyre' ? -1 : lookOf(k, t, 'bugdoy'), w = reach + Math.max(cw(k), ch(k)); if (!f.own) return out;
   for (let i = 0; i < f.s.length; i++) { const [cx, cz] = cellPos(k, i); if (Math.abs(cx - x) > w || Math.abs(cz - z) > w) continue; if (t === 'tyre' ? f.look[i] !== 4 && f.look[i] !== 6 && (f.s[i] !== 2 || f.g[i] < 0.12) : f.look[i] === want || (t === 'baler' && f.look[i] === 6) || canWork(f, i, t)) out.push(i); }
   return out;
 }
-export interface Done { list: number[]; cells: number; field: number; bale?: Bale; sapling?: boolean }
+/** Tartibi noto'g'ri bo'lsa ham vosita yerni tirnab ketadi: ekini yo'q kataklar */
+export function bare(fm: Farm, k: number, x: number, z: number, reach: number): number[] { const f = fm.fields[k], out: number[] = [], w = reach + Math.max(cw(k), ch(k)); if (f.own && FIELDS[k].crop !== 'olma') for (let i = 0; i < f.s.length; i++) { if (f.s[i] === 2) continue; const [a, b] = cellPos(k, i); if (Math.abs(a - x) < w && Math.abs(b - z) < w) out.push(i); } return out; }
+/** nose — urug' tugagan ekin */
+export interface Done { list: number[]; cells: number; field: number; bale?: Bale; sapling?: boolean; none?: CropId }
 /** (x, z) dagi vosita eni bo'yicha kataklarni ishlaydi. Yangi press yoki yashik chiqsa, uni qaytaradi. */
 export function work(fm: Farm, x: number, z: number, a: number, half: number): Done {
   const k = fieldAt(x, z, half), out: Done = { list: [], cells: 0, field: k };
   if (k < 0 || !fm.fields[k].own || fm.tool === 'cart') return out;
-  const f = fm.fields[k], fx = Math.sin(a), fz = Math.cos(a);
+  const f = fm.fields[k], fx = Math.sin(a), fz = Math.cos(a), N = f.s.length, log = fm.log, area = cw(k) * ch(k) / 100;   // sotix
+  if (fm.tool === 'planter' && !f.s.includes(2)) { f.sum = f.time = f.drip = 0; }
+  const rich = 0.6 + 0.5 * Math.min(1, yieldOf(f) + 0.1 * f.soft / N);
   for (let i = 0; i < f.s.length; i++) {
     const [cx, cz] = cellPos(k, i), dx = cx - x, dz = cz - z;
     if (Math.abs(dx * fx + dz * fz) > 1.1 || Math.abs(dx * fz - dz * fx) > half || !canWork(f, i, fm.tool)) continue;
+    const sown = FIELDS[k].crop ?? fm.seed; if (fm.tool === 'planter') { if ((fm.seeds[sown] ?? 0) < 1) { out.none = sown; continue; } fm.seeds[sown]!--; }
+    const old = f.c[i], was = f.s[i];
     out.cells++; out.list.push(i); f.look[i] = lookOf(k, fm.tool, f.c[i]); f.dir[i] = Math.round(a * 20);
-    if (!FIELDS[k].crop && (fm.tool === 'baler' || (fm.tool === 'plow' && (f.s[i] === 0 || CROPS[f.c[i]].again)))) f.prev = f.c[i];
-    if (fm.tool === 'plow') { f.s[i] = 3; f.g[i] = 0; }
-    else if (fm.tool === 'harrow') { f.s[i] = 1; f.g[i] = 0; }
-    else if (fm.tool === 'planter') { f.s[i] = 2; f.g[i] = 0; f.c[i] = FIELDS[k].crop ?? fm.seed; }
+    if (fm.tool === 'baler' || fm.tool === 'digger' || (fm.tool === 'plow' && was === 2 && CROPS[old].again)) f.prev = old;
+    if (fm.tool === 'plow') { if (was === 2 && old === 'beda') f.fert = Math.min(1, f.fert + 0.1 / N); if (was === 1 || was === 4) f.soft = Math.max(0, f.soft - 1); f.s[i] = 3; f.g[i] = 0; log.plow += area; }
+    else if (fm.tool === 'harrow') { f.s[i] = 4; f.soft = Math.min(N, f.soft + 1); }
+    else if (fm.tool === 'leveler') { f.s[i] = 1; f.g[i] = 0; log.level += area; }
+    else if (fm.tool === 'planter') { f.s[i] = 2; f.g[i] = 0; f.c[i] = sown; log.sow += area; if (f.prev === sown && !CROPS[sown].again) f.fert = Math.max(0.1, f.fert - RULES.sameCrop / N); }
     else {
       const crop = f.c[i], def = CROPS[crop];
-      f.s[i] = def.again ? 2 : 0; f.g[i] = 0;
-      const n = (fm.part[crop] ?? 0) + 1; fm.part[crop] = n % def.per;
+      f.s[i] = def.again ? 2 : 0; f.g[i] = 0; f.fert = Math.max(0.1, Math.min(1, f.fert - def.hunger / N));
+      const n = (fm.part[crop] ?? 0) + rich; fm.part[crop] = n >= def.per ? n - def.per : n;
       if (n < def.per) continue;
+      log.bales++; log.q += yieldOf(f); log.qn++;
       if (crop === 'nihol') { fm.saplings++; out.sapling = true; continue; }
       const box = def.by === 'digger', back = box ? 1.9 : 2.6;
       out.bale = { x: x - fx * back, z: z - fz * back, rot: a, c: crop, y: box ? 0.35 : 0.55, vx: box ? 0 : -fx * 1.6, vz: box ? 0 : -fz * 1.6, box }; fm.bales.push(out.bale);
     }
   }
+  // Hamma hosil yig'ib olindi: keyingi ekin hisobi noldan boshlanadi
+  if (out.cells && (fm.tool === 'baler' || fm.tool === 'digger') && !f.s.some((v, i) => v === 2 && f.g[i] >= 1)) { f.sum = f.time = f.soft = 0; }
   return out;
 }
-/** Daraxtlar va otxona go'ngi hosilni tezlatadi */
-export const growBoost = (fm: Farm) => 1 + Math.min(0.5, fm.trees.filter(t => t.g >= 1).length * 0.02) + (fm.feed.horse > 0 ? RULES.manure : 0);
+/** Daraxtlar hosilni tezlatadi */
+export const growBoost = (fm: Farm) => 1 + Math.min(0.5, fm.trees.filter(t => t.g >= 1).length * 0.02);
+
+/* ---------- Urug', suv, go'ng ---------- */
+export type Mode = 'classic' | 'drip';
+export function buySeed(fm: Farm, c: CropId): boolean { const p = CROPS[c].seed; if (fm.coins < p) return false; fm.coins -= p; fm.seeds[c] = (fm.seeds[c] ?? 0) + RULES.seedPack; return true; }
+export function buyWater(fm: Farm): boolean { if (fm.coins < RULES.waterPrice || fm.water >= waterMax(fm) - 1) return false; fm.coins -= RULES.waterPrice; fm.water = Math.min(waterMax(fm), fm.water + RULES.waterPack); return true; }
+/** Go'ng (otxonadan, bepul) yoki sotib olingan o'g'it tuproq kuchini qaytaradi */
+export function enrich(fm: Farm, k: number): boolean { const f = fm.fields[k]; if (f.fert > 0.9) return false; if (fm.dung >= 1) fm.dung--; else if (fm.coins >= RULES.manurePrice) fm.coins -= RULES.manurePrice; else return false; f.fert = Math.min(1, f.fert + RULES.manure); return true; }
+
+/* ---------- Datchiklar o'lchaydigan narsalar va ularning ekinga ta'siri ---------- */
+/** Namlikning o'sishga ta'siri: quruqda to'xtaydi, me'yorida to'liq, ortiqcha suvda sekinlashadi */
+export const moist = (m: number) => (m < 0.12 ? 0 : m < 0.3 ? 0.45 : m <= 0.88 ? 1 : 0.8);
+/** Shu damdagi sharoit bahosi 0…1: namlik, tuproq kuchi, ob-havo */
+export function score(f: Field, m: number, air: Air): number {
+  const M = m < 0.35 ? Math.max(0, (m - 0.08) / 0.27) : m <= 0.88 ? 1 : 1 - (m - 0.88) * 3.5, A = Math.max(0, 1 - Math.max(0, air.temp - 31) * 0.08 - Math.max(0, 13 - air.temp) * 0.06 - Math.max(0, air.wind - 8) * 0.07);
+  return 0.5 * M + 0.35 * Math.min(1, f.fert / 0.8) + 0.15 * A;
+}
+/** Kutilayotgan hosildorlik 0…1: ekin o'sgan butun vaqtning o'rtachasi */
+export const yieldOf = (f: Field) => (f.time > 0.5 ? f.sum / f.time : 0.8);
+/** Issiq va shamol yerni tez quritadi */
+export const evaporation = (air: Air) => Math.max(0.35, Math.min(1.9, 0.5 + (air.temp - 18) / 20 + air.wind / 12 - air.hum * 0.5));
+/** Ekin shu yerda qanday tezlikda o'sadi (1 — oddiy) */
+export const growRate = (fm: Farm, k: number) => growBoost(fm) * moist(fm.wet[k]) * (0.8 + 0.3 * fm.fields[k].fert) * (fm.fields[k].drip > 0 && !fm.up.includes('drip') ? RULES.dripSlow : 1);
+/** O'sayotgan ekini bor, lekin namligi tugagan yer */
+export const needsWater = (fm: Farm, k: number) => { const f = fm.fields[k]; return f.own && f.drip <= 0 && fm.wet[k] < 0.3 && f.s.some((v, i) => v === 2 && f.g[i] < 1); };
 /** Aravadagi beda va somon oxurga tushadi. Nechta o'ram tushganini qaytaradi */
 export function giveFeed(fm: Farm, k: Beast): number { let n = 0; for (let i = fm.cart.length - 1; i >= 0 && fm.feed[k] <= 1 - RULES.feedBale * 0.6; i--) if (CROPS[fm.cart[i]].feed) { fm.cart.splice(i, 1); fm.feed[k] = Math.min(1, fm.feed[k] + RULES.feedBale); n++; } return n; }
-/** Almashlab ekish: bir xil ekin yerni charchatadi, beda esa tuproqqa azot beradi */
-export function turn(fm: Farm, k: number, c: CropId): number { const p = fm.fields[k].prev; return !p || FIELDS[k].crop || (p === c && c === 'beda') ? 1 : p === c ? RULES.sameCrop : p === 'beda' ? RULES.afterBeda : RULES.newCrop; }
 /** Yomg'ir: hamma yer nam bo'ladi, suv zaxirasi to'ladi */
-export function rainOn(fm: Farm, dt: number, level: number) { if (level < 0.3) return; fm.water = Math.min(waterMax(fm), fm.water + dt * 2.5 * level); fm.fields.forEach((f, k) => { if (f.own) fm.wet[k] = Math.min(1, fm.wet[k] + dt * 0.12 * level); }); }
-export function grow(fm: Farm, dt: number) {
-  const boost = growBoost(fm);
+export function rainOn(fm: Farm, dt: number, level: number) { if (level < 0.3) return; fm.water = Math.min(waterMax(fm), fm.water + dt * 0.6 * level); fm.fields.forEach((f, k) => { if (f.own && fm.wet[k] < 0.7) fm.wet[k] = Math.min(0.7, fm.wet[k] + dt * 0.05 * level); }); }
+export function grow(fm: Farm, dt: number, air: Air = CALM) {
+  const dry = evaporation(air) * dt / RULES.dryIn;
   for (const k of ['sheep', 'horse'] as Beast[]) fm.feed[k] = Math.max(0, fm.feed[k] - dt / RULES.feedTime);
   if (fm.feed.sheep > 0 && (fm.wool += dt / RULES.woolTime) >= 1) { const n = fm.bales.filter(b => b.c === 'jun').length; if (n < RULES.woolMax) { fm.wool = 0; fm.bales.push({ x: PENS.sheep.x1 + 2.6, z: PENS.sheep.z1 - 3 - n * 2.2, rot: 0, c: 'jun', y: 0.4, vx: 0, vz: 0, box: true }); } else fm.wool = 1; }
-  fm.water = Math.min(waterMax(fm), fm.water + dt / (fm.up.includes('pump') ? RULES.pumpEvery : RULES.waterEvery));
+  if (fm.up.includes('pump')) fm.water = Math.min(waterMax(fm), fm.water + dt / RULES.pumpEvery);
+  if (fm.feed.horse > 0) fm.dung = Math.min(RULES.dungMax, fm.dung + dt / RULES.dungTime);
   if (fm.up.includes('solar') && (fm.sun += dt / 20) >= 1) { fm.coins += Math.floor(fm.sun); fm.sun %= 1; }
-  fm.fields.forEach((f, k) => { if (!f.own) return; const wet = fm.wet[k] > 0 ? 2 : 1; fm.wet[k] = Math.max(0, fm.wet[k] - dt / RULES.dryIn); for (let i = 0; i < f.s.length; i++) if (f.s[i] === 2 && f.g[i] < 1) f.g[i] = Math.min(1, f.g[i] + dt * boost * wet * turn(fm, k, f.c[i]) / CROPS[f.c[i]].grow * (0.9 + (i * 7 % 5) * 0.05)); });
+  fm.fields.forEach((f, k) => {
+    if (!f.own) return; const rate = growRate(fm, k) * dt; let live = false;
+    for (let i = 0; i < f.s.length; i++) if (f.s[i] === 2 && f.g[i] < 1) { live = true; if (rate) f.g[i] = Math.min(1, f.g[i] + rate / CROPS[f.c[i]].grow * (0.9 + (i * 7 % 5) * 0.05)); }
+    if (live) { f.sum += score(f, fm.wet[k], air) * dt; f.time += dt; } else f.fert = Math.min(1, f.fert + dt * 0.0004);
+    if (f.drip > 0) { f.drip = Math.max(0, f.drip - dt); fm.wet[k] += (0.6 - fm.wet[k]) * Math.min(1, dt * 0.16); } else fm.wet[k] = Math.max(0.02, fm.wet[k] - dry);
+  });
   let grown = 0;
   for (const t of fm.trees) if (t.g < 1 && (t.g += dt / RULES.treeGrow) >= 1) { t.g = 1; grown++; }
   return grown;
 }
 export const waterMax = (fm: Farm) => (fm.up.includes('pump') ? RULES.pumpWater : RULES.water);
-export const waterCost = (fm: Farm, k: number) => Math.round((fm.up.includes('drip') ? 0.5 : 1) * (isYard(k) ? RULES.waterYard : RULES.waterField * Math.sqrt(FIELDS[k].w * FIELDS[k].h / 1200)));
-export function pour(fm: Farm, k: number): boolean { if (fm.wet[k] > 0.7 || fm.water < waterCost(fm, k)) return false; fm.water -= waterCost(fm, k); fm.wet[k] = 1; return true; }
-/** Panel uchun holat: ekin, o'sish ulushi, qolgan soniya, bosqich (0 — urug' … 4 — hosil) */
+export const waterCost = (_fm: Farm, k: number, mode: Mode = 'classic') => Math.round((mode === 'drip' ? RULES.dripShare : 1) * (isYard(k) ? RULES.waterYard : RULES.waterField * Math.sqrt(FIELDS[k].w * FIELDS[k].h / 1200)));
+/** Sug'orish: classic — birdan va ko'p suv, drip — shlang bilan tomchilatib, uzoqroq va tejab */
+export function pour(fm: Farm, k: number, mode: Mode = 'classic'): boolean {
+  const f = fm.fields[k], cost = waterCost(fm, k, mode); if (!f.own || fm.water < cost || f.drip > 5 || (mode === 'classic' && fm.wet[k] > 0.85)) return false; fm.water -= cost;
+  if (mode === 'drip') { f.drip = RULES.dripTime; fm.log.drip++; fm.log.saved += waterCost(fm, k) - cost; } else { fm.wet[k] = Math.min(1, fm.wet[k] + RULES.soak); fm.log.classic++; }
+  return true;
+}
+/** Panel uchun holat: ekin, o'sish ulushi, qolgan soniya (-1 — suv yo'q, o'smayapti), bosqich (0 — urug' … 4 — hosil) */
 export interface Info { crop: CropId; state: 'grow' | 'ripe' | 'empty' | 'plowed' | 'tilled'; grown: number; left: number; stage: number }
 export function info(fm: Farm, k: number): Info {
-  const f = fm.fields[k], n = f.s.length, live = f.s.filter(v => v === 2).length, tilled = f.s.filter(v => v === 1).length, plowed = f.s.filter(v => v === 3).length, i0 = f.s.indexOf(2), crop = FIELDS[k].crop ?? (i0 >= 0 ? f.c[i0] : fm.seed);
+  const f = fm.fields[k], n = f.s.length, live = f.s.filter(v => v === 2).length, tilled = f.s.filter(v => v === 1).length, plowed = f.s.filter(v => v > 2).length, i0 = f.s.indexOf(2), crop = FIELDS[k].crop ?? (i0 >= 0 ? f.c[i0] : fm.seed);
   if (live < n * 0.15) return { crop, state: tilled > n * 0.4 && tilled >= plowed ? 'tilled' : plowed > n * 0.4 ? 'plowed' : 'empty', grown: 0, left: 0, stage: -1 };
-  let sum = 0; f.s.forEach((v, i) => { if (v === 2) sum += f.g[i]; }); const grown = sum / live, boost = growBoost(fm);
-  return { crop, state: grown > 0.985 ? 'ripe' : 'grow', grown, left: Math.ceil((1 - grown) * CROPS[crop].grow / boost / turn(fm, k, crop) / (fm.wet[k] > 0 ? 2 : 1)), stage: grown > 0.985 ? 4 : grown > 0.65 ? 3 : grown > 0.32 ? 2 : grown > 0.08 ? 1 : 0 };
+  let sum = 0; f.s.forEach((v, i) => { if (v === 2) sum += f.g[i]; }); const grown = sum / live, rate = growRate(fm, k);
+  return { crop, state: grown > 0.985 ? 'ripe' : 'grow', grown, left: rate > 0 ? Math.ceil((1 - grown) * CROPS[crop].grow / rate) : -1, stage: grown > 0.985 ? 4 : grown > 0.65 ? 3 : grown > 0.32 ? 2 : grown > 0.08 ? 1 : 0 };
 }
 export const worth = (list: CropId[]) => list.reduce((s, c) => s + CROPS[c].price, 0);
 /** Tabiat holati 0…1: daraxt va tozalik oshiradi, yerdagi axlat kamaytiradi */
 export const nature = (fm: Farm) => Math.max(0, Math.min(1, 0.55 + fm.trees.reduce((s, t) => s + 0.006 + t.g * 0.016, 0) + fm.cleaned * 0.004 - fm.litter.length * 0.03 + (fm.up.includes('solar') ? 0.05 : 0) + (fm.up.includes('drip') ? 0.03 : 0)));
 
 /** O'yinchiga keyingi ish: qaysi vosita va qayerga borish kerak */
-export interface Task { tool?: ToolId; x: number; z: number; kind: 'work' | 'bale' | 'store' | 'litter' | 'feed' }
+/** k — sug'orish yoki urug' kerak bo'lgan yer */
+export interface Task { tool?: ToolId; x: number; z: number; k?: number; kind: 'work' | 'bale' | 'store' | 'litter' | 'feed' | 'water' }
 export function nextTask(fm: Farm, store: { x: number; z: number }): Task | null {
   const far = (x: number, z: number) => Math.hypot(x - fm.x, z - fm.z);
   const bale = fm.bales.length ? fm.bales.reduce((m, b) => (far(b.x, b.z) < far(m.x, m.z) ? b : m)) : null;
   const hungry = (['sheep', 'horse'] as Beast[]).filter(k => fm.feed[k] < 0.3).sort((a, b) => fm.feed[a] - fm.feed[b])[0];
   if (hungry && fm.cart.some(c => CROPS[c].feed) && (fm.cart.length >= loadMax(fm) || !bale || fm.cart.length >= 4)) return { tool: 'cart', ...PENS[hungry].drop, kind: 'feed' };
   if (fm.cart.length >= loadMax(fm) || (fm.cart.length && !bale)) return { tool: 'cart', ...store, kind: 'store' };
+  // Ekib bo'lingan yer darrov sug'orilishi kerak: suvsiz urug' unmaydi
+  { let w = -1, wd = Infinity; fm.fields.forEach((f, k) => { if (!needsWater(fm, k) || (fm.tool === 'planter' && f.s.filter(v => v === 1).length > f.s.length * 0.12 && (fm.seeds[FIELDS[k].crop ?? fm.seed] ?? 0) > 0)) return; const d = FIELDS[k], q = Math.hypot(Math.max(d.x - fm.x, 0, fm.x - d.x - d.w), Math.max(d.z - fm.z, 0, fm.z - d.z - d.h)); if (q < wd) { wd = q; w = k; } }); if (w >= 0 && wd < 45) { const d = FIELDS[w]; return { kind: 'water', k: w, x: Math.max(d.x + 2, Math.min(d.x + d.w - 2, fm.x)), z: Math.max(d.z + 2, Math.min(d.z + d.h - 2, fm.z)) }; } }
   if (fm.tool === 'cart' && bale) return { tool: 'cart', x: bale.x, z: bale.z, kind: 'bale' };
-  const jobs = (['baler', 'digger', 'planter', 'harrow', 'plow'] as ToolId[]).map(tool => {
+  const jobs = (['baler', 'digger', 'planter', 'leveler', 'plow'] as ToolId[]).map(tool => {
     let n = 0, best = Infinity, x = 0, z = 0;
     fm.fields.forEach((f, k) => { if (f.own) for (let i = 0; i < f.s.length; i++) {
       if (!canWork(f, i, tool) || (tool === 'plow' && f.s[i] !== 0)) continue;
@@ -145,3 +200,15 @@ export function nextTask(fm: Farm, store: { x: number; z: number }): Task | null
   if (fm.litter.length) { const l = fm.litter.reduce((m, b) => (far(b.x, b.z) < far(m.x, m.z) ? b : m)); return { x: l.x, z: l.z, kind: 'litter' }; }
   return null;
 }
+
+/* ---------- Kun yakuni ---------- */
+export interface Prize { rows: { name: string; value: string; coins: number }[]; stars: number; bonus: number; total: number }
+/** Qilingan ishga qarab mukofot: ishlab topilgan tangadan tashqari beriladi */
+export function prize(fm: Farm): Prize {
+  const l = fm.log, q = l.qn ? l.q / l.qn : 0, rows: Prize['rows'] = [], add = (name: string, value: string, coins: number) => { if (coins >= 0.5) rows.push({ name, value, coins: Math.round(coins) }); }, so = (v: number) => `${Math.round(v)} sotix`;
+  add('Yer haydaldi', so(l.plow), l.plow * 0.6); add('Yer tekislandi', so(l.level), l.level * 0.6); add("Urug' ekildi", so(l.sow), l.sow * 0.8); add("Sug'orildi", `${l.classic + l.drip} marta`, l.classic * 2 + l.drip * 4);
+  add('Suv tejaldi', `${Math.round(l.saved)} birlik`, l.saved * 0.3); add("Hosil yig'ildi", `${l.bales} ta`, l.bales * 2); add('Axlat terildi', `${l.litter} ta`, l.litter); add('Daraxt ekildi', `${l.trees} ta`, l.trees * 4);
+  const sum = rows.reduce((s, o) => s + o.coins, 0), kinds = [l.plow, l.level, l.sow, l.classic + l.drip, l.bales].filter(v => v > 0).length, stars = !sum ? 0 : (q >= 0.85 && kinds >= 4 ? 3 : q >= 0.65 || kinds >= 4 ? 2 : 1), bonus = Math.round(sum * [0, 0, 0.25, 0.5][stars]);
+  return { rows, stars, bonus, total: sum + bonus };
+}
+export function claim(fm: Farm): number { const p = prize(fm); fm.coins += p.total; fm.log = newLog(); fm.day++; return p.total; }

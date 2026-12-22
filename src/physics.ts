@@ -10,7 +10,8 @@ export interface Env {
   allowed(x: number, z: number): boolean;  // daryo va tik qoyalarga kirmaydi
 }
 /** mount — uch nuqtali osma: vosita traktorga qattiq birikkan, sudralib yurmaydi */
-export interface Rig { mount?: boolean; mass: number; axle: number; drag: number; body: { x: number; z: number; r: number }[] }
+/** work — ish bajaradigan joyi (pichog'i) o'qdan oldinroqda bo'lsa, tirkamadan shuncha metr */
+export interface Rig { work?: number; mount?: boolean; mass: number; axle: number; drag: number; body: { x: number; z: number; r: number }[] }
 export interface Pose { x: number; z: number; a: number }
 
 const G = 9.81, BASE = 2.78, MASS = 6400, POWER = 235e3, HITCH = 1.2;
@@ -46,7 +47,7 @@ export class Vehicle {
   private lean() { return Math.atan2(this.wheels[2] - this.wheels[3], 2) * 0.7 + Math.atan2(this.wheels[0] - this.wheels[1], 1.9) * 0.3; }
   get speed() { return Math.hypot(this.v, this.u); }
   /** Arava o'qining joyi */
-  axle(p: Pose, rig: Rig): [number, number] { return [p.x - Math.sin(p.a) * HITCH - Math.sin(this.trail) * rig.axle, p.z - Math.cos(p.a) * HITCH - Math.cos(this.trail) * rig.axle]; }
+  axle(p: Pose, rig: Rig, at = rig.axle): [number, number] { return [p.x - Math.sin(p.a) * HITCH - Math.sin(this.trail) * at, p.z - Math.cos(p.a) * HITCH - Math.cos(this.trail) * at]; }
 
   step(p: Pose, env: Env, rig: Rig, gas: number, turn: number, dt: number, working: boolean) {
     const n = Math.max(1, Math.ceil(dt / 0.012)); this.bang = 0;
