@@ -41,15 +41,15 @@ const YARD: Record<YardCrop, (c: C2, r: () => number) => void> = {
 /** [balandlik, eni, tebranish] */
 const FORM: Record<YardCrop, [number, number, number]> = { kartoshka: [0.82, 0.98, 0.35], sabzi: [0.72, 0.85, 0.6], piyoz: [0.8, 0.74, 0.4], gul: [0.85, 0.9, 0.5], nihol: [1.75, 1.15, 0.5], pomidor: [1.45, 1.05, 0.35], tarvuz: [0.72, 1.45, 0.2], qovun: [0.68, 1.45, 0.2], karam: [0.55, 0.98, 0.15] };
 /** Yer bosqichi uchun: bir kvadrat metrda bitta o'simlik (yarim metrli to'r) */
-export interface Plant { geo: THREE.BufferGeometry; mat: THREE.Material; fruit?: { geo: THREE.BufferGeometry; mat: THREE.Material }; single: boolean }
+export interface Plant { geo: THREE.BufferGeometry; lite: THREE.BufferGeometry; mat: THREE.Material; fruit?: { geo: THREE.BufferGeometry; mat: THREE.Material }; single: boolean }
 const shiny = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x555555, shininess: 45 });
 /** Rangli meva: paint(x,y,z) normallashgan nuqtaga rang beradi */
 function ball(rx: number, ry: number, rz: number, x: number, y: number, z: number, paint: (n: THREE.Vector3, c: THREE.Color) => void, seg = 14) { const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3), n = new THREE.Vector3(), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { n.fromBufferAttribute(p, i); paint(n, c); col.set([c.r, c.g, c.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g.scale(rx, ry, rz).translate(x, y, z); }
 const FRUIT: Partial<Record<YardCrop, () => THREE.BufferGeometry>> = {
-  pomidor: () => { const r = rng(4), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 0.35 + i * 0.105; out.push(ball(0.1, 0.09, 0.1, Math.cos(a) * (0.26 + r() * 0.12), y, Math.sin(a) * (0.26 + r() * 0.12), (n, c) => c.set(n.y > 0.86 ? 0x3f7f2f : 0xe23524), 8)); } return mergeGeometries(out); },
-  tarvuz: () => mergeGeometries([[0.42, 0.22, 0.3], [-0.4, -0.25, 0.25]].map(([x, z, R]) => ball(R * 1.2, R, R, x, R * 0.85, z, (n, c) => { const a = Math.atan2(n.y, n.z) * 5; c.set(Math.sin(a * 1.6 + Math.sin(n.x * 9) * 0.7) > 0.15 ? 0x1c5a2a : 0x7fbf55); }, 18))),
-  qovun: () => mergeGeometries([[0.42, 0.2, 0.26], [-0.4, -0.22, 0.22]].map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, 18))),
-  karam: () => ball(0.27, 0.24, 0.27, 0, 0.27, 0, (n, c) => c.set(Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5 + n.y * 2)) < 0.16 ? 0xe6f2c0 : 0x9ccc68), 14),
+  pomidor: () => { const r = rng(4), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 0.36 + i * 0.13; out.push(ball(0.1, 0.09, 0.1, Math.cos(a) * (0.26 + r() * 0.12), y, Math.sin(a) * (0.26 + r() * 0.12), (n, c) => c.set(n.y > 0.86 ? 0x3f7f2f : 0xe23524), 5)); } return mergeGeometries(out); },
+  tarvuz: () => mergeGeometries([[0.42, 0.22, 0.3], [-0.4, -0.25, 0.25]].map(([x, z, R]) => ball(R * 1.2, R, R, x, R * 0.85, z, (n, c) => { const a = Math.atan2(n.y, n.z) * 5; c.set(Math.sin(a * 1.6 + Math.sin(n.x * 9) * 0.7) > 0.15 ? 0x1c5a2a : 0x7fbf55); }, 11))),
+  qovun: () => mergeGeometries([[0.42, 0.2, 0.26], [-0.4, -0.22, 0.22]].map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, 10))),
+  karam: () => ball(0.27, 0.24, 0.27, 0, 0.27, 0, (n, c) => c.set(Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5 + n.y * 2)) < 0.16 ? 0xe6f2c0 : 0x9ccc68), 9),
 };
 export type Kit = Record<Exclude<CropId, 'olma' | 'jun'>, Plant>;
 export function plants(): Kit {
@@ -61,12 +61,12 @@ export function plants(): Kit {
   (['beda', 'bugdoy'] as const).forEach((k, n) => {
     const cv = canvas(256, 128), h = k === 'beda' ? 0.72 : 1.12, r = rng(n + 40), quads: THREE.BufferGeometry[] = []; FIELD[k](cv.getContext('2d')!, rng(n + 3));
     for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const z = ((i + 0.5) / 4 - 0.5) * 2 + (r() - 0.5) * 0.12, x = ((j + 0.5) / 5 - 0.5) * 2 + (r() - 0.5) * 0.16, yaw = r() * 3.14, big = 0.86 + r() * 0.26; for (const t of [0, 1]) { const q = new THREE.PlaneGeometry(0.62 * big, h * big).translate(0, h * big / 2, 0).rotateX((t ? -1 : 1) * (0.28 + r() * 0.3)).rotateY(yaw + t * 1.57).translate(x, -0.02, z), u = q.attributes.uv, o = r(); for (let v = 0; v < u.count; v++) u.setX(v, o + u.getX(v) * 0.31); quads.push(q); } }
-    out[k] = { ...finish(quads, cv, 1, true), single: false };
+    { const a = finish(quads, cv, 1, true), lite = a.geo.clone(), ix: number[] = []; const full = a.geo.index!; for (let q = 0; q < full.count / 6; q += 5) for (let e = 0; e < 6; e++) ix.push(full.getX(q * 6 + e)); lite.setIndex(ix); const c = lite.attributes.position; for (let q = 0; q < quads.length; q += 5) { let mx = 0, mz = 0; for (let e = 0; e < 4; e++) { mx += c.getX(q * 4 + e) / 4; mz += c.getZ(q * 4 + e) / 4; } for (let e = 0; e < 4; e++) { c.setX(q * 4 + e, mx * 0.75 + (c.getX(q * 4 + e) - mx) * 2.7); c.setZ(q * 4 + e, mz * 0.75 + (c.getZ(q * 4 + e) - mz) * 2.7); } } out[k] = { ...a, lite, single: false }; }
   });
   (Object.keys(YARD) as YardCrop[]).forEach((k, n) => {
     const cv = canvas(256, 256), [h, w, sway] = FORM[k], low = k === 'tarvuz' || k === 'qovun' || k === 'karam'; YARD[k](cv.getContext('2d')!, rng(n + 11)); const quads: THREE.BufferGeometry[] = [];
     for (const a of [0.2, 1.25, 2.3]) quads.push(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0).rotateX(low ? 0.25 : 0.06).rotateY(a)); for (const a of [0.7, 2.8, 4.9]) quads.push(new THREE.PlaneGeometry(w * 0.95, h * 0.95).translate(0, h * 0.475, 0).rotateX(low ? 1 : 0.62).rotateY(a).translate(0, 0.02, 0));
-    const f = FRUIT[k]; out[k] = { ...finish(quads, cv, sway, false), single: true, fruit: f ? { geo: f(), mat: shiny } : undefined };
+    const f = FRUIT[k], made = finish(quads, cv, sway, false), lite = made.geo.clone(); lite.setIndex(Array.from({ length: 12 }, (_, e) => made.geo.index!.getX(e))); out[k] = { ...made, lite, single: true, fruit: f ? { geo: f(), mat: shiny } : undefined };
   });
   return out;
 }

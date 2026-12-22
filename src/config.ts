@@ -29,7 +29,8 @@ export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; s
   cart: { name: 'Arava', hint: 'Aravaga yuklang', half: 0, speed: 99 },
 };
 /** x, z — shimoli-g'arbiy burchak; w, h — metr; cw, ch — katak o'lchami; crop — shu yerning doimiy ekini */
-export interface FieldDef { x: number; z: number; w: number; h: number; price: number; crop?: CropId; cw?: number; ch?: number }
+/** jet — sug'orish quroli turgan tomon; rig — dalani bosib o'tadigan yomg'irlatgich mashina */
+export interface FieldDef { x: number; z: number; w: number; h: number; price: number; crop?: CropId; cw?: number; ch?: number; jet?: 'n' | 's' | 'e' | 'w'; rig?: boolean }
 const yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: col ? -90 : -126, z: 26 + row * 20, w: 28, h: 12, price: 0, crop, ...o });
 export const FIELDS: FieldDef[] = [
   { x: 12, z: -44, w: 40, h: 30, price: 0 },
@@ -40,9 +41,14 @@ export const FIELDS: FieldDef[] = [
   // Tomorqa: har bir ekinning o'z yeri
   yard(1, 0, 'sabzi'), yard(0, 0, 'kartoshka'), yard(1, 1, 'gul'), yard(0, 1, 'piyoz'), yard(1, 2, 'olma', { cw: 28 / 6, ch: 6 }), yard(0, 2, 'nihol'),
   yard(1, 3, 'pomidor'), yard(0, 3, 'tarvuz'), yard(1, 4, 'qovun'), yard(0, 4, 'karam'),
+  // Kengaygan karta: janubi-g'arb, janub, shimol va daryo ortidagi katta dalalar
+  { x: -118, z: 134, w: 58, h: 40, price: 450, jet: 'e' }, { x: -196, z: 134, w: 64, h: 40, price: 550, jet: 'w' }, { x: -118, z: 184, w: 58, h: 36, price: 600, jet: 'e' }, { x: -196, z: 184, w: 64, h: 36, price: 650, jet: 'w' },
+  { x: 30, z: 132, w: 60, h: 42, price: 700, jet: 'e' }, { x: 30, z: 184, w: 60, h: 36, price: 750, jet: 'e' }, { x: -58, z: -214, w: 44, h: 44, price: 600, jet: 's' }, { x: -138, z: -214, w: 64, h: 44, price: 800, jet: 's' },
+  { x: 20, z: -214, w: 56, h: 44, price: 800, jet: 's' }, { x: 88, z: -214, w: 44, h: 44, price: 650, jet: 's' }, { x: 178, z: 44, w: 66, h: 46, price: 1200, rig: true }, { x: 178, z: 122, w: 66, h: 46, price: 1300, rig: true },
 ];
-export const BIG = 5; // birinchi beshta — katta dala, qolgani tomorqa
-export const LANE = { x: -94, z0: 4, z1: 122, rows: [42, 62, 82, 102] };
+/** Tomorqa — doimiy ekini bor kichik yer, qolgani katta dala */
+export const isYard = (k: number) => !!FIELDS[k].crop;
+export const LANE = { x: -94, z0: 4, z1: 128, rows: [42, 62, 82, 102] };
 export const STORAGE = { x: -26, z: -20, r: 10 };
 export const MARKET = { x: 188, z: -9, r: 12 };
 /** Garaj sharqqa ochiq, ayvon janubga ochiq */
@@ -60,10 +66,10 @@ export const PENS: Record<Beast, Pen> = {
 };
 export const HAY = { x: -118, z0: -60, z1: -4 };   // qo'ralar orasidagi yo'l
 export const AYVON = { x: -80, z: -64, w: 37.5, h: 13 };
-export const VALLEY = 236;          // tog'lar shu radiusdan boshlanadi
+export const VALLEY = 400;          // tog'lar shu radiusdan boshlanadi
 export const RULES = {
   coins: 20,
-  water: 100, waterEvery: 2, waterYard: 15, waterField: 30, dryIn: 45, // suv zaxirasi; sug'orilgan yer shuncha soniya nam turadi va 2 baravar tez o'sadi
+  water: 100, waterEvery: 2, waterYard: 15, waterField: 30, pumpWater: 300, pumpEvery: 0.8, dryIn: 45, // suv zaxirasi; sug'orilgan yer shuncha soniya nam turadi va 2 baravar tez o'sadi
   cartLoad: 8, pickRadius: 6,
   feedBale: 0.25, feedTime: 240, woolTime: 70, woolMax: 6, manure: 0.25,   // bitta o'ram ozuqaning choragi; to'la oxur 4 daqiqaga yetadi
   storage: 36, marketBonus: 1.5,
@@ -90,7 +96,15 @@ export const BIGGER: Record<ToolId, { name: string; price: number; half: number;
   cart: { name: 'Katta arava', price: 200, half: 0, about: '14 ta press yoki yashik sig\'adi' },
 };
 export const BIG_CART = 14;
+/** Ferma uchun qurilmalar: bir marta sotib olinadi */
+export type UpId = 'pump' | 'drip' | 'auto' | 'solar';
+export const UPS: Record<UpId, { name: string; price: number; about: string }> = {
+  pump: { name: 'Kuchli nasos', price: 250, about: "Suv zaxirasi 300 ga chiqadi va tezroq to'ladi" },
+  drip: { name: 'Tomchilatish', price: 350, about: 'Sug\'orishga ikki baravar kam suv ketadi' },
+  auto: { name: "Avto sug'orish", price: 500, about: "Tomorqani o'zi sug'orib turadi" },
+  solar: { name: 'Quyosh paneli', price: 600, about: 'Toza energiya: har 20 soniyada 1 tanga' },
+};
 export const PAINTS = [0x0f9aa0, 0xc8321f, 0x2460b8, 0xe8811a, 0xe9b41c, 0x414a53, 0x9dbe23];
 /** Simyog'ochlar: yo'l kirishlarini to'smasligi uchun ba'zilari surilgan */
-export const POLES_EW = [-210, -180, -150, -120, -84, -56, -28, 30, 68, 98, 122, 180, 210], POLES_NS = [-210, -180, -150, -120, -90, -62, -38, 30, 60, 90, 120, 150, 180, 210];
+export const POLES_EW = [-390, -360, -330, -300, -270, -232, -200, -172, -146, -108, -84, -56, -28, 30, 68, 98, 122, 180, 210, 240, 282, 312, 342, 372], POLES_NS = [-390, -360, -330, -300, -270, -246, -212, -180, -162, -134, -104, -78, -44, 30, 60, 90, 124, 152, 180, 208, 250, 280, 310, 340, 370];
 export const riverX = (z: number) => 150 + Math.sin(z / 60) * 10;

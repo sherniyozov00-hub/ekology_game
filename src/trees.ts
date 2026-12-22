@@ -176,9 +176,12 @@ const far = (map: THREE.Texture, light: { value: THREE.Color }, fog: THREE.Fog) 
     }`,
 });
 
-interface Kind { t: Species; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh; h: number; shade: number }
+interface Kind { t: Species; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh; h: number; shade: number; home: THREE.Scene; list: Seat[]; cells?: Map<string, Seat[]> }
+const CELL = 60;
+/** Bitta daraxtning tayyor hisobi */
+interface Seat { k: Kind; x: number; z: number; m: Float32Array; c: [number, number, number] }
 export class Forest {
-  reach = 1; private kinds: Kind[] = []; private by = {} as Record<Species, Kind[]>; private spots: Spot[] = []; private extra: Spot[] = []; private at = V(1e9, 0, 0);
+  reach = 1; private kinds: Kind[] = []; private by = {} as Record<Species, Kind[]>; private at = V(1e9, 0, 0);
   light = { value: new THREE.Color(1, 1, 1) }; private fogs: THREE.ShaderMaterial[] = [];
   constructor(scene: THREE.Scene, private fog: THREE.Fog) {
     const oak = sprig(21, 88, 46, 33, 34, 11, 13), pop = sprig(22, 92, 44, 36, 24, 10, 15), apr = sprig(23, 82, 48, 35, 28, 10, 13), shrub = sprig(24, 80, 40, 33, 22, 8, 15), ndl = needles(), wil = strands();
@@ -193,8 +196,8 @@ export class Forest {
         for (const o of near) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.count = 0; scene.add(o); }
         near[near.length - 1].setColorAt(0, new THREE.Color());
         const quad = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), mat = far(this.shot(snap, near.map(o => new THREE.Mesh(o.geometry, o.material)), w, h), this.light, fog); this.fogs.push(mat);
-        const f = new THREE.InstancedMesh(quad, mat, 1500); f.setColorAt(0, new THREE.Color()); f.frustumCulled = false; f.count = 0; scene.add(f);
-        const k: Kind = { t, near, far: f, h, shade: 0 }; this.kinds.push(k);
+        const f = new THREE.InstancedMesh(quad, mat, 1); f.setColorAt(0, new THREE.Color()); f.frustumCulled = false; f.count = 0; scene.add(f);
+        const k: Kind = { t, near, far: f, h, shade: 0, home: scene, list: [] }; this.kinds.push(k);
         // Soya xaritasiga faqat eng yaqin daraxtlar chiziladi
         for (const o of near) { let all = 0; o.onBeforeShadow = () => { all = o.count; o.count = k.shade; }; o.onAfterShadow = () => { o.count = all; }; }
         return k;
@@ -210,36 +213,46 @@ export class Forest {
   }
   /** Tugma uchun rasm */
   icon(t: Species, shot: (o: THREE.Object3D) => string) { const g = new THREE.Group(); for (const o of this.by[t][0].near) g.add(new THREE.Mesh(o.geometry, o.material)); return shot(g); }
-  set(spots: Spot[]) { this.spots = spots; this.at.x = 1e9; }
-  setPlanted(spots: Spot[]) { this.extra = spots; this.at.x = 1e9; }
-  /** Kamera siljiganda yaqin va uzoq daraxtlar qayta taqsimlanadi */
+  /** Doimiy daraxtlar: joyi, burilishi va rangi bir marta hisoblanadi, keyin faqat nusxalanadi */
+  set(spots: Spot[]) {
+    for (const k of this.kinds) k.list = []; for (const o of spots) { const s = this.seat(o); s.k.list.push(s); }
+    for (const k of this.kinds) { const n = k.list.length + 60, old = k.far, f = new THREE.InstancedMesh(old.geometry, old.material, n); f.setColorAt(0, new THREE.Color()); f.frustumCulled = false; f.count = 0; k.home.remove(old); old.dispose(); k.home.add(f); k.far = f; k.cells = new Map(); for (const s of k.list) { const id = `${Math.floor(s.x / CELL)},${Math.floor(s.z / CELL)}`, c = k.cells.get(id); if (c) c.push(s); else k.cells.set(id, [s]); } }
+    this.at.x = 1e9;
+  }
+  private extra: Seat[] = [];
+  setPlanted(spots: Spot[]) { this.extra = spots.map(o => this.seat(o)); this.at.x = 1e9; }
+  private seat(o: Spot): Seat {
+    const h = Math.abs(Math.sin(o.x * 12.9898 + o.z * 78.233) * 43758.5453) % 1, list = this.by[o.t], k = list[Math.floor(h * list.length)], g = (h * 7) % 1, m = new THREE.Matrix4().compose(V(o.x, o.y, o.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), h * 6.28), V(o.s, o.s * (0.93 + g * 0.16), o.s));
+    const c = new THREE.Color(LOOK[o.t].tint[0]).lerp(new THREE.Color(LOOK[o.t].tint[1]), g).multiplyScalar(0.88 + ((h * 13) % 1) * 0.22); return { k, x: o.x, z: o.z, m: new Float32Array(m.elements), c: [c.r, c.g, c.b] };
+  }
+  /** Kamera siljiganda yaqin va uzoq daraxtlar qayta taqsimlanadi. Uzoqdagilar yassi rasm, yaqindagilar to'liq model */
   update(cam: THREE.Vector3) {
     for (const m of this.fogs) (m.uniforms.fr.value as THREE.Vector2).set(this.fog.near, this.fog.far);
-    if (this.at.distanceToSquared(cam) < 25) return;
-    this.at.copy(cam);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), p = V(0, 0, 0), s = V(1, 1, 1), c = new THREE.Color(), n = new Map<Kind, [number, number]>(this.kinds.map(k => [k, [0, 0]]));
-    const every = [...this.spots, ...this.extra], close = (o: Spot) => Math.hypot(o.x - cam.x, o.z - cam.z) < 62; for (const k of this.kinds) k.shade = 0;
-    for (const o of [...every.filter(close), ...every.filter(o => !close(o))]) {
-      const h = Math.abs(Math.sin(o.x * 12.9898 + o.z * 78.233) * 43758.5453) % 1, list = this.by[o.t], k = list[Math.floor(h * list.length)], i = n.get(k)!, d = Math.hypot(o.x - cam.x, o.z - cam.z), full = d < LOOK[o.t].near * this.reach && i[0] < 130;
-      const g = (h * 7) % 1; m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(up, h * 6.28), s.set(o.s, o.s * (0.93 + g * 0.16), o.s)); c.set(LOOK[o.t].tint[0]).lerp(new THREE.Color(LOOK[o.t].tint[1]), g).multiplyScalar(0.88 + ((h * 13) % 1) * 0.22);
-      if (full) { for (const e of k.near) e.setMatrixAt(i[0], m); k.near[k.near.length - 1].setColorAt(i[0], c); i[0]++; if (d < 62) k.shade = i[0]; } else if (i[1] < 1500) { k.far.setMatrixAt(i[1], m); k.far.setColorAt(i[1], c); i[1]++; }
+    if (this.at.distanceToSquared(cam) < 36) return; this.at.copy(cam);
+    for (const k of this.kinds) {
+      const R = LOOK[k.t].near * this.reach, R2 = R * R, fm = k.far.instanceMatrix.array as Float32Array, fc = k.far.instanceColor!.array as Float32Array, close: [number, Seat][] = []; let b = 0;
+      const far = (s: Seat) => { if (b >= k.far.instanceMatrix.count) return; fm.set(s.m, b * 16); fc.set(s.c, b * 3); b++; }, sort = (s: Seat) => { const d = (s.x - cam.x) ** 2 + (s.z - cam.z) ** 2; if (d < R2) close.push([d, s]); else far(s); };
+      if (k.cells) for (const [id, c] of k.cells) { const q = id.split(',').map(Number), dx = Math.max(q[0] * CELL - cam.x, 0, cam.x - (q[0] + 1) * CELL), dz = Math.max(q[1] * CELL - cam.z, 0, cam.z - (q[1] + 1) * CELL); if (dx * dx + dz * dz > R2) for (const s of c) far(s); else for (const s of c) sort(s); }
+      for (const s of this.extra) if (s.k === k) sort(s);
+      close.sort((p, q) => p[0] - q[0]); k.shade = 0; let a = 0; for (const [d, s] of close) { if (a >= 130) { far(s); continue; } for (const e of k.near) (e.instanceMatrix.array as Float32Array).set(s.m, a * 16); (k.near[k.near.length - 1].instanceColor!.array as Float32Array).set(s.c, a * 3); a++; if (d < 48 * 48) k.shade = a; }
+      for (const e of k.near) { e.count = a; e.visible = a > 0; e.instanceMatrix.needsUpdate = true; if (e.instanceColor) e.instanceColor.needsUpdate = true; } k.far.count = b; k.far.visible = b > 0; k.far.instanceMatrix.needsUpdate = true; k.far.instanceColor!.needsUpdate = true;
     }
-    for (const k of this.kinds) { const [a, b] = n.get(k)!; for (const e of k.near) { e.count = a; e.visible = a > 0; e.instanceMatrix.needsUpdate = true; if (e.instanceColor) e.instanceColor.needsUpdate = true; } k.far.count = b; k.far.visible = b > 0; k.far.instanceMatrix.needsUpdate = true; k.far.instanceColor!.needsUpdate = true; }
   }
 }
 
 /* ---------- O't: traktor atrofida doim bor, uzoqda chizilmaydi ---------- */
 export class Grass {
   private mesh: THREE.InstancedMesh; private seat: { x: number; z: number; ix: number; iz: number; s: number; r: number }[] = []; private span = 84;
-  constructor(scene: THREE.Scene, private height: (x: number, z: number) => number, private ok: (x: number, z: number) => boolean) {
-    const cv = canvas(128, 128), c = cv.getContext('2d')!, r = rng(31);
-    for (let i = 0; i < 46; i++) { const x = 8 + r() * 112, h = 50 + r() * 72, b = (r() - 0.5) * 44; c.strokeStyle = `hsl(${78 + r() * 24} ${42 + r() * 14}% ${27 + r() * 22}%)`; c.lineWidth = 2 + r() * 2.4; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x + b * 0.2, 128 - h * 0.6, x + b, 128 - h); c.stroke(); }
-    const m = leafMaterial(leafTexture(cv, [86, 124, 48]), 1.4, false), quads = [0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a)), g = mergeGeometries(quads), nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0);
+  constructor(scene: THREE.Scene, private height: (x: number, z: number) => number, private ok: (x: number, z: number) => boolean, blooms?: string[]) {
+    const cv = canvas(128, 128), c = cv.getContext('2d')!, r = rng(blooms ? 77 + blooms.length : 31);
+    if (blooms) for (let i = 0; i < 17; i++) { const x = 12 + r() * 104, h = 44 + r() * 70, b = (r() - 0.5) * 20, k = blooms[i % blooms.length], R = 6.5 + r() * 4; c.strokeStyle = '#4c7a2c'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x, 128 - h * 0.6, x + b, 128 - h); c.stroke(); c.fillStyle = k; for (let e = 0; e < 5; e++) { c.beginPath(); c.arc(x + b + Math.cos(e * 1.257) * R * 0.62, 128 - h + Math.sin(e * 1.257) * R * 0.62, R * 0.62, 0, 7); c.fill(); } c.fillStyle = k === '#f4f1e6' ? '#f0b51e' : '#3a2a16'; c.beginPath(); c.arc(x + b, 128 - h, R * 0.34, 0, 7); c.fill(); }
+    else for (let i = 0; i < 46; i++) { const x = 8 + r() * 112, h = 50 + r() * 72, b = (r() - 0.5) * 44; c.strokeStyle = `hsl(${78 + r() * 24} ${42 + r() * 14}% ${27 + r() * 22}%)`; c.lineWidth = 2 + r() * 2.4; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x + b * 0.2, 128 - h * 0.6, x + b, 128 - h); c.stroke(); }
+    const m = leafMaterial(leafTexture(cv, blooms ? [120, 90, 60] : [86, 124, 48]), 1.4, false), quads = [0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a)), g = mergeGeometries(quads), nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0);
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(k * 3).fill(1), 3));
-    const N = 1700; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
-    for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: 0.55 + r() * 0.75, r: r() * 6 }); this.mesh.setColorAt(i, new THREE.Color().setHSL(0.24 + r() * 0.04, 0.32, 0.78 + r() * 0.2)); }
+    const N = blooms ? 260 : 1700; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
+    for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: 0.55 + r() * 0.75, r: r() * 6 }); this.mesh.setColorAt(i, blooms ? new THREE.Color(0xffffff) : new THREE.Color().setHSL(0.24 + r() * 0.04, 0.32, 0.78 + r() * 0.2)); }
   }
-  thin() { this.mesh.count = Math.min(this.mesh.count, 800); }
+  thin() { this.mesh.count = Math.floor(this.mesh.count / 2); }
   update(x: number, z: number) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), p = V(0, 0, 0), s = V(1, 1, 1), L = this.span; let any = false;
     this.seat.forEach((e, i) => { const ix = Math.round((x - e.x) / L), iz = Math.round((z - e.z) / L); if (ix === e.ix && iz === e.iz) return; e.ix = ix; e.iz = iz; any = true; const wx = e.x + ix * L, wz = e.z + iz * L, k = this.ok(wx, wz) ? e.s : 0; this.mesh.setMatrixAt(i, m.compose(p.set(wx, this.height(wx, wz), wz), q.setFromAxisAngle(up, e.r), s.setScalar(k))); });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BIG, CROPS, FIELDS, STORAGE, RULES, type ToolId } from '../src/config';
-import { buyTool, buyTractor, giveFeed, growBoost, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, grow, nature, newFarm, nextTask, upgrade, work, type Farm } from '../src/farm';
+import { isYard, CROPS, FIELDS, STORAGE, RULES, type ToolId } from '../src/config';
+import { buyTool, buyTractor, buyUp, thirsty, waterCost, waterMax, giveFeed, growBoost, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, grow, nature, newFarm, nextTask, upgrade, work, type Farm } from '../src/farm';
 
 /** Yerni boshidan oxirigacha yo'l-yo'l qilib o'tadi */
 const sweep = (fm: Farm, k: number, tool: ToolId) => { fm.tool = tool; const d = FIELDS[k], before = fm.bales.length; for (let z = d.z + 3; z < d.z + d.h + 2; z += 6) for (let x = d.x - 1; x <= d.x + d.w + 1; x += 0.4) work(fm, x, z, Math.PI / 2, 3.5); return fm.bales.length - before; };
@@ -21,7 +21,7 @@ describe('katta dala', () => {
 });
 describe('tomorqa', () => {
   it("har bir ekinning o'z yeri bor va ular ustma-ust tushmaydi", () => {
-    for (const c of ['sabzi', 'kartoshka', 'piyoz', 'gul', 'olma', 'nihol', 'pomidor', 'tarvuz', 'qovun', 'karam']) expect(K(c), c).toBeGreaterThanOrEqual(BIG);
+    for (const c of ['sabzi', 'kartoshka', 'piyoz', 'gul', 'olma', 'nihol', 'pomidor', 'tarvuz', 'qovun', 'karam']) expect(isYard(K(c)), c).toBe(true);
     FIELDS.forEach((a, i) => FIELDS.forEach((b, j) => { if (i < j) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.z + a.h <= b.z || b.z + b.h <= a.z).toBe(true); }));
   });
   it("sabzi yashikka yig'iladi, so'ng yana yumshatib ekiladi", () => {
@@ -73,4 +73,10 @@ describe('tuproq izi', () => {
   it("yetilayotgan ekin plug ostida qolmaydi", () => { const fm = newFarm(), k = K('kartoshka'); sweep(fm, k, 'plow'); expect(fm.fields[k].s.every(s => s === 2)).toBe(true); expect(under(fm, k, cellPos(k, 20)[0], cellPos(k, 20)[1], 3, 'plow')).toHaveLength(0); });
   it("keyingi ish tartib bilan aytiladi: plug, borona, seyalka", () => { const fm = newFarm(), k = K('sabzi'), next = () => nextTask({ ...fm, fields: fm.fields.map((f, i) => (i === k ? f : { ...f, own: false })), bales: [], litter: [] }, STORAGE)?.tool; sweep(fm, k, 'digger'); expect(next()).toBe('plow'); sweep(fm, k, 'plow'); expect(next()).toBe('harrow'); sweep(fm, k, 'harrow'); expect(next()).toBe('planter'); });
   it("eski saqlangan dalaga ko'rinish qo'shiladi", () => { const a = newFarm(), b = JSON.parse(JSON.stringify(a)); for (const f of b.fields) { delete f.look; delete f.dir; } expect(upgrade(b).fields.map(f => f.look[0])).toEqual(a.fields.map(f => f.look[0])); });
+});
+describe('qurilmalar', () => {
+  it("nasos zaxirani oshiradi, tomchilatish suvni tejaydi, quyosh paneli tanga beradi", () => {
+    const fm = newFarm(), k = K('piyoz'), a = waterCost(fm, k); fm.coins = 2000; expect(buyUp(fm, 'pump')).toBe(true); expect(buyUp(fm, 'pump')).toBe(false); expect(waterMax(fm)).toBe(RULES.pumpWater); for (let i = 0; i < 400; i++) grow(fm, 1); expect(fm.water).toBe(300); buyUp(fm, 'drip'); expect(waterCost(fm, k)).toBe(Math.round(a / 2)); buyUp(fm, 'solar'); const c = fm.coins; for (let i = 0; i < 41; i++) grow(fm, 1); expect(fm.coins).toBe(c + 2);
+  });
+  it("avto sug'orish faqat o'sayotgan quruq tomorqani tanlaydi", () => { const fm = newFarm(); expect(thirsty(fm)).toBe(-1); fm.up = ['auto']; const k = thirsty(fm); expect(isYard(k)).toBe(true); expect(pour(fm, k)).toBe(true); expect(thirsty(fm)).not.toBe(k); });
 });

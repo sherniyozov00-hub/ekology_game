@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELDS, PENS, type Beast, type CropId } from './config';
 import type { Goods } from './actors';
-import { box, group, model, solid, type Model, type Part } from './models';
+import { bake, box, group, model, solid, still, type Model, type Part } from './models';
 import { fence } from './plants';
 import { board } from './garage';
 import type { Sound } from './sound';
@@ -60,12 +60,12 @@ export class Herd {
   constructor(scene: THREE.Scene, private kind: Beast, private rackAt: { x: number; z: number; len: number }) {
     const p = PENS[kind], L = this.L = LOOK[kind], n = p.count, r = rnd(kind === 'sheep' ? 3 : 8); this.mid = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2]; this.pose = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
     for (let i = 0; i < n; i++) { const x = p.x0 + 3 + r() * (p.x1 - p.x0 - 6), z = p.z0 + 3 + r() * (p.z1 - p.z0 - 6); this.list.push({ x, z, a: r() * 6.28, tx: x, tz: z, v: 0, ph: r() * 6, bow: 0, to: r() > 0.5 ? 1 : 0, wait: r() * 6, size: L.size * (0.88 + r() * 0.2) * (kind === 'sheep' && i % 5 === 4 ? 0.62 : 1) }); }
-    for (const part of model(kind)) { const g = part.geo.clone(); g.setAttribute('pose', this.pose); const o = new THREE.InstancedMesh(g, alive(part.mat, L, kind === 'horse'), n), body = part.mat.name === 'h_body'; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(body ? L.coats[i % L.coats.length] : 0xffffff)); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); this.mesh.push(o); }
+    for (const part of model(kind)) { const g = part.geo.clone(); g.setAttribute('pose', this.pose); const o = new THREE.InstancedMesh(g, alive(part.mat, L, kind === 'horse'), n), body = part.mat.name === 'h_body'; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(body ? L.coats[i % L.coats.length] : 0xffffff)); o.castShadow = o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(this.mid[0], 1, this.mid[1]), Math.hypot(p.x1 - p.x0, p.z1 - p.z0) / 2 + 3); scene.add(o); this.mesh.push(o); }
     this.place(0);
   }
   /** Traktor yaqinlashsa qochadi, ozuqa bo'lsa oxurga keladi, bo'lmasa o'tlab yuradi */
   step(dt: number, by: { x: number; z: number; v: number }, food: number, snd: Sound, scare: boolean) {
-    const p = PENS[this.kind], L = this.L, near = Math.hypot(by.x - this.mid[0], by.z - this.mid[1]); if (near > 190) return; this.t += dt; const m = L.r + 0.5;
+    const p = PENS[this.kind], L = this.L, near = Math.hypot(by.x - this.mid[0], by.z - this.mid[1]); for (const k of this.mesh) { k.visible = near < 170; k.castShadow = near < 80; } if (near > 170) return; this.t += dt; const m = L.r + 0.5;
     for (const [i, o] of this.list.entries()) {
       const dx = o.x - by.x, dz = o.z - by.z, d = Math.hypot(dx, dz), fear = (d < 7 && Math.abs(by.v) > 2) || (scare && d < 26);
       if (fear) { o.tx = o.x + dx / d * 9 + Math.sin(i * 7) * 3; o.tz = o.z + dz / d * 9 + Math.cos(i * 5) * 3; o.wait = 0; o.v = Math.max(o.v, L.run * 0.9); }
@@ -91,13 +91,13 @@ export class Herd {
 export function buildFarmyard(scene: THREE.Scene, wall: (x: number, z: number, w: number, d: number, rot?: number, low?: boolean) => void, post: (x: number, z: number, r: number) => void, soil: THREE.Material) {
   const racks = {} as Record<Beast, { x: number; z: number; len: number; hay: THREE.Mesh }>;
   for (const k of ['sheep', 'horse'] as Beast[]) {
-    const p = PENS[k], b = p.barn, g = group(merged(k === 'sheep' ? sheepfold() : stable())), W = p.x1 - p.x0, H = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2; g.position.set(b.x, 0, b.z); scene.add(g); wall(b.x, b.z, b.w / 2, b.h / 2);
+    const p = PENS[k], b = p.barn, g = group(merged(k === 'sheep' ? sheepfold() : stable())), W = p.x1 - p.x0, H = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2; g.position.set(b.x, 0, b.z); bake(g); wall(b.x, b.z, b.w / 2, b.h / 2);
     const s = board(p.name.toUpperCase(), 5.6, 1.05); s.rotation.y = 0; s.position.set(b.x, k === 'sheep' ? 3.75 : 4.1, b.z + b.h / 2 + (k === 'sheep' ? 0.35 : 1.2)); scene.add(s);
     if (k === 'sheep') { const e = new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), u = e.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * W / 7, u.getY(i) * H / 7); const o = new THREE.Mesh(e, soil); o.position.set(cx, 0.05, cz); o.receiveShadow = true; scene.add(o); }
-    for (const [x, z, len, rot] of [[cx, p.z1, W, 0], [p.x0, cz, H, Math.PI / 2], [p.x1, cz, H, Math.PI / 2]] as number[][]) { const f = group(fence(len)); f.position.set(x, 0, z); f.rotation.y = rot; f.scale.y = k === 'horse' ? 1.25 : 1; scene.add(f); wall(x, z, rot ? 0.1 : len / 2, rot ? len / 2 : 0.1, 0, true); }
+    for (const [x, z, len, rot] of [[cx, p.z1, W, 0], [p.x0, cz, H, Math.PI / 2], [p.x1, cz, H, Math.PI / 2]] as number[][]) { still.add(fence(len), x, 0, z, rot, 1); wall(x, z, rot ? 0.1 : len / 2, rot ? len / 2 : 0.1, 0, true); }
     const len = k === 'sheep' ? 9 : 6, r = rack(len), at = { x: cx + (k === 'sheep' ? 3 : -3), z: p.z0 + (k === 'sheep' ? 5 : 6.5), len }, f = group(r.frame); if (k === 'horse') f.scale.set(1, 1.25, 1.1); f.position.set(at.x, 0.05, at.z); r.hay.position.y = 0.72; f.add(r.hay); scene.add(f); racks[k] = { ...at, hay: r.hay };
     const e: Part[] = [box(2.6, 0.55, 0.9, 0x8d979d, p.x0 + 4, 0.32, p.z1 - 2.4), box(2.4, 0.04, 0.7, 0x4fa8d0, p.x0 + 4, 0.605, p.z1 - 2.4)], q = rnd(k.length); // suv oxuri va sochilgan pichan
-    straw(e, at.x - len / 2 - 1, at.x + len / 2 + 1, at.z - 1.6, at.z + 2, 90, 6); for (let i = 0; i < 4; i++) e.push(cyl(0.16, 0.34, 0x3a75a8, p.x1 + 1.1, 0.24, p.z1 - 7 - i * 0.55 - q() * 0.1)); scene.add(group(merged(e)));
+    straw(e, at.x - len / 2 - 1, at.x + len / 2 + 1, at.z - 1.6, at.z + 2, 90, 6); for (let i = 0; i < 4; i++) e.push(cyl(0.16, 0.34, 0x3a75a8, p.x1 + 1.1, 0.24, p.z1 - 7 - i * 0.55 - q() * 0.1)); bake(group(merged(e)));
   }
   /* Pichan g'aramlari: piramida bo'lib taxlangan va dala chetidagi yakka o'ramlar */
   const at: [number, number, number, number, number?][] = [], kinds: CropId[] = [], put = (x: number, y: number, z: number, a: number, c: CropId) => { at.push([x, y, z, a, y * 3]); kinds.push(c); if (y < 0.2) post(x, z, 0.78); };

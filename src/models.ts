@@ -22,7 +22,7 @@ function material(src: THREE.MeshStandardMaterial): THREE.Material {
 export async function loadModels(url: string, progress: (f: number) => void) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`models ${res.status}`);
-  const total = 4.96e6, chunks: Uint8Array[] = [];
+  const total = Number(res.headers.get('content-length')) || 4.2e6, chunks: Uint8Array[] = [];
   let got = 0;
   const reader = res.body!.getReader();
   for (;;) {
@@ -41,7 +41,9 @@ export async function loadModels(url: string, progress: (f: number) => void) {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       let geo = mesh.geometry.clone();
-      for (const [k, a] of Object.entries(geo.attributes)) if ((a as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) geo.setAttribute(k, (a as THREE.BufferAttribute).clone());
+      for (const [k, a] of Object.entries(geo.attributes)) { // fayldagi butun sonlar oddiy kasrga qaytariladi, aks holda keyingi burish va surishlar buzadi
+        const n = a.count, s = Math.min(a.itemSize, k === 'uv' ? 2 : 3), out = new Float32Array(n * s); for (let i = 0; i < n; i++) for (let q = 0; q < s; q++) out[i * s + q] = a.getComponent(i, q); geo.setAttribute(k, new THREE.BufferAttribute(out, s));
+      }
       geo.applyMatrix4(mesh.matrixWorld);
       if (geo.index) geo = geo.toNonIndexed();
       if (!geo.attributes.normal) geo.computeVertexNormals();
@@ -87,17 +89,40 @@ export function group(m: Model, shadow = true): THREE.Group {
   return g;
 }
 
-/** Qimirlamaydigan narsalar material bo'yicha bitta to'rga birlashadi: telefon uchun yengil */
+/** Qimirlamaydigan narsalar material va hudud bo'yicha birlashadi: ekranda ko'rinmagan hudud chizilmaydi */
 export class Batch {
-  private buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  add(m: Model, x: number, y: number, z: number, rot = 0, s = 1) {
+  private buckets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[]; shade: boolean }>(); private seen = new Map<THREE.Material, string>(); private twin = new Map<string, THREE.Material>();
+  /** Bir xil ko'rinadigan materiallar bitta deb hisoblanadi: ular bitta chaqiruvda chiziladi. Rasmsiz materialning rangi nuqtalarga yoziladi */
+  private same(m: THREE.Material): string {
+    let id = this.seen.get(m); if (id !== undefined) return id; const q = m as THREE.MeshLambertMaterial & { shininess?: number; specular?: THREE.Color }, own = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile');
+    id = own || m.transparent ? m.uuid : [m.type, q.map?.uuid ?? '', q.map ? q.color.getHexString() : '', q.emissive?.getHexString(), q.map ? '' : 'c', q.map && q.vertexColors, m.side, m.alphaTest, q.flatShading, q.shininess, q.specular?.getHexString(), m.polygonOffset, m.polygonOffsetFactor, m.depthWrite].join();
+    this.seen.set(m, id); if (!this.twin.has(id)) { let t: THREE.Material = m; if (id !== m.uuid && !q.map) { const c = (t = m.clone()) as typeof q; c.color.set(0xffffff); c.vertexColors = true; } this.twin.set(id, t); } return id;
+  }
+  constructor(private cell = 110) {}
+  add(m: Model, x: number, y: number, z: number, rot = 0, s = 1, shade = true) {
     const mtx = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(s, s, s));
-    for (const { geo, mat } of m) this.put(geo.clone().applyMatrix4(mtx), mat);
+    for (const { geo, mat } of m) this.put(geo.clone().applyMatrix4(mtx), mat, x, z, shade);
   }
-  put(geo: THREE.BufferGeometry, mat: THREE.Material) { const b = this.buckets.get(mat); if (b) b.push(geo); else this.buckets.set(mat, [geo]); }
+  put(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, z: number, shade = true) {
+    const id = this.same(mat), q = mat as THREE.MeshLambertMaterial;
+    if (id !== mat.uuid && !q.map) {
+      const n = geo.attributes.position.count, old = q.vertexColors ? geo.attributes.color : undefined, a = new Float32Array(n * 3), { r, g, b } = q.color; for (let i = 0; i < n; i++) a.set([r * (old ? old.getX(i) : 1), g * (old ? old.getY(i) : 1), b * (old ? old.getZ(i) : 1)], i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv');
+    }
+    const k = `${id}|${Object.keys(geo.attributes).sort()}|${!!geo.index}|${Math.floor(x / this.cell)},${Math.floor(z / this.cell)},${shade}`, b = this.buckets.get(k); mat = this.twin.get(id)!;
+    if (b) b.geos.push(geo); else this.buckets.set(k, { mat, geos: [geo], shade });
+  }
   build(scene: THREE.Object3D) {
-    for (const [mat, geos] of this.buckets) { const o = new THREE.Mesh(mergeGeometries(geos), mat); o.castShadow = o.receiveShadow = true; scene.add(o); }
+    for (const { mat, geos, shade } of this.buckets.values()) { const o = new THREE.Mesh(mergeGeometries(geos), mat); o.castShadow = shade; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); } this.buckets.clear();
   }
+}
+/** Sahnaga qotirilgan hamma mayda buyumlar shu yerga yig'iladi va oxirida bir marta quriladi */
+export const still = new Batch();
+/** Tayyor yig'ilgan, lekin qimirlamaydigan guruhni umumiy to'plamga qo'shib yuboradi (garaj, og'il va hokazo) */
+export function bake(root: THREE.Object3D) {
+  root.updateWorldMatrix(true, true); const list: THREE.Mesh[] = [], c = new THREE.Vector3(); root.traverse(o => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) list.push(o); });
+  for (const o of list) { const g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld); if (o.matrixWorld.determinant() < 0) { if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); const ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t); } } g.computeBoundingSphere(); c.copy(g.boundingSphere!.center); still.put(g, o.material as THREE.Material, c.x, c.z, o.castShadow); }
+  root.removeFromParent();
 }
 const plain = new THREE.MeshLambertMaterial({ vertexColors: true });
 /** Rangli oddiy shakl (arava, odam, shiypon uchun) */

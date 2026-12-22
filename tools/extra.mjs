@@ -1,7 +1,7 @@
 // Foydalanuvchi bergan Klass traktori, ot va qo'yni public/models.glb ga qo'shadi: node tools/extra.mjs
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, unpartition } from '@gltf-transform/functions';
+import { dedup, prune, quantize, unpartition } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), doc = await io.read('public/models.glb'), root = doc.getRoot(), scene = root.listScenes()[0], buf = root.listBuffers()[0];
 for (const n of scene.listChildren()) if (/^(klass|horse|sheep)/.test(n.getName())) n.dispose();
@@ -35,4 +35,5 @@ function tri(q, a, b, c, col) { const u = b.map((v, i) => v - a[i]), w = c.map((
     if (I.length / 3 > tris) [I] = MeshoptSimplifier.simplify(I, P, 3, tris * 3, 0.05, []); const q = { p: [], n: [], c: [] };
     for (const i of I) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) { q.p.push(P[i * 3 + k] * S); q.n.push(N[i * 3 + k] / l); q.c.push(o.c[i * 3 + k]); } } console.log(o.i.length / 3, '->', I.length / 3, n); return q; };
   put('horse', { h_body: make(A.horse, 3600, 0.76), h_hair: make(A.horse_hair, 1e9, 0.76) }); put('sheep', { h_body: make(A.sheep, 2600, 1), h_hair: make(A.sheep_skin, 900, 1) }); }
-await doc.transform(prune(), unpartition()); await io.write('public/models.glb', doc); console.log(scene.listChildren().map(n => n.getName()).join(' '));
+// Butun sonli koordinatalar: fayl ikki baravardan ko'proq kichrayadi
+await doc.transform(prune(), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeColor: 8, quantizeTexcoord: 12 }), unpartition()); await io.write('public/models.glb', doc); console.log(scene.listChildren().map(n => n.getName()).join(' '));

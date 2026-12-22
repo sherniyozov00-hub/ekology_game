@@ -1,0 +1,75 @@
+// Karta chizmasi: yo'llar, chorrahalar, dala yo'llari, kanallar va lotoklar. Faqat raqamlar, 3D ga bog'liq emas.
+import { HAY, LANE, MARKET, STORAGE, VALLEY, riverX } from './config';
+
+export type P2 = [number, number];
+export const ROAD = 4, TURN = 6, NODE = ROAD + TURN, END = VALLEY + 8;   // yarim eni, burilish radiusi
+/** Asfalt yo'llar: ew — g'arbdan sharqqa. Markaziy chorraha va uni o'rab turgan aylanma yo'l */
+export interface Road { ew: boolean; at: number; a: number; b: number }
+export const WEST = -250, EAST = 260, NORTH = -230, SOUTH = 230;
+export const ROADS: Road[] = [
+  { ew: false, at: 0, a: -END, b: END }, { ew: false, at: WEST, a: NORTH, b: SOUTH }, { ew: false, at: EAST, a: NORTH, b: SOUTH },
+  { ew: true, at: 0, a: -END, b: END }, { ew: true, at: NORTH, a: WEST, b: EAST }, { ew: true, at: SOUTH, a: WEST, b: EAST },
+];
+export interface Cross { x: number; z: number; e: boolean; w: boolean; n: boolean; s: boolean }
+export const CROSSES: Cross[] = ROADS.filter(r => !r.ew).flatMap(v => ROADS.filter(r => r.ew).map(h => ({ x: v.at, z: h.at, e: h.b > v.at + 1, w: h.a < v.at - 1, s: v.b > h.at + 1, n: v.a < h.at - 1 })));
+/** Eng yaqin yo'l o'qigacha masofa */
+export function roadGap(x: number, z: number): number { let g = 1e9; for (const r of ROADS) { const u = r.ew ? x : z, v = r.ew ? z : x, o = Math.max(r.a - u, 0, u - r.b); g = Math.min(g, Math.hypot(v - r.at, o)); } return g; }
+export function onRoad(x: number, z: number, m = 0): boolean {
+  for (const r of ROADS) { const u = r.ew ? x : z, v = r.ew ? z : x; if (Math.abs(v - r.at) < ROAD + m && u > r.a - ROAD && u < r.b + ROAD) return true; }
+  for (const c of CROSSES) { const dx = x - c.x, dz = z - c.z, a = Math.abs(dx), b = Math.abs(dz); if (a < NODE && b < NODE && (dx > 0 ? c.e : c.w) && (dz > 0 ? c.s : c.n) && Math.hypot(a - NODE, b - NODE) > TURN - m) return true; }
+  return false;
+}
+/** Yo'lak bor qishloqlar: x — ko'cha o'qi */
+export const VILLAGES: { x: number; a: number; b: number; name: string }[] = [{ x: 0, a: -119, b: -48, name: 'Toza qishloq' }, { x: 0, a: 48, b: 106, name: 'Toza qishloq' }, { x: WEST, a: -132, b: -40, name: "Bog'iston" }, { x: EAST, a: 18, b: 100, name: 'Daryobod' }];
+export const WALK: P2 = [4.95, 6.95];
+export const onWalk = (x: number, z: number, m = 0) => VILLAGES.some(v => { const d = Math.abs(x - v.x); return d > WALK[0] - m && d < WALK[1] + m && z > v.a - m && z < v.b + m; });
+
+/** Asfaltga ulanadigan tuproq yo'llar */
+export interface Lane { x: number; z: number; dir: 'n' | 's' | 'w' | 'e'; half: number }
+export const LANES: Lane[] = [
+  { x: 59, z: -ROAD, dir: 'n', half: 3 }, { x: 59, z: ROAD, dir: 's', half: 3 }, { x: LANE.x, z: ROAD, dir: 's', half: 3.6 }, { x: STORAGE.x, z: -ROAD, dir: 'n', half: 4 }, { x: -ROAD, z: -30, dir: 'w', half: 3 }, { x: HAY.x, z: -ROAD, dir: 'n', half: 3 },
+  { x: ROAD, z: 112, dir: 'e', half: 3 }, { x: EAST - ROAD, z: 112, dir: 'w', half: 3 }, { x: -125, z: SOUTH - ROAD, dir: 'n', half: 3 }, { x: 22, z: SOUTH - ROAD, dir: 'n', half: 3 }, { x: -66, z: NORTH + ROAD, dir: 's', half: 3 }, { x: 82, z: NORTH + ROAD, dir: 's', half: 3 }, { x: EAST - ROAD, z: -60, dir: 'w', half: 3 },
+];
+/** Yog'och ko'prik: dala yo'li daryodan shu yerda o'tadi */
+export const BRIDGE = { x: riverX(112), z: 112, w: 12.8, d: 3.6 };
+/** Dala yo'llari: nuqtalar va yarim eni */
+export const TRACKS: { pts: P2[]; half: number }[] = [
+  { pts: [[59, -4.2], [59, -76]], half: 3 }, { pts: [[59, 4.2], [59, 55]], half: 3 }, { pts: [[-4.2, -30], [-14, -30]], half: 3 }, { pts: [[LANE.x, 4.2], [LANE.x, LANE.z1 + 1]], half: 3.6 }, { pts: [[HAY.x, -4.2], [HAY.x, HAY.z0]], half: 3 },
+  ...LANE.rows.flatMap(z => [{ pts: [[LANE.x - 3.2, z], [-127, z]] as P2[], half: 3 }, { pts: [[LANE.x + 3.2, z], [-61, z]] as P2[], half: 3 }]),
+  { pts: [[4.2, 112], [BRIDGE.x - 12, 112]], half: 3 }, { pts: [[BRIDGE.x + 12, 112], [EAST - 4.2, 112]], half: 3 },
+  { pts: [[-125, 225.8], [-125, 128], [LANE.x - 3.4, 128]], half: 3 }, { pts: [[-128.2, 179], [-198, 179]], half: 3 }, { pts: [[-121.8, 179], [-61, 179]], half: 3 },
+  { pts: [[22, 225.8], [22, 115.2]], half: 3 }, { pts: [[25.2, 179], [93, 179]], half: 3 }, { pts: [[-66, -225.8], [-66, -162]], half: 3 }, { pts: [[82, -225.8], [82, -162]], half: 3 }, { pts: [[EAST - 4.2, -60], [233, -60]], half: 3 }, { pts: [[249, 109], [249, 42]], half: 3 },
+];
+/** Tuproq maydonchalar: [x0, z0, x1, z1] */
+export const PADS: [number, number, number, number][] = [
+  [STORAGE.x - 13, STORAGE.z - 13, STORAGE.x + 13, STORAGE.z + 13], [-59, -41, -37, -27], [MARKET.x - 17, MARKET.z - 11, MARKET.x + 17, MARKET.z + 5], [STORAGE.x - 4, -7.5, STORAGE.x + 4, -4], [-65, -53, -58, -35], [-99, -57.4, -56, -52.2], [-59, -57.4, -37, -41], [-65, -35, -57, -20], [-59, -41, -54, -20],
+  [34, 99, 102, 109.4], [68.4, 66, 89, 100], [102, 86, 120, 109.4], [232, -68, 241, -36],
+];
+const boxes = TRACKS.flatMap(t => t.pts.slice(1).map((q, i) => { const p = t.pts[i]; return [Math.min(p[0], q[0]) - t.half, Math.min(p[1], q[1]) - t.half, Math.max(p[0], q[0]) + t.half, Math.max(p[1], q[1]) + t.half]; }));
+export const onDirt = (x: number, z: number, m = 0) => PADS.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m) || boxes.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
+export const onBridge = (x: number, z: number, m = 0) => Math.abs(x - BRIDGE.x) < BRIDGE.w + m && Math.abs(z - BRIDGE.z) < BRIDGE.d + m;
+
+/* ---------- Suv yo'llari ---------- */
+/** Bosh kanal: tuproq ko'tarmali, ichi betonlangan. Yo'l ostidan quvur orqali o'tadi */
+export const DAM_Z = -150;
+export const CANALS: P2[][] = [[[riverX(DAM_Z) - 13.5, DAM_Z], [10.5, DAM_Z]], [[-10.5, DAM_Z], [-215, DAM_Z], [-215, -10.5]], [[-215, 10.5], [-215, 185]]];
+export const POND = { x: -216, z: 201, w: 12.5, d: 13 };
+export const CANAL_W = 5;   // ko'tarma etagigacha yarim eni
+/** Lotoklar: ustunlardagi beton ariqlar, dalalarga suv olib boradi */
+export const FLUMES: P2[][] = [
+  [[-209.6, 21], [-99.6, 21]], [[-88.4, 21], [-57, 21], [-57, 218]], [[-131, 22.4], [-131, 122]], [[riverX(-62) - 16, -62], [64, -62]], [[54, -62], [24, -62]],
+  [[riverX(60) - 16, 60], [26, 60]], [[riverX(176) - 16, 176.5], [98, 176.5], [98, 132]], [[98, 178], [98, 221]],
+];
+/** Nasos stansiyalari: daryo bo'yida */
+export const PUMPS: { x: number; z: number; to: number }[] = [{ x: riverX(-62) - 18.5, z: -62, to: -1 }, { x: riverX(60) - 18.5, z: 60, to: -1 }, { x: riverX(176) - 18.5, z: 176.5, to: -1 }, { x: riverX(103) + 15, z: 101, to: 1 }];
+/** Nuqtadan siniq chiziqqacha masofa */
+export function gapTo(line: P2[], x: number, z: number): number { let g = 1e9; for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); g = Math.min(g, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return g; }
+export const nearWater = (x: number, z: number, m: number) => CANALS.some(l => gapTo(l, x, z) < CANAL_W + m) || FLUMES.some(l => gapTo(l, x, z) < 0.8 + m) || (Math.abs(x - POND.x) < POND.w + 4 + m && Math.abs(z - POND.z) < POND.d + 4 + m) || PUMPS.some(p => Math.abs(x - p.x) < 5 + m && Math.abs(z - p.z) < 4.5 + m);
+
+/** Tekislangan hududlar: bu yerlarda yer do'nglari yo'q */
+export const FLATS: [number, number, number, number][] = [
+  [-134, 16, -52, 128], [-154, -64, -84, -2], [-238, 126, -50, 226], [-240, -160, -8, -142], [-240, -160, -194, 226], [-142, -222, -10, -150], [8, -222, 138, -142], [-212, 14, -50, 28], [14, 106, 104, 226], [28, 54, 142, 118], [170, 34, 252, 176], [184, -126, 256, -30], [18, -70, 134, -56], [-280, -140, -224, -30], [234, 10, 288, 108], [100, 170, 140, 182],
+];
+/** Ikkinchi va uchinchi baza: garaj markazi va burilishi (90° ga karrali) */
+export interface Base { x: number; z: number; rot: number; hall: boolean; shed: [number, number] | null }
+export const BASES: Base[] = [{ x: 60, z: 92, rot: -Math.PI / 2, hall: true, shed: [-8, -36] }, { x: 225, z: -60, rot: 0, hall: true, shed: null }];

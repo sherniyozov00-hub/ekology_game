@@ -25,10 +25,17 @@ npm run build    # dist papkasi: index.html va models.glb
 | Beda yoki bug'doy tanlash | seyalkani yana bir bosish | 3 |
 | Nihol ekish | daraxt tugmasi | T |
 | Sotish, yer olish, ta'mirlash | sariq katta tugma | Space |
+| Katta karta va manzil qo'yish | kichik kartani bosish | kichik kartani bosish |
 
 ## Do'kon
 
-O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS` va `BIGGER` da.
+O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
+
+"Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300), tomchilatish (suv ikki baravar kam ketadi), avto sug'orish va quyosh paneli.
+
+## Suv
+
+Daryodagi to'g'ondan magistral kanal boshlanadi va hovuzga boradi. Nasos stansiyalari daryodan suv olib, beton lotoklarga beradi. Tomorqada purkagichlar, katta dalalarda suv to'plari, daryo ortidagi ikki dalada esa dalani bosib o'tadigan yomg'irlatgich mashina ishlaydi. Kanal, lotok, nasos va yo'llarning joyi `src/map.ts` da.
 
 ## Dalada ishlash tartibi
 
@@ -69,6 +76,8 @@ Vosita faqat richag bilan tushirilganda ishlaydi va aynan traktor yurgan yo'lda 
 | `src/farm.ts` | Ferma qoidalari |
 | `src/physics.ts` | Traktor fizikasi: dvigatel kuchi, tishlashish, osma, to'qnashuv, dumaloq presslar |
 | `src/world.ts` | Tog'lar, daryo, yo'llar, qishloq, daraxtlar joylashuvi |
+| `src/map.ts` | Yo'llar, kanallar, bazalar, qishloqlar joylashuvi |
+| `src/irrigation.ts` | To'g'on, kanal, lotok, nasos, purkagich va yomg'irlatgich mashina |
 | `src/soil.ts` | Tuproq: har bir vositaning izi, rang va balandlik kartasi |
 | `src/streets.ts` | Ko'chalar: asfalt, chorraha, yo'lak, belgilar, chiroqlar |
 | `src/shop.ts` | Garajdagi tanlov va xarid |

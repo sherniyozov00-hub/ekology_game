@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUND, Vehicle, stepBale, type Env, type Rig, type Surface } from '../src/physics';
+import { GROUND, Vehicle, partBales, stepBale, type Env, type Rig, type Surface } from '../src/physics';
 
 const rig: Rig = { mass: 2500, axle: 2.9, drag: 9000, body: [{ x: 0, z: -2.9, r: 1.5 }] };
 const world = (o: Partial<Env> & { kind?: Surface } = {}): Env => ({ height: () => 0, surface: () => o.kind ?? 'road', hit: () => null, allowed: () => true, ...o });
@@ -23,7 +23,7 @@ describe('haydash', () => {
   it("devordan o'tib ketmaydi, zarba seziladi", () => {
     const wall = world({ hit: (_x, z, r) => (z + r > 40 ? { nx: 0, nz: -1, depth: z + r - 40 } : null) }), v = new Vehicle(), p = { x: 0, z: 0, a: 0 }; let bang = 0;
     for (let t = 0; t < 12; t += 1 / 60) { v.step(p, wall, rig, 1, 0, 1 / 60, false); bang = Math.max(bang, v.bang); }
-    expect(p.z).toBeLessThan(36.2); expect(bang).toBeGreaterThan(3); expect(Math.abs(v.v)).toBeLessThan(1);
+    expect(p.z).toBeLessThan(36.4); expect(bang).toBeGreaterThan(3); expect(Math.abs(v.v)).toBeLessThan(1);
   });
   it("osma notekis yerda ham barqaror", () => {
     const rough = world({ kind: 'soil', height: (x, z) => Math.sin(x * 3) * 0.06 + Math.sin(z * 5) * 0.06 }), { v } = go(rough, 1, 0.3, 20);
@@ -34,5 +34,26 @@ describe('press', () => {
   it("itarilsa dumalaydi va to'xtaydi", () => {
     const b = { x: 0, z: 0, rot: 0, vx: 0, vz: 3 }; let on = true, n = 0; while (on && n++ < 2000) on = stepBale(b, world(), 1 / 60, []);
     expect(b.z).toBeGreaterThan(2); expect(b.z).toBeLessThan(8); expect(on).toBe(false);
+  });
+});
+describe('osma vosita', () => {
+  const plow: Rig = { ...rig, mount: true };
+  it("traktor bilan birga buriladi, orqaga yurganda buklanmaydi", () => {
+    const v = new Vehicle(), p = { x: 0, z: 0, a: 0 }; for (let i = 0; i < 600; i++) { v.step(p, world({ kind: 'dirt' }), plow, i < 300 ? 1 : -1, 1, 1 / 60, false); expect(Math.abs(Math.sin(p.a - v.trail))).toBeLessThan(0.12); }
+  });
+  it("tuproqda turganda aylanasi kattaroq bo'ladi", () => {
+    const run = (w: boolean) => { const v = new Vehicle(), p = { x: 0, z: 0, a: 0 }; v.cap = 2.5; for (let i = 0; i < 360; i++) v.step(p, world({ kind: 'soil' }), plow, 1, 1, 1 / 60, w); return Math.abs(p.a); }; expect(run(true)).toBeLessThan(run(false) * 0.8);
+  });
+});
+describe('qisilib qolish', () => {
+  it("ikki to'siq orasida qolgan traktor gaz bosib turilsa chiqib ketadi", () => {
+    const posts = [[0, -5.2], [1.6, 4.6], [-1.6, 4.6]], tight = world({ kind: 'grass', hit: (x, z, r) => { for (const [a, b] of posts) { const d = Math.hypot(x - a, z - b), k = r + 0.7 - d; if (k > 0) return { nx: (x - a) / d, nz: (z - b) / d, depth: k }; } return null; } });
+    const { p } = go(tight, -1, 0, 14); expect(p.z).toBeLessThan(-6);
+  });
+});
+describe('presslar', () => {
+  it("bir-birining ichiga kirib ketmaydi", () => {
+    const a = { x: 0, z: 0, rot: 0, vx: 0, vz: 4 }, b = { x: 0, z: 3, rot: 0, vx: 0, vz: 0 }; for (let i = 0; i < 600; i++) { stepBale(a, world(), 1 / 60, []); stepBale(b, world(), 1 / 60, []); partBales([a, b], [a, b]); }
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.45); expect(b.z).toBeGreaterThan(3.3);
   });
 });

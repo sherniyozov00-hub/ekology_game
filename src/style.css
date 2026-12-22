@@ -57,7 +57,10 @@ svg { display: block; width: 100%; height: 100%; }
 @keyframes beat { to { transform: scale(1.09); } } #act.show { transform: translateX(-50%); animation-name: beat2; } @keyframes beat2 { to { transform: translateX(-50%) scale(1.07); } }
 @keyframes rise { 0% { margin-top: 0; opacity: 0; } 20% { opacity: 1; } 100% { margin-top: -90px; opacity: 0; } }
 #hint.next { background: #a8741a; border-color: #ffd964; animation-name: beat2; } .cab #act { bottom: auto; top: 74px; }
-#act { z-index: 4; }
+#act { z-index: 4; } #map { cursor: pointer; }
+#atlas { position: absolute; inset: 0; z-index: 6; background: #17110bf2; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 12px; color: #f6efe2; } #atlas[hidden] { display: none; } #atlas canvas { height: min(100%, 100vw); aspect-ratio: 1; max-width: 100%; border-radius: 16px; border: 3px solid #8a6d49; touch-action: none; }
+.at-side { width: 200px; flex: none; } .at-side b { font-size: 26px; } .at-side p { margin: 4px 0 10px; font-size: 14px; color: #d9c9ae; } .at-side ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: 14px; } .at-side li::before { content: ''; display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: var(--c); border: 2px solid #ffffffb0; margin-right: 8px; vertical-align: -2px; } .at-side button { width: 100%; height: 44px; border-radius: 12px; background: #4a3a29; border: 1.5px solid #85694a; margin-top: 8px; } #at-close { background: linear-gradient(#6fc94d, #3c8a2b); border-color: #a3ec7f; }
+@media (max-aspect-ratio: 1/1) { #atlas { flex-direction: column; } #atlas canvas { width: 100%; height: auto; } .at-side { width: 100%; } .at-side ul { grid-template-columns: 1fr 1fr; } }
 /* ---------- Do'kon ---------- */
 .shopping .hud { display: none !important; }
 #shop { position: absolute; inset: 0; z-index: 5; pointer-events: none; color: #f6efe2; } #shop[hidden] { display: none; } #shop > * > * { pointer-events: auto; }

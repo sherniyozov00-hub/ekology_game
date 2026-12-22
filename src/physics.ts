@@ -9,7 +9,8 @@ export interface Env {
   hit(x: number, z: number, r: number, high?: boolean): Hit | null;
   allowed(x: number, z: number): boolean;  // daryo va tik qoyalarga kirmaydi
 }
-export interface Rig { mass: number; axle: number; drag: number; body: { x: number; z: number; r: number }[] }
+/** mount — uch nuqtali osma: vosita traktorga qattiq birikkan, sudralib yurmaydi */
+export interface Rig { mount?: boolean; mass: number; axle: number; drag: number; body: { x: number; z: number; r: number }[] }
 export interface Pose { x: number; z: number; a: number }
 
 const G = 9.81, BASE = 2.78, MASS = 6400, POWER = 235e3, HITCH = 1.2;
@@ -28,6 +29,7 @@ export class Vehicle {
   cap = 99;                      // vosita yerga tushganda tezlik chegarasi
   tune = 1; power = 1; fast = 1; agile = 1; hold = 1; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
    spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
+  jam = 0; free = 0;             // qisilib qolish vaqti va undan chiqarib yuborish muddati
   wheels = [0, 0, 0, 0];          // g'ildirak ostidagi yer: old chap/o'ng, orqa chap/o'ng
 
   place(p: Pose, env: Env) {
@@ -54,7 +56,8 @@ export class Vehicle {
     this.surface = kind;
     // Pedal va rul bir zumda emas, yumshoq harakat qiladi
     this.gas += clamp(gas - this.gas, dt * 4.5);
-    const lock = 0.78 * Math.min(1.1, this.agile) / (1 + Math.max(0, Math.abs(this.v) - 2) * 0.11), want = turn * lock;
+    // Vosita tuproqda turganda keskin burilib bo'lmaydi: avval ko'tarish kerak
+    const lock = 0.78 * (working ? (rig.mount ? 0.62 : 0.8) : 1) * Math.min(1.1, this.agile) / (1 + Math.max(0, Math.abs(this.v) - 2) * 0.11), want = turn * lock;
     this.steer += clamp(want - this.steer, dt * this.agile * (turn === 0 || Math.sign(want) !== Math.sign(this.steer) ? 2.6 : 1.5));
 
     /* Bo'ylama kuchlar: dvigatel, tormoz, qarshilik, qiyalik */
@@ -85,14 +88,17 @@ export class Vehicle {
     p.x = nx; p.z = nz;
 
     /* Arava ulangan joyidan ergashadi */
-    const lagging = Math.sin(wrap(p.a - this.trail));
+    if (rig.mount) this.trail += clamp(wrap(p.a - this.trail), dt * 6);
+    else { const lagging = Math.sin(wrap(p.a - this.trail));
     // Orqaga yurganda arava buklanib qolmasligi uchun ozgina yordam beriladi
     this.trail += (this.v >= 0 ? this.v : this.v * 0.3 + Math.abs(this.v) * 0.55) * lagging / rig.axle * dt;
-    const bend = wrap(p.a - this.trail); if (Math.abs(bend) > 1.15) this.trail = p.a - Math.sign(bend) * 1.15;
+    const bend = wrap(p.a - this.trail); if (Math.abs(bend) > 1.15) this.trail = p.a - Math.sign(bend) * 1.15; }
 
+    /* Qisilib qolsa (gaz bosilgan, lekin joyidan jilmayapti) bir necha soniya vosita to'siqqa ilinmaydi, tana esa ingichkaroq hisoblanadi */
+    let touch = false; this.free = Math.max(0, this.free - dt);
     /* To'qnashuv: traktor tanasi */
     for (const b of BODY) {
-      const h = env.hit(p.x + Math.sin(p.a) * b.z, p.z + Math.cos(p.a) * b.z, b.r + (b.z ? 0 : this.fat)); if (!h) continue;
+      const h = env.hit(p.x + Math.sin(p.a) * b.z, p.z + Math.cos(p.a) * b.z, b.r + (b.z ? 0 : this.fat) - (this.free ? 0.2 : 0)); if (!h) continue; touch = true;
       p.x += h.nx * h.depth; p.z += h.nz * h.depth;
       const S = Math.sin(p.a), C = Math.cos(p.a), vx = S * this.v + C * this.u, vz = C * this.v - S * this.u, vn = vx * h.nx + vz * h.nz;
       if (vn < 0) {
@@ -104,12 +110,15 @@ export class Vehicle {
     /* To'qnashuv: arava. Yonidan tegsa buriladi, orqasidan tegsa traktorni to'xtatadi */
     const T = this.trail, S = Math.sin(T), C = Math.cos(T);
     for (const b of rig.body) {
-      const hx = p.x - Math.sin(p.a) * HITCH, hz = p.z - Math.cos(p.a) * HITCH, h = env.hit(hx + S * b.z + C * b.x, hz + C * b.z - S * b.x, b.r, true); if (!h) continue;
+      const hx = p.x - Math.sin(p.a) * HITCH, hz = p.z - Math.cos(p.a) * HITCH, h = env.hit(hx + S * b.z + C * b.x, hz + C * b.z - S * b.x, b.r, true); if (!h) continue; touch = true; if (this.free) continue;
       const along = h.nx * S + h.nz * C, side = h.nx * C - h.nz * S;
-      this.trail += clamp(side * h.depth / Math.min(-1, b.z), 0.08);
+      const twist = clamp(side * h.depth / Math.min(-1, b.z), 0.08); if (rig.mount) { p.a += twist * 0.5; this.w *= 0.5; } this.trail += twist * (rig.mount ? 0.5 : 1);
       p.x += S * along * h.depth; p.z += C * along * h.depth;
       const vn = this.v * along; if (vn < -0.02) { this.bump(-vn * 0.7); this.v -= along * vn * 1.05; }
     }
+
+    if (touch && Math.abs(this.gas) > 0.5 && this.speed < 0.45) this.jam += dt; else this.jam = Math.max(0, this.jam - dt * 0.5);
+    if (this.jam > 1.4) { this.jam = 0; this.free = 4; }
 
     /* Dvigatel aylanishi va uzatmalar */
     const k = this.fast, gears = [0, 3.2 * k, 6.4 * k, 10 * k, 15 * k], sp = Math.abs(this.v); if (sp > gears[this.gear] * 0.97 && this.gear < 4) this.gear++; else if (this.gear > 1 && sp < gears[this.gear - 1] * 0.82) this.gear--;
@@ -119,7 +128,7 @@ export class Vehicle {
     this.settle(p, env);
     const spring = (x: number, vel: number, to: number, k: number, d: number): [number, number] => { vel += ((to - x) * k - vel * d) * dt; return [x + vel * dt, vel]; };
     [this.y, this.vy] = spring(this.y, this.vy, (this.ground() * 0.62 + (this.wheels[0] + this.wheels[1]) * 0.19) - Math.sin(this.slope()) * BASE * 0.38, 210, 17);
-    [this.pitch, this.vp] = spring(this.pitch, this.vp, this.slope() + clamp(this.ax * 0.011, 0.07), 120, 12);
+    [this.pitch, this.vp] = spring(this.pitch, this.vp, this.slope() + clamp(this.ax * 0.011, 0.07) + (rig.mount && !working ? 0.012 : 0), 120, 12);
     [this.roll, this.vr] = spring(this.roll, this.vr, this.lean() + clamp(this.v * this.w * 0.014, 0.09), 110, 10);
   }
   private bump(v: number) { if (v > 0.6) { this.bang = Math.max(this.bang, v); this.vp -= Math.sign(this.v) * Math.min(0.9, v * 0.12); this.vy += Math.min(0.8, v * 0.08); } }
@@ -144,4 +153,16 @@ export function stepBale(b: Roller, env: Env, dt: number, pushers: { x: number; 
   const x = b.x + b.vx * dt, z = b.z + b.vz * dt; if (env.allowed(x, z)) { b.x = x; b.z = z; } else b.vx = b.vz = 0;
   const h = env.hit(b.x, b.z, 0.8); if (h) { b.x += h.nx * h.depth; b.z += h.nz * h.depth; const vn = b.vx * h.nx + b.vz * h.nz; if (vn < 0) { b.vx -= h.nx * vn * 1.3; b.vz -= h.nz * vn * 1.3; } }
   return air || Math.abs(roll) + Math.abs(slip) > 0.01 || b.vy !== 0;
+}
+/** Presslar bir-birining ichiga kirib ketmaydi: turtilgani qo'shnisini ham suradi */
+export function partBales(all: Roller[], live: Roller[]): boolean {
+  let hit = false;
+  for (const a of live) for (const b of all) {
+    if (a === b || Math.abs(a.x - b.x) > 1.5 || Math.abs(a.z - b.z) > 1.5 || Math.abs((a.y ?? 0) - (b.y ?? 0)) > 1.2) continue;
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), over = 1.5 - d; if (over <= 0.005) continue;
+    const nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0, k = Math.min(over, 0.12) / 2, rel = ((a.vx ?? 0) - (b.vx ?? 0)) * nx + ((a.vz ?? 0) - (b.vz ?? 0)) * nz;
+    a.x -= nx * k; a.z -= nz * k; b.x += nx * k; b.z += nz * k; hit = true;
+    if (rel > 0) { const j = rel * 0.6; a.vx = (a.vx ?? 0) - nx * j; a.vz = (a.vz ?? 0) - nz * j; b.vx = (b.vx ?? 0) + nx * j; b.vz = (b.vz ?? 0) + nz * j; }
+  }
+  return hit;
 }
