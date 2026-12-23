@@ -1,8 +1,9 @@
 import { HALTS, LOOP, route } from '../src/bus';
 import { BAY, BAYS, ROAD, fromBay, inBay, onRoad } from '../src/map';
 import { describe, expect, it } from 'vitest';
-import { isYard, CROPS, FIELDS, STORAGE, RULES, type CropId, type ToolId } from '../src/config';
-import { before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, flowTime, grow, heavy, nature, newFarm, nextTask, pack, upgrade, work, type Farm, claimLand } from '../src/farm';
+import { cleanPlate, randomPlate, PARTS, PART_IDS } from '../src/tunes';
+import { isYard, CROPS, FIELDS, STORAGE, RULES, TRACTORS, type CropId, type ToolId } from '../src/config';
+import { buyPart, fitPart, hasPart, before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, flowTime, grow, heavy, nature, newFarm, nextTask, pack, upgrade, work, type Farm, claimLand } from '../src/farm';
 
 /** Yerni boshidan oxirigacha yo'l-yo'l qilib o'tadi */
 const sweep = (fm: Farm, k: number, tool: ToolId) => { fm.tool = tool; const d = FIELDS[k], before = fm.bales.length; for (let z = d.z + 3; z < d.z + d.h + 2; z += 6) for (let x = d.x - 1; x <= d.x + d.w + 1; x += 0.4) work(fm, x, z, Math.PI / 2, 3.5); return fm.bales.length - before; };
@@ -183,4 +184,15 @@ describe("sug'orish", () => {
   });
   it("suv oqib turganda o'yin yopilsa ham suv yo'qolmaydi", () => { const { fm, k } = ready(); pour(fm, k, 'classic'); const b = upgrade(JSON.parse(JSON.stringify(pack(fm)))); expect(b.wet[k]).toBeGreaterThan(0.7); expect(b.fields[k].flow).toBe(0); });
   it("avto sug'orish tomorqani o'zi tomchilatadi", () => { const { fm } = ready(), k = FIELDS.findIndex(d => d.crop === 'sabzi'); fm.fields[k].own = true; fm.fields[k].s.fill(2); fm.fields[k].g.fill(0.2); fm.wet.fill(0.6); fm.wet[k] = 0.1; expect(thirsty(fm)).toBe(-1); fm.up.push('auto'); expect(thirsty(fm)).toBe(k); });
+});
+describe('tuning', () => {
+  it("har traktorning o'z tuningi bor, sotib olingani qoladi, zavod varianti bepul", () => {
+    const fm = newFarm(); fm.coins = 1000; expect(fm.tune.length).toBe(TRACTORS.length); expect(fm.plates.length).toBe(TRACTORS.length);
+    for (const p of PART_IDS) for (let o = 0; o < PARTS[p].opts.length; o++) { fm.coins = 1000; if (!hasPart(fm, p, o)) { expect(buyPart(fm, p, o)).toBe(true); expect(fm.coins).toBeLessThan(1000); } expect(hasPart(fm, p, o)).toBe(true); }
+    fitPart(fm, 'tint', 2); expect(fm.tune[fm.tractor].tint).toBe(2); expect(fm.tune[(fm.tractor + 1) % TRACTORS.length].tint ?? 0).toBe(0);
+    const b = upgrade(JSON.parse(JSON.stringify(pack(fm)))); expect(b.tune).toEqual(fm.tune); expect(b.plates).toEqual(fm.plates); expect(b.mods).toEqual(fm.mods);
+  });
+  it("tanga yetmasa sotilmaydi", () => { const fm = newFarm(); fm.coins = 1; expect(buyPart(fm, 'lamp', 4)).toBe(false); expect(fm.coins).toBe(1); expect(hasPart(fm, 'lamp', 4)).toBe(false); });
+  it("tuningi yo'q eski saqlangan o'yin ochiladi", () => { const old = JSON.parse(JSON.stringify(pack(newFarm()))); delete old.tune; delete old.plates; delete old.mods; const b = upgrade(old); expect(b.tune.length).toBe(TRACTORS.length); expect(b.plates.every(p => /\d/.test(p.text))).toBe(true); });
+  it("nomer faqat harf va raqamdan iborat, 10 belgidan oshmaydi", () => { expect(cleanPlate("01 a 777<b>aa zz")).toBe('01 A 777BA'); for (let i = 0; i < 60; i++) { const p = randomPlate(); expect(cleanPlate(p)).toBe(p); } });
 });
