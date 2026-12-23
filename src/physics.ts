@@ -31,12 +31,13 @@ export class Vehicle {
   /** slick — yomg'irda yo'l sirpanchiq: tishlashish shuncha ulushga kamayadi */
   tune = 1; power = 1; fast = 1; agile = 1; hold = 1; slick = 0; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
    spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
-  private ease = 99; private rest = 0; private was = 0; private side = 1; private peak = 0; /** Vosita tuproqqa qanchalik botgani: 0…1. Yuk birdaniga emas, asta tushadi */ bite = 0;   // ishlash tezligidan chiqish, orqaga yurishdan oldingi tanaffus
+  private ease = 99; private rest = 0; private was = 0; private side = 1; private peak = 0; private near = 0; private ghost = true; private tool: unknown = null;   // vosita yangi ulangan joyida devorga tegib tursa, undan chiqib olguncha ilinmaydi
+  /** Vosita tuproqqa qanchalik botgani: 0…1. Yuk birdaniga emas, asta tushadi */ bite = 0;   // ishlash tezligidan chiqish, orqaga yurishdan oldingi tanaffus
   jam = 0; free = 0;             // qisilib qolish vaqti va undan chiqarib yuborish muddati
   wheels = [0, 0, 0, 0];          // g'ildirak ostidagi yer: old chap/o'ng, orqa chap/o'ng
 
   place(p: Pose, env: Env) {
-    this.v = this.u = this.w = this.vy = this.vp = this.vr = this.gas = this.ax = this.rest = this.bite = 0; this.ease = 99; this.trail = p.a; this.settle(p, env); this.y = this.ground(); 
+    this.v = this.u = this.w = this.vy = this.vp = this.vr = this.gas = this.ax = this.rest = this.bite = 0; this.ghost = true; this.ease = 99; this.trail = p.a; this.settle(p, env); this.y = this.ground(); 
     this.pitch = this.slope(); this.roll = this.lean();
   }
   private settle(p: Pose, env: Env) {
@@ -134,16 +135,19 @@ export class Vehicle {
       }
     }
     /* To'qnashuv: arava. Yonidan tegsa buriladi, orqasidan tegsa traktorni to'xtatadi */
+    if (rig.body !== this.tool) { this.tool = rig.body; this.ghost = true; } let clear = true;
     const T = this.trail, S = Math.sin(T), C = Math.cos(T);
     for (const b of rig.body) {
-      const hx = p.x - Math.sin(p.a) * HITCH, hz = p.z - Math.cos(p.a) * HITCH, h = env.hit(hx + S * b.z + C * b.x, hz + C * b.z - S * b.x, b.r, true); if (!h) continue; touch = true; if (this.free) continue;
+      const hx = p.x - Math.sin(p.a) * HITCH, hz = p.z - Math.cos(p.a) * HITCH, h = env.hit(hx + S * b.z + C * b.x, hz + C * b.z - S * b.x, b.r, true); if (!h) continue; clear = false; if (this.ghost) continue; touch = true; if (this.free) continue;
       const along = h.nx * S + h.nz * C, side = h.nx * C - h.nz * S;
-      const far = Math.max(1, Math.hypot(b.x, b.z)), lim = (this.speed + Math.abs(this.w) * far) * dt * 1.6 + (this.gas ? 0.006 : 0), twist = clamp(side * h.depth / (b.z > 0 ? Math.max(1, b.z) : Math.min(-1, b.z)), Math.min(0.08, lim / far)); if (rig.mount) { p.a += twist * 0.5; this.w *= 0.5; } this.trail += twist * (rig.mount ? 0.5 : 1);
+      const far = Math.max(1, Math.hypot(b.x, b.z)), lim = (this.speed + Math.abs(this.w) * far) * dt * 1.6 + (this.gas ? 0.006 : 0), twist = clamp(side * h.depth / (b.z > 0 ? Math.max(1, b.z) : Math.min(-1, b.z)), Math.min(0.08, lim / far)) + (this.gas && this.speed < 0.6 && Math.abs(side) > 0.12 ? Math.sign(side * (b.z || 1)) * dt * 0.3 : 0);   // tirgakka ilingan vosita gaz bosilsa sekin burilib, yonidan o'tib ketadi
+      if (rig.mount) { p.a += twist * 0.5; this.w *= 0.5; } this.trail += twist * (rig.mount ? 0.5 : 1);
       const push = along * Math.min(h.depth, 0.07, lim); p.x += S * push; p.z += C * push;   // chuqur botib qolgan vosita traktorni bir sakrashda panjara ustidan oshirib yubormasin
       const vn = this.v * along; if (vn < -0.02) { this.bump(-vn * 0.7); this.v -= along * vn * 1.05; }
     }
 
-    if (touch && Math.abs(this.gas) > 0.5 && this.speed < 0.45) this.jam += dt; else this.jam = Math.max(0, this.jam - dt * 0.5);
+    if (clear) this.ghost = false;
+    this.near = touch ? 0.35 : Math.max(0, this.near - dt); if (this.near && Math.abs(this.gas) > 0.5 && this.speed < 0.45) this.jam += dt; else this.jam = Math.max(0, this.jam - dt * 0.5);
     if (this.jam > 1.4) { this.jam = 0; this.free = 4; for (const b of BODY) { const x = p.x + Math.sin(p.a) * b.z, z = p.z + Math.cos(p.a) * b.z, h = env.hit(x, z, b.r); if (h) { const dot = (-h.nz * Math.sin(p.a) + h.nx * Math.cos(p.a)) * this.gas; this.side = dot < -0.02 ? -1 : 1; break; } } }
 
     /* Dvigatel aylanishi va uzatmalar */

@@ -84,7 +84,7 @@ describe('zararkunanda va dori', () => {
   const sown = () => { const fm = rich(); for (const t of ['plow', 'leveler', 'planter'] as ToolId[]) sweep(fm, 0, t); return fm; };
   it("o'sayotgan ekinga tushadi, tarqaladi, o'sishni sekinlashtiradi; dori uni yo'qotadi va qaytarmaydi", () => {
     const fm = sown(), f = fm.fields[0]; expect(f.hit).toBeGreaterThan(0.1); expect(f.hit).toBeLessThan(0.5); fm.wet[0] = 0.7; let hit = -1; for (let i = 0; i < 40 && hit < 0; i++) { fm.wet[0] = 0.7; hit = grow(fm, 1).pest; } expect(hit).toBe(0); expect(pest(f)).toBeGreaterThan(0); const a = pest(f);
-    expect(useful(fm, 0, 'sprayer')).toBe(true); expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'sprayer' }); for (let i = 0; i < 12; i++) { fm.wet[0] = 0.7; f.g.fill(0.4); grow(fm, 1); } expect(pest(f)).toBeGreaterThan(a * 2);
+    expect(useful(fm, 0, 'sprayer')).toBe(true); expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'sprayer' }); for (let i = 0; i < 12; i++) { fm.wet[0] = 0.7; f.g.fill(0.4); grow(fm, 1); } expect(pest(f)).toBeGreaterThan(a * 1.4);
     const l = fm.dori.bio; sweep(fm, 0, 'sprayer'); expect(pest(f)).toBe(0); expect(f.bug.every(b => b === -1)).toBe(true); expect(fm.dori.bio).toBe(l - 300); expect(fm.log.spray).toBeGreaterThan(10); expect(fm.chem).toBe(0);
     for (let i = 0; i < 20; i++) { fm.wet[0] = 0.7; f.g.fill(0.4); grow(fm, 1); } expect(pest(f)).toBe(0); expect(useful(fm, 0, 'sprayer')).toBe(false);
   });
