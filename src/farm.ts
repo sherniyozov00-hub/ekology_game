@@ -130,7 +130,7 @@ export function work(fm: Farm, x: number, z: number, a: number, half: number): D
       if (n < def.per) continue;
       log.bales++; log.q += yieldOf(f); log.qn++;
       if (crop === 'nihol') { fm.saplings++; out.sapling = true; continue; }
-      const box = def.by !== 'baler', back = box ? 1.9 : 2.6;
+      const box = def.by !== 'baler', back = box ? 1.9 : 1.5;
       out.bale = { x: x - fx * back, z: z - fz * back, rot: a, c: crop, y: box ? 0.35 : 0.55, vx: box ? 0 : -fx * 1.6, vz: box ? 0 : -fz * 1.6, box }; fm.bales.push(out.bale);
     }
   }
@@ -146,6 +146,11 @@ export type Mode = 'classic' | 'drip';
 export function buySeed(fm: Farm, c: CropId): boolean { const p = CROPS[c].seed; if (fm.coins < p) return false; fm.coins -= p; fm.seeds[c] = (fm.seeds[c] ?? 0) + RULES.seedPack; return true; }
 export function buyWater(fm: Farm): boolean { if (fm.coins < RULES.waterPrice || fm.water >= waterMax(fm) - 1) return false; fm.coins -= RULES.waterPrice; fm.water = Math.min(waterMax(fm), fm.water + RULES.waterPack); return true; }
 export function buyDori(fm: Farm, d: Dori): boolean { const p = d === 'bio' ? RULES.bioPrice : RULES.chemPrice; if (fm.coins < p || fm.dori[d] > RULES.sprayPack * 3) return false; fm.coins -= p; fm.dori[d] += RULES.sprayPack; return true; }
+/** Tuproq qanchalik qattiq tortadi. Qurib qotgan yer og'ir, juda ho'l yer yopishqoq, oldin haydalgani yengil: eng yaxshisi — nami yetarli yer */
+export function heavy(fm: Farm, x: number, z: number): number {
+  const k = fieldAt(x, z), f = k >= 0 ? fm.fields[k] : null; if (!f?.own) return 1.12; const s = f.s[cellAt(k, x, z)], w = fm.wet[k], damp = w < 0.45 ? 1 + (0.45 - w) * 0.55 : 1 + (w - 0.45) * 0.75;
+  return damp * (fm.tool === 'plow' ? (s === 3 ? 0.62 : s === 4 || s === 1 ? 0.78 : 1) : 1);
+}
 /** O'rgich idishidagi don sotiladi, tangasini qaytaradi */
 export function sellDon(fm: Farm): number { const n = Math.floor(fm.don / RULES.donPrice); if (n < 1) return 0; fm.don = 0; fm.coins += n; return n; }
 /** Go'ng (otxonadan, bepul) yoki sotib olingan o'g'it tuproq kuchini qaytaradi */

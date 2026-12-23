@@ -31,11 +31,12 @@ export class Vehicle {
   /** slick — yomg'irda yo'l sirpanchiq: tishlashish shuncha ulushga kamayadi */
   tune = 1; power = 1; fast = 1; agile = 1; hold = 1; slick = 0; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
    spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
+  private ease = 99; private rest = 0; private was = 0; private side = 1; private peak = 0; /** Vosita tuproqqa qanchalik botgani: 0…1. Yuk birdaniga emas, asta tushadi */ bite = 0;   // ishlash tezligidan chiqish, orqaga yurishdan oldingi tanaffus
   jam = 0; free = 0;             // qisilib qolish vaqti va undan chiqarib yuborish muddati
   wheels = [0, 0, 0, 0];          // g'ildirak ostidagi yer: old chap/o'ng, orqa chap/o'ng
 
   place(p: Pose, env: Env) {
-    this.v = this.u = this.w = this.vy = this.vp = this.vr = 0; this.trail = p.a; this.settle(p, env); this.y = this.ground(); 
+    this.v = this.u = this.w = this.vy = this.vp = this.vr = this.gas = this.ax = this.rest = this.bite = 0; this.ease = 99; this.trail = p.a; this.settle(p, env); this.y = this.ground(); 
     this.pitch = this.slope(); this.roll = this.lean();
   }
   private settle(p: Pose, env: Env) {
@@ -62,14 +63,17 @@ export class Vehicle {
     const lock = 0.78 * (working ? (rig.mount ? 0.62 : 0.8) : 1) * Math.min(1.1, this.agile) / (1 + Math.max(0, Math.abs(this.v) - 2) * 0.11), want = turn * lock;
     this.steer += clamp(want - this.steer, dt * this.agile * (turn === 0 || Math.sign(want) !== Math.sign(this.steer) ? 2.6 : 1.5));
 
+    this.bite += clamp((working ? 1 : 0) - this.bite, dt * 1.5); const tug = rig.drag * this.bite * (1 + 0.09 * Math.sin(p.x * 1.9 + p.z * 0.7) + 0.07 * Math.sin(p.z * 2.3 - p.x * 0.4));   // tuproq har joyda har xil qattiq
     /* Bo'ylama kuchlar: dvigatel, tormoz, qarshilik, qiyalik */
-    const dir = Math.sign(this.v) || Math.sign(this.gas), braking = this.gas * this.v < -0.05, top = Math.min(this.cap, this.gas < 0 ? 4.2 : g.top);
+    const dir = Math.sign(this.v) || Math.sign(this.gas), braking = this.gas * this.v < -0.05, top = Math.min(this.ease, this.gas < 0 ? 4.2 : g.top);
+    // Daladan chiqib vosita ko'tarilganda traktor otilib ketmaydi: tezlik chegarasi asta ko'tariladi
+    if (this.cap < this.ease) this.ease = this.cap < 50 ? Math.max(this.cap, Math.min(this.ease, Math.abs(this.v) + 0.4)) : this.cap; else this.ease = this.ease > 30 ? 99 : Math.min(this.cap, Math.max(this.ease, Math.min(this.ease + dt * 1.7, Math.abs(this.v) + 1.6)));
     const grip = g.grip * m * G * 0.72;
     let f = 0;
     if (braking) f = -Math.sign(this.v) * Math.min(grip, m * 6.5) * Math.abs(this.gas);
-    else if (this.gas) { const lim = Math.max(0, Math.min(1, (top - Math.abs(this.v)) / 1.2)); f = this.gas * Math.min(POWER * this.tune * this.power / Math.max(2.4, Math.abs(this.v)), grip) * lim; }
+    else if (this.gas) { const lim = Math.max(0, Math.min(1, (top - Math.abs(this.v)) / 1.2)); f = this.gas * Math.min(POWER * this.tune * this.power / Math.max(2.4, Math.abs(this.v)), grip, m * 2.9 * Math.sqrt(this.power) + tug) * lim; }
     this.spin = !braking && this.gas ? Math.max(0, Math.abs(f) / grip - 0.72) * (kind === 'road' ? 0.6 : 2.4) : 0;   // g'ildirak joyida aylanib ketishi
-    let res = m * G * g.roll + 1.1 * this.v * this.v * 4 + (working ? rig.drag : 0);
+    let res = m * G * g.roll + 1.1 * this.v * this.v * 4 + tug;
     if (!this.gas) res += m * 1.15;                                    // gaz qo'yib yuborilsa dvigatel sekinlatadi
     if (Math.abs(this.v) > top) res += m * 2.2;
     let hill = -m * G * Math.sin(clamp(this.slope(), 0.7));
@@ -79,7 +83,12 @@ export class Vehicle {
     const before = this.v;
     this.v += drive / m * dt;
     if (Math.abs(this.v) <= stop && Math.abs(drive) <= res) this.v = 0; else this.v -= Math.sign(this.v || dir) * Math.min(stop, Math.abs(this.v));
-    if (braking && Math.sign(this.v) !== Math.sign(before)) this.v = 0;
+    this.peak = before * this.gas < 0 ? Math.max(this.peak, Math.abs(before)) : 0;
+    if (this.peak && Math.sign(this.v) !== Math.sign(before)) { this.v = 0; if (this.peak > 0.9) { this.rest = this.gas < 0 ? 0.55 : 0.2; this.was = Math.sign(this.gas); } this.peak = 0; }
+    // Tormoz bosib to'xtagach, darrov orqaga ketib qolmaydi: bir lahza turadi. Pedal qo'yib yuborilsa, kutish bekor bo'ladi
+    if (this.rest > 0) { if (Math.sign(this.gas) === this.was) { this.rest -= dt; this.v = 0; } else this.rest = 0; }
+    // Gaz bosilmaganda qo'l tormozi ushlab turadi: traktor qiyalikda ham o'zidan o'zi yurib ketmaydi
+    if (!this.gas && Math.abs(this.v) < 0.3 && Math.abs(hill) < g.grip * m * G) this.v = 0;
     this.ax += ((this.v - before) / dt - this.ax) * Math.min(1, dt * 9);
 
     /* Burilish: tishlashish yetmasa, traktor tashqariga sirpanadi */
@@ -110,9 +119,13 @@ export class Vehicle {
     /* Qisilib qolsa (gaz bosilgan, lekin joyidan jilmayapti) bir necha soniya vosita to'siqqa ilinmaydi, tana esa ingichkaroq hisoblanadi */
     let touch = false; this.free = Math.max(0, this.free - dt);
     /* To'qnashuv: traktor tanasi */
+    // Chiqarib yuborish faqat o'z tezligicha: turgan traktor ustiga devor yoki vosita paydo bo'lsa ham, u otilib ketmaydi
+    const give = this.speed * dt * 1.6 + (this.gas ? 0.009 : 0);
     for (const b of BODY) {
       const h = env.hit(p.x + Math.sin(p.a) * b.z, p.z + Math.cos(p.a) * b.z, b.r + (b.z ? 0 : this.fat) - (this.free ? 0.2 : 0)); if (!h) continue; touch = true;
-      p.x += h.nx * h.depth; p.z += h.nz * h.depth;
+      const out = Math.min(h.depth, give); p.x += h.nx * out; p.z += h.nz * out;
+      // Ustunga tiralib qolgan traktor gaz bosib turilsa, asta yonlab chiqib ketadi
+      if (this.free && this.gas) { p.x -= h.nz * this.side * dt * 0.55; p.z += h.nx * this.side * dt * 0.55; }
       const S = Math.sin(p.a), C = Math.cos(p.a), vx = S * this.v + C * this.u, vz = C * this.v - S * this.u, vn = vx * h.nx + vz * h.nz;
       if (vn < 0) {
         const ix = vx - h.nx * vn * 1.12, iz = vz - h.nz * vn * 1.12; this.bump(-vn);
@@ -125,23 +138,23 @@ export class Vehicle {
     for (const b of rig.body) {
       const hx = p.x - Math.sin(p.a) * HITCH, hz = p.z - Math.cos(p.a) * HITCH, h = env.hit(hx + S * b.z + C * b.x, hz + C * b.z - S * b.x, b.r, true); if (!h) continue; touch = true; if (this.free) continue;
       const along = h.nx * S + h.nz * C, side = h.nx * C - h.nz * S;
-      const twist = clamp(side * h.depth / (b.z > 0 ? Math.max(1, b.z) : Math.min(-1, b.z)), 0.08); if (rig.mount) { p.a += twist * 0.5; this.w *= 0.5; } this.trail += twist * (rig.mount ? 0.5 : 1);
-      const push = along * Math.min(h.depth, 0.07); p.x += S * push; p.z += C * push;   // chuqur botib qolgan vosita traktorni bir sakrashda panjara ustidan oshirib yubormasin
+      const far = Math.max(1, Math.hypot(b.x, b.z)), lim = (this.speed + Math.abs(this.w) * far) * dt * 1.6 + (this.gas ? 0.006 : 0), twist = clamp(side * h.depth / (b.z > 0 ? Math.max(1, b.z) : Math.min(-1, b.z)), Math.min(0.08, lim / far)); if (rig.mount) { p.a += twist * 0.5; this.w *= 0.5; } this.trail += twist * (rig.mount ? 0.5 : 1);
+      const push = along * Math.min(h.depth, 0.07, lim); p.x += S * push; p.z += C * push;   // chuqur botib qolgan vosita traktorni bir sakrashda panjara ustidan oshirib yubormasin
       const vn = this.v * along; if (vn < -0.02) { this.bump(-vn * 0.7); this.v -= along * vn * 1.05; }
     }
 
     if (touch && Math.abs(this.gas) > 0.5 && this.speed < 0.45) this.jam += dt; else this.jam = Math.max(0, this.jam - dt * 0.5);
-    if (this.jam > 1.4) { this.jam = 0; this.free = 4; }
+    if (this.jam > 1.4) { this.jam = 0; this.free = 4; for (const b of BODY) { const x = p.x + Math.sin(p.a) * b.z, z = p.z + Math.cos(p.a) * b.z, h = env.hit(x, z, b.r); if (h) { const dot = (-h.nz * Math.sin(p.a) + h.nx * Math.cos(p.a)) * this.gas; this.side = dot < -0.02 ? -1 : 1; break; } } }
 
     /* Dvigatel aylanishi va uzatmalar */
     const k = this.fast, gears = [0, 3.2 * k, 6.4 * k, 10 * k, 15 * k], sp = Math.abs(this.v); if (sp > gears[this.gear] * 0.97 && this.gear < 4) this.gear++; else if (this.gear > 1 && sp < gears[this.gear - 1] * 0.82) this.gear--;
-    const r = Math.max(0.12 + Math.abs(this.gas) * 0.12, sp / gears[this.gear]) + this.spin * 0.12 + (working ? 0.1 : 0); this.rpm += (Math.min(1.1, r) - this.rpm) * Math.min(1, dt * 7);
+    const r = Math.max(0.12 + Math.abs(this.gas) * 0.12, sp / gears[this.gear]) + this.spin * 0.12 + Math.min(0.16, tug / 1.1e5); this.rpm += (Math.min(1.1, r) - this.rpm) * Math.min(1, dt * 7);
 
     /* Osma: gavda prujinada tebranadi, tormozda burnini egadi, burilishda yonboshlaydi */
     this.settle(p, env);
     const spring = (x: number, vel: number, to: number, k: number, d: number): [number, number] => { vel += ((to - x) * k - vel * d) * dt; return [x + vel * dt, vel]; };
     [this.y, this.vy] = spring(this.y, this.vy, (this.ground() * 0.62 + (this.wheels[0] + this.wheels[1]) * 0.19) - Math.sin(this.slope()) * BASE * 0.38, 210, 17);
-    [this.pitch, this.vp] = spring(this.pitch, this.vp, this.slope() + clamp(this.ax * 0.011, 0.07) + (rig.mount && !working ? 0.012 : 0), 120, 12);
+    [this.pitch, this.vp] = spring(this.pitch, this.vp, this.slope() + clamp(this.ax * 0.011, 0.07) + (rig.mount && !working ? 0.012 : 0) + Math.min(0.022, tug / 9e5) * Math.min(1, Math.abs(this.v)), 120, 12);
     [this.roll, this.vr] = spring(this.roll, this.vr, this.lean() + clamp(this.v * this.w * 0.014, 0.09), 110, 10);
   }
   private bump(v: number) { if (v > 0.6) { this.bang = Math.max(this.bang, v); this.vp -= Math.sign(this.v) * Math.min(0.9, v * 0.12); this.vy += Math.min(0.8, v * 0.08); } }
@@ -150,12 +163,12 @@ export class Vehicle {
 /* ---------- Dumaloq press o'qiga ko'ndalang dumalaydi, yashik (box) faqat sirpanadi ---------- */
 export interface Roller { x: number; z: number; rot: number; y?: number; vy?: number; vx?: number; vz?: number; turn?: number; box?: boolean }
 export const BALE_R = 0.75;
-export function stepBale(b: Roller, env: Env, dt: number, pushers: { x: number; z: number; r: number; vx: number; vz: number }[]): boolean {
+export function stepBale(b: Roller, env: Env, dt: number, pushers: { x: number; z: number; r: number; vx: number; vz: number; load?: number }[]): boolean {
   b.vx ??= 0; b.vz ??= 0; b.vy ??= 0; b.turn ??= 0; b.y ??= env.height(b.x, b.z);
   for (const p of pushers) {
     const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 0.01, over = p.r + 0.8 - d; if (over <= 0) continue;
     const nx = dx / d, nz = dz / d, rel = (p.vx - b.vx) * nx + (p.vz - b.vz) * nz;
-    b.x += nx * over; b.z += nz * over; if (rel > 0) { b.vx += nx * rel * 1.15; b.vz += nz * rel * 1.15; }
+    b.x += nx * over; b.z += nz * over; if (rel > 0) { b.vx += nx * rel * 1.15; b.vz += nz * rel * 1.15; p.load = (p.load ?? 0) + rel * (b.box ? 180 : 340); }
   }
   const g = env.height(b.x, b.z), fx = Math.sin(b.rot), fz = Math.cos(b.rot);
   let roll = b.vx * fx + b.vz * fz, slip = b.vx * fz - b.vz * fx;

@@ -3,7 +3,7 @@ import './fast';
 import './style.css';
 import * as THREE from 'three';
 import { SEEDS, type CropId, type FieldCrop, START, HALL, PENS, CROPS, FIELDS, GARAGE, MARKET, PAINTS, RULES, STORAGE, TOOLS, TRACTORS, VALLEY, riverX, type Beast, type ToolId, BARN, atStore } from './config';
-import { cellAt, claimLand, fieldAt, grow, halfOf, thirsty, info, rainOn, isBig, giveFeed, loadMax, nature, pour, waterCost, waterMax, buyWater, buySeed, enrich, needsWater, yieldOf, prize, claim, newFarm, newLog, nextTask, pack, upgrade, work, worth, type Farm, type Task, type Mode, before, buyDori, pest, sellDon, useful, type Dori } from './farm';
+import { cellAt, claimLand, fieldAt, grow, halfOf, heavy, thirsty, info, rainOn, isBig, giveFeed, loadMax, nature, pour, waterCost, waterMax, buyWater, buySeed, enrich, needsWater, yieldOf, prize, claim, newFarm, newLog, nextTask, pack, upgrade, work, worth, type Farm, type Task, type Mode, before, buyDori, pest, sellDon, useful, type Dori } from './farm';
 import { garageBox, inGarage, roofed } from './garage';
 import { jetsOf } from './irrigation';
 import { Weather } from './weather';
@@ -129,11 +129,13 @@ async function start() {
   let sunk = false;   // vosita richag bilan yerga tushirilganmi
   /** Ayvondagi joyi: [bo'lma, o'ngga siljish, orqa devordan masofa]. Vosita turgan bo'lma to'siq, u ulangan bo'lsa bo'lma bo'sh: traktor kirib to'xtaydi */
   const BAYS_AT: [ToolId, number, number, number][] = [['plow', 0, 0, 7.6], ['harrow', 1, 0, 5], ['planter', 2, 0, 5.6], ['baler', 3, 0, 5.6], ['digger', 4, 0, 7.4], ['leveler', 5, 0, 9.4], ['mower', 6, 0, 3.4], ['sprayer', 7, -1.5, 3.6], ['picker', 7, 1.55, 7]], blocks = new Map<ToolId, Wall>();
-  const showParked = () => BAYS_AT.forEach(([id, bay, dx, dz]) => {
+  /** Traktor hali o'sha joyda turgan bo'lsa, vosita uning ustiga qo'yilmaydi: traktor chiqib ketgach joyiga tushadi */
+  let bayWait = 0; const onTop = (b: THREE.Box3) => [[0, 1.5], [1.6, 1.3], [3, 1.3], [-3, 1.6], [-5, 1.5]].some(([k, r]) => { const x = fm.x + Math.sin(fm.a) * k, z = fm.z + Math.cos(fm.a) * k; return x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r; });
+  const showParked = () => { bayWait = 0; BAYS_AT.forEach(([id, bay, dx, dz]) => {
     let o = parked.get(id); if (!o) { o = new THREE.Group(); o.add(...tractor.tools[id].v.map((v, big) => { const c = v.clone(true); c.visible = true; c.traverse(k => { if (k.scale.x < 1) k.scale.x = 0.72; }); const g = fused(c); if (id === 'mower') g.scale.x = big ? 0.58 : 0.8; return g; })); const [x, z] = world.garage.slot(bay); o.position.set(x + dx, 0.08, z + dz); scene.add(o); parked.set(id, o); }
     o.children.forEach((c, j) => { c.visible = (j === 1) === isBig(fm, id); }); o.visible = id !== fm.tool; o.updateMatrixWorld(true);
-    const w = blocks.get(id) ?? addWall(1e5, 1e5, 1, 1, 0, true), b = new THREE.Box3().setFromObject(o.children[isBig(fm, id) ? 1 : 0]); blocks.set(id, w); setWall(w, o.visible ? b : null);
-  });
+    const w = blocks.get(id) ?? addWall(1e5, 1e5, 1, 1, 0, true), b = new THREE.Box3().setFromObject(o.children[isBig(fm, id) ? 1 : 0]); if (o.visible && onTop(b)) { o.visible = false; bayWait = 0.4; } blocks.set(id, w); setWall(w, o.visible ? b : null);
+  }); };
   /** To'siqni quti bo'yicha qo'yadi yoki olib tashlaydi */
   function setWall(w: Wall, b: THREE.Box3 | null) { if (!b) { w.x = 1e5; return; } w.x = (b.min.x + b.max.x) / 2; w.z = (b.min.z + b.max.z) / 2; w.w = (b.max.x - b.min.x) / 2 - 0.1; w.d = (b.max.z - b.min.z) / 2 - 0.1; w.R = Math.hypot(w.w, w.d); }
   const racks = world.yard.racks, herds = { sheep: new Herd(scene, 'sheep', racks.sheep), horse: new Herd(scene, 'horse', racks.horse) }, hayPile = new Goods(scene, goods, world.yard.hay.at.length); world.yard.fill(hayPile);
@@ -154,7 +156,7 @@ async function start() {
   lamp.position.set(0, 2.5, 2.2); lamp.target.position.set(0, -0.2, 17); tractor.root.add(lamp, lamp.target); await stage(72);
   await drawn; const forest = new Forest(scene, scene.fog as THREE.Fog, sides); forest.set(world.spots); const farShade = new FarShade(renderer, solids, sun => forest.casters(sun), () => forest.tops(), phone ? 2048 : 3072);
   const wild = (x: number, z: number) => !onRoad(x, z, 1.7) && !onWalk(x, z, 0.4) && !onDirt(x, z, 0.4) && !inField(x, z, 0.6) && !roofed(x, z, 0.6) && !(x < -112 && x > -152 && z < -10 && z > -48) && !(x > -112 && x < -88 && z < -36 && z > -49) && groundY(x, z) > -0.5 && groundY(x, z) < 9 && !onBridge(x, z) && !nearWater(x, z, 0.5) && !hitAt(x, z, 0.12), patch = (x: number, z: number, o: number) => Math.sin(x / 19 + o) + Math.sin(z / 23 + o * 2) + Math.sin((x + z) / 41) > 0.75;
-  const furrow = new Furrow(scene, groundY, (x, z) => surfaceAt(x, z) === 'grass' && !hitAt(x, z, 0.1)), wildest = (x: number, z: number) => wild(x, z) && !furrow.has(x, z), SOD: Partial<Record<ToolId, 'plow' | 'till' | 'flat'>> = { plow: 'plow', harrow: 'till', leveler: 'flat' };
+  const furrow = new Furrow(scene, groundY, (x, z) => surfaceAt(x, z) === 'grass' && !hitAt(x, z, 0.1)), wildest = (x: number, z: number) => wild(x, z) && !furrow.has(x, z), SOD: Partial<Record<ToolId, 'plow' | 'till' | 'flat' | 'mown'>> = { plow: 'plow', harrow: 'till', leveler: 'flat', mower: 'mown' };
   const turfs = [new Grass(scene, groundY, wildest), new Grass(scene, groundY, (x, z) => wildest(x, z) && patch(x, z, 0), ['#d8301f', '#e2452b', '#c9281c']), new Grass(scene, groundY, (x, z) => wildest(x, z) && patch(x, z, 2.4), ['#f4f1e6', '#f2c62e', '#8f6bd1', '#f4f1e6'])], grass = { update: (x: number, z: number) => { for (const g of turfs) g.update(x, z); }, thin: () => { for (const g of turfs) g.thin(); } };
   const dust = new Dust(scene), car = tractor.phys;
   const env: Env = { height: rideY, surface: surfaceAt, hit: hitAt, allowed: allowedAt };
@@ -497,6 +499,7 @@ async function start() {
       else if (id === 'plow') { const b = bodies(isBig(fm, id)), q = b[Math.floor(R() * b.length)]; fall(q.x - 0.15, 0.22, q.z, -0.8 - R() * v * 0.22, 0.7 + R() * 1.3, -0.3 + J(0.6), SOIL[Math.floor(R() * 3)]); }
       else if (id === 'leveler') { const u = J(half * 2); if (R() < 0.6) fall(u, 0.35, -4.3, J(0.4), 0.25, 1.1, SOIL[Math.floor(R() * 3)]); else fall((R() < 0.5 ? -1 : 1) * half, 0.2, -4.7, J(0.6), 0.5, -0.4, SOIL[1]); }
       else if (id === 'sprayer') { const x = J(half * 2), n = Math.round(x * 2) / 2; fall(n + J(0.25), 0.72, -2.45 + J(0.2), J(0.7), -1.6 - R(), -0.5, R() < 0.5 ? 0xe4f6ff : fm.kind === 'bio' ? 0xcdf0b4 : 0xffd9c4); if (R() < 0.42) { from.set(n, 0.6, -2.7).applyMatrix4(pivot.matrixWorld); dust.puff(from.x, from.y, from.z, MIST, 0.9, -0.15, 0.95, 0.42); } }
+      else if (id === 'mower' && turf) fall(J(half * 1.9), 0.3 + R() * 0.5, 6.9, J(1.6), 1 + R() * 1.4, -1 - R() * 1.2, R() < 0.5 ? 0x8fb552 : 0x6f9a3e);
       else if (id === 'mower') { const c = fm.fields[fieldAt(...tractor.toolPos(fm), 1)]?.c[0], q = R(); if (q < 0.65) fall(J(half * 1.9), 0.6 + R() * 0.9, 6.9, J(1.6), 1.2 + R() * 1.6, -1.2 - R() * 1.4, R() < 0.5 ? 0xe9cf82 : c === 'beda' ? 0x9cc05a : 0xc9a95a); else fall(J(1.4), 0.7, -2.3, J(0.6), 0.5, -1.2, 0xe2c677); }
       else if (id === 'harrow') fall(J(half * 2), 0.16, ax + J(1.4), J(0.8), 0.5 + R() * 1, -0.5, SOIL[Math.floor(R() * 2)]); else if (id === 'baler') fall(J(half * 1.6), 0.4, -1.3, J(0.5), 0.9 + R(), -0.8 - R(), R() < 0.5 ? 0xe6cf86 : 0xb9c766); else { const u = R(); fall(J(1.5), 0.95 + u * 1.25, -2 - u * 2.5, J(0.2), 0.7, -1.3, R() < 0.6 ? CROPS[fm.fields[fieldAt(fm.x, fm.z, 6)]?.c[0] ?? 'sabzi'].tint : 0x5a3a20); }
     }
@@ -527,10 +530,11 @@ async function start() {
     else tractor.jack = 0;
     car.tune = 1 - fm.wear * 0.35; fm.wear = Math.min(1, fm.wear + Math.abs(car.v) * dt * RULES.wearPerMeter);
     car.slick = weather.wet * 0.2;
-    car.step(fm, env, tractor.rig(fm), gas, turn, dt, deep && (inSoil || turf));
+    car.step(fm, env, tractor.rig(fm, deep && fm.tool !== 'cart' && fm.tool !== 'mower' ? heavy(fm, ...tractor.toolPos(fm)) : 1), gas, turn, dt, deep && (inSoil || turf));
     pinned = gas && Math.abs(car.v) < 0.45 && Math.sign(pinned || gas) === gas ? pinned + gas * dt : 0;
     if (car.bang > 0.8 && clock - hitAtTime > 0.25) { hitAtTime = clock; thud(car.bang); fm.wear = Math.min(1, fm.wear + car.bang * RULES.wearPerHit); shake = Math.min(0.4, car.bang * 0.05); }
     { const [tx, tz] = tractor.toolPos(fm), S = Math.sin(fm.a), C = Math.cos(fm.a), me = [{ x: fm.x, z: fm.z, r: 1.6 }, { x: fm.x + S * 3, z: fm.z + C * 3, r: 1.3 }, { x: tx, z: tz, r: 1.8 }]; buses.forEach((b, i) => { if (b.step(dt, [...me, { x: buses[1 - i].at.x, z: buses[1 - i].at.z, r: 5.5 }], camera.position)) snd.play('door', { gain: 0.35, rate: 1.5 }); }); }
+    if (bayWait > 0 && (bayWait -= dt) <= 0) showParked();
     working = Math.max(0, working - dt); rain.step(dt);
     { const S = Math.sin(fm.a), C = Math.cos(fm.a), [tx, tz] = tractor.toolPos(fm); if (soft.step(dt, [{ x: fm.x + S * 1.2, z: fm.z + C * 1.2, r: 1.2 }, { x: fm.x + S * 3.2, z: fm.z + C * 3.2, r: 1 }, { x: fm.x, z: fm.z, r: 1.4 }, { x: tx, z: tz, r: 1.5 }], car.v)) { thud(2.2); shake = Math.max(shake, 0.1); } }
     /* Vosita faqat richag bilan tushirilganda ishlaydi va aynan yurgan yo'lida iz qoldiradi */
@@ -543,7 +547,7 @@ async function start() {
       const go = Math.hypot(at.x - was.at.x, at.z - was.at.z), roll = Math.hypot(wheel.x - was.wheel.x, wheel.z - was.wheel.z); path.tool += go; path.wheel += roll;
       if (roll > 0.001 && roll < 1.5) { const k = fieldAt(fm.x, fm.z, 0.6); if (k >= 0 && fm.fields[k].own) views[k].tyres(fm, was.wheel, wheel, path.wheel, fm.tractor === 2); }
       if (deep && inside && car.v > 0.25 && go > 0.001 && go < 1.5) {
-        const r = work(fm, at.x, at.z, car.trail, halfOf(fm, fm.tool)), v = views[tk];
+        const ripe = fm.tool === 'mower' ? fm.fields[tk].c[cellAt(tk, at.x, at.z)] : null, r = work(fm, at.x, at.z, car.trail, halfOf(fm, fm.tool)), v = views[tk]; if (ripe && r.cells) v.fell(r.list, ripe, car.trail); if (r.bale && fm.tool === 'baler') tractor.eject();
         if (v.trace(fm, was.at, at, path.tool, r.list)) { working = 0.35; spill(dt); }
         if (r.cells) { v.ground(fm); v.crops(fm); }
         if (r.none && !r.cells && clock - dryAt > 4) { dryAt = clock; beep(300, 220); hud(); }
@@ -565,8 +569,9 @@ async function start() {
     // Presslar: itarilsa dumalaydi
     if (fm.bales.length) {
       const S = Math.sin(fm.a), C = Math.cos(fm.a), vx = S * car.v + C * car.u, vz = C * car.v - S * car.u, near = fm.bales.filter(b => b.y === undefined || Math.hypot(b.x - fm.x, b.z - fm.z) < 9 || Math.abs(b.vx ?? 0) + Math.abs(b.vz ?? 0) > 0.01 || (b.vy ?? 0) !== 0 || b.y > groundY(b.x, b.z) + 0.05);
-      const push = [0.2, 1.7, 3].map(o => ({ x: fm.x + S * o, z: fm.z + C * o, r: 1.1, vx, vz })); let moved = false;
+      const push = [0.2, 1.7, 3].map(o => ({ x: fm.x + S * o, z: fm.z + C * o, r: 1.1, vx, vz, load: 0 })); let moved = false;
       for (const b of near) moved = stepBale(b, env, dt, push) || moved;
+      { const j = push.reduce((s, p) => s + p.load, 0) / (6400 + tractor.rig(fm).mass); if (j > 0) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v) * 0.5, j); }   // turtilgan o'ram og'ir: traktor ham biroz sekinlaydi
       if (moved) partBales(fm.bales, near);
       if (moved || near.length) showBales();
     }

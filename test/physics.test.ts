@@ -51,6 +51,13 @@ describe('qisilib qolish', () => {
     const { p } = go(tight, -1, 0, 14); expect(p.z).toBeLessThan(-6);
   });
 });
+describe("to'satdan harakat yo'q", () => {
+  const wall = (z0: number) => world({ kind: 'dirt', hit: (_x, z, r) => (z + r > z0 ? { nx: 0, nz: -1, depth: z + r - z0 } : null) });
+  it("ustida to'siq paydo bo'lsa ham turgan traktor otilib ketmaydi", () => { const { p } = go(wall(2), 0, 0, 3); expect(Math.hypot(p.x, p.z)).toBeLessThan(0.05); });
+  it("qiyalikda gazsiz turgan traktor yurib ketmaydi", () => { const { p } = go(world({ kind: 'grass', height: (_x, z) => z * 0.2 }), 0, 0, 5); expect(Math.hypot(p.x, p.z)).toBeLessThan(0.05); });
+  it("to'xtagach darrov orqaga ketmaydi, tormoz bosib turilsa keyin yuradi", () => { const v = new Vehicle(), p = { x: 0, z: 0, a: 0 }, e = world({ kind: 'road' }); v.place(p, e); for (let i = 0; i < 180; i++) v.step(p, e, rig, 1, 0, 1 / 60, false); let stop = -1, back = -1; for (let i = 0; i < 300; i++) { v.step(p, e, rig, -1, 0, 1 / 60, false); if (stop < 0 && v.v <= 0) stop = i; if (back < 0 && v.v < -0.02) back = i; } expect(back - stop).toBeGreaterThan(28); });
+  it("vosita ko'tarilganda tezlik asta oshadi", () => { const v = new Vehicle(), p = { x: 0, z: 0, a: 0 }, e = world({ kind: 'grass' }); v.place(p, e); v.cap = 2.5; for (let i = 0; i < 240; i++) v.step(p, e, rig, 1, 0, 1 / 60, true); expect(v.v).toBeLessThan(2.8); v.cap = 99; let top = 0; for (let i = 0; i < 60; i++) { const a = v.v; v.step(p, e, rig, 1, 0, 1 / 60, false); top = Math.max(top, (v.v - a) * 60); } expect(top).toBeLessThan(2.6); expect(v.v).toBeLessThan(5.2); });
+});
 describe('presslar', () => {
   it("bir-birining ichiga kirib ketmaydi", () => {
     const a = { x: 0, z: 0, rot: 0, vx: 0, vz: 4 }, b = { x: 0, z: 3, rot: 0, vx: 0, vz: 0 }; for (let i = 0; i < 600; i++) { stepBale(a, world(), 1 / 60, []); stepBale(b, world(), 1 / 60, []); partBales([a, b], [a, b]); }
