@@ -20,6 +20,7 @@ npm run build    # dist papkasi: index.html va models.glb
 | Vositani tushirish va ko'tarish | tormoz yonidagi qizil richag | F |
 | Signal | rul o'rtasi | H |
 | Kabina yoki tashqi ko'rinish | rul tugmasi | C |
+| Orqa ko'rinish oynasi | oyna tugmasi (kabinada doim ishlaydi, orqaga yurganda o'zi ochiladi) | oyna tugmasi |
 | Kamera | ekranni surish | sichqoncha bilan surish |
 | Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–7 |
 | Urug' tanlash va olish | selka ulanganda vosita tugmasini yana bosish | 4 (ikki marta) |
@@ -34,6 +35,16 @@ npm run build    # dist papkasi: index.html va models.glb
 O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
 
 "Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300, o'zi sekin to'ladi), aqlli tomchilatish (ekin sekinlashmaydi), avto sug'orish va quyosh paneli.
+
+## Tuning
+
+Do'kondagi "Tuning" bo'limi hamma traktorga ishlaydi. 13 xil qism bor: nomer (matni o'zgaradi, oldi, orqasi, yoni va tomiga taqiladi), tonirovka, faralar, tom chirog'i, mayoq, old himoya, tutun quvuri, disklar, naqsh, bayroq, ostki nur, taqinchoq va signal. Olingan qism hamma traktorga taqiladi, "Zavod" tanlansa asl holiga qaytadi. Ro'yxat va narxlar `src/tunes.ts` da, qismlarning o'zi `src/tuning.ts` da.
+
+Kabina oynalari haqiqatan orqani ko'rsatadi (`src/mirror.ts`): orqaga qaragan kamera soniyasiga 15 marta kichik rasm chizadi. Yomg'irda laboyga tomchi tushadi, dvornik artadi.
+
+## Fizika
+
+`src/physics.ts`. Traktor o'zidan o'zi qimirlamaydi: gaz bosilmasa qiyalikda ham turadi, ustida to'siq yoki vosita paydo bo'lsa otilib ketmaydi, tormozdan keyin yarim soniya turib, keyin orqaga yuradi, daladan chiqqanda tezligi asta oshadi. Tuproq qarshiligi namlikka bog'liq: qurib qotgan va juda ho'l yer og'ir, haydalgani yengil. Yig'ilgan don, press kamerasi va dori idishi og'irlik qo'shadi.
 
 ## Suv
 
@@ -55,6 +66,8 @@ Tomorqada hosilni **yig'gich**, olmani **olma tergich** oladi.
 
 **Borona** shart emas: shudgor yoki o'rilgan poyadan keyin yursangiz, hosil ko'payadi.
 
+Dalaning bir qismida ekin qolgan bo'lsa ham, plug bo'sh joyida o'zi tushadi, ekin ustiga kelsa o'zi ko'tariladi. O'rgich o'tloqdagi o'tni ham o'radi (vositani richag bilan tushiring).
+
 **Hamma yer haydaladi.** Bo'sh dalalar bepul: plug bilan kirib, hayday boshlasangiz, o'sha dala sizniki bo'ladi. Dala tashqarisidagi o'tloqda ham plug, borona va dlinnabaza iz qoldiradi, buning uchun vositani richag bilan tushirasiz. O'tloqqa ekib bo'lmaydi, u yerdagi iz o'yin yopilganda saqlanmaydi. Bu qism `src/soil.ts` dagi `Furrow` da.
 
 Vosita dalaga kirganda, unga ish bo'lsa, o'zi tushadi va daladan chiqqanda o'zi ko'tariladi. Richag bilan qo'lda ham boshqariladi. Navbati kelmagan vosita ulansa, tepada "Avval: ..." degan yozuv chiqadi. Vosita faqat tushirilganda ishlaydi va aynan traktor yurgan yo'lda iz qoldiradi. Yo'lda uni ko'tarib yurish kerak: tushirilgan holda traktor sekinlashadi va tezroq eskiradi. G'ildiraklar ham yumshoq tuproqda iz qoldiradi.
@@ -72,7 +85,7 @@ Vosita dalaga kirganda, unga ish bo'lsa, o'zi tushadi va daladan chiqqanda o'zi 
 ## Urug' va suv
 
 - O'yin boshida 300 kg bug'doy urug'i va 100 birlik suv bepul beriladi. Katta dalaga 300 kg atrofida urug' ketadi. Urug' 100 kg lik qopda sotiladi, narxi `CROPS` dagi `seed`.
-- **Oddiy sug'orish:** katta dalaga 30 suv, yer birdan namlanadi. **Tomchilatish:** 12 suv, 110 soniya davom etadi, ekin sekinroq o'sadi.
+- **Oddiy sug'orish:** katta dalaga 30 suv. Suv bir chetdan narigi chetga 9–13 soniyada yetadi, yer shu iz bo'ylab qorayadi. **Tomchilatish:** 12 suv, 110 soniya davom etadi, ekin sekinroq o'sadi.
 - Suv tugasa, 50 birligi 10 tangaga olinadi. Yomg'ir ham zaxiraga ozroq qo'shadi.
 
 ## Tasvir sifati
