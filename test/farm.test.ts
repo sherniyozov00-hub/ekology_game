@@ -3,7 +3,7 @@ import { BAY, BAYS, ROAD, fromBay, inBay, onRoad } from '../src/map';
 import { describe, expect, it } from 'vitest';
 import { cleanPlate, randomPlate, PARTS, PART_IDS } from '../src/tunes';
 import { isYard, CROPS, FIELDS, STORAGE, RULES, TRACTORS, type CropId, type ToolId } from '../src/config';
-import { buyPart, fitPart, hasPart, before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, flowTime, grow, heavy, nature, newFarm, nextTask, pack, upgrade, work, type Farm, claimLand } from '../src/farm';
+import { plowHere, buyPart, fitPart, hasPart, before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, flowTime, grow, heavy, nature, newFarm, nextTask, pack, upgrade, work, type Farm, claimLand } from '../src/farm';
 
 /** Yerni boshidan oxirigacha yo'l-yo'l qilib o'tadi */
 const sweep = (fm: Farm, k: number, tool: ToolId) => { fm.tool = tool; const d = FIELDS[k], before = fm.bales.length; for (let z = d.z + 3; z < d.z + d.h + 2; z += 6) for (let x = d.x - 1; x <= d.x + d.w + 1; x += 0.4) work(fm, x, z, Math.PI / 2, 3.5); return fm.bales.length - before; };
@@ -195,4 +195,12 @@ describe('tuning', () => {
   it("tanga yetmasa sotilmaydi", () => { const fm = newFarm(); fm.coins = 1; expect(buyPart(fm, 'lamp', 4)).toBe(false); expect(fm.coins).toBe(1); expect(hasPart(fm, 'lamp', 4)).toBe(false); });
   it("tuningi yo'q eski saqlangan o'yin ochiladi", () => { const old = JSON.parse(JSON.stringify(pack(newFarm()))); delete old.tune; delete old.plates; delete old.mods; const b = upgrade(old); expect(b.tune.length).toBe(TRACTORS.length); expect(b.plates.every(p => /\d/.test(p.text))).toBe(true); });
   it("nomer faqat harf va raqamdan iborat, 10 belgidan oshmaydi", () => { expect(cleanPlate("01 a 777<b>aa zz")).toBe('01 A 777BA'); for (let i = 0; i < 60; i++) { const p = randomPlate(); expect(cleanPlate(p)).toBe(p); } });
+});
+
+describe('plug va ekin', () => {
+  it("dalaning bir qismida ekin qolsa ham bo'sh joyi haydaladi, ekin ustida esa plug ko'tariladi", () => {
+    const fm = newFarm(), k = FIELDS.findIndex(d => !d.crop), d = FIELDS[k], f = fm.fields[k]; f.own = true; f.s.fill(0); f.g.fill(0);
+    for (let i = 0; i < f.s.length; i++) if (cellPos(k, i)[0] > d.x + d.w / 2) { f.s[i] = 2; f.g[i] = 0.6; } const z = d.z + d.h / 2;
+    expect(useful(fm, k, 'plow')).toBe(false); expect(plowHere(fm, k, d.x + 5, z, 0, 2.5)).toBe(1); expect(plowHere(fm, k, d.x + d.w - 5, z, 0, 2.5)).toBe(-1); f.s.fill(3); expect(plowHere(fm, k, d.x + 5, z, 0, 2.5)).toBe(0);
+  });
 });

@@ -368,7 +368,8 @@ export class FieldView {
   trace(fm: Farm, p: Spot3, q: Spot3, s: number, done: number[]): boolean {
     const f = fm.fields[this.k], t = fm.tool, half = halfOf(fm, t), cells = light(t) ? [] : under(fm, this.k, q.x, q.z, t === 'plow' ? half + 2 : half, t); for (const i of done) this.seen[i] = f.look[i]; if (!this.soil) return false; if (light(t)) return done.length > 0; const scratch = !cells.length; if (scratch && t !== 'leveler' && t !== 'planter') return false; if (scratch) cells.push(...bare(fm, this.k, q.x, q.z, half)); if (!cells.length) return false;   // tartibi kelmagan bo'lsa ham vosita yerni yengil tirnaydi
     const look = LOOKS[lookOf(this.k, t, f.c[cellAt(this.k, q.x, q.z)])], at = (o: Spot3, x: number, z: number): Spot3 => { const C = Math.cos(o.a), S = Math.sin(o.a); return { x: o.x + C * x + S * z, z: o.z - S * x + C * z, a: o.a }; }, ax = RIGS.plow.axle, want = lookOf(this.k, t, f.c[cellAt(this.k, q.x, q.z)]), full = t !== 'plow' && !scratch, on = full ? cells.filter(i => f.look[i] === want) : cells;   // ishlangan katak chetigacha bo'yaladi, orada eski yer yo'li qolmaydi
-    this.soil.strip(look, t === 'plow' ? bodies(isBig(fm, t)).map(b => ({ p: at(p, b.x, b.z + ax), q: at(q, b.x, b.z + ax), half: 0.262 })) : [{ p, q, half: half + (full ? 0.95 : 0) }], s, on.map(i => this.rect(i)), scratch ? 0.03 : 1); return !scratch;
+    const lead = full && done.length ? 1.2 : 0;   // vosita bir metr oldidagi katakni ham oladi: o'sha katak chetigacha bo'yaladi, dala boshida va to'xtagan joyda eski yer qolib ketmaydi
+    this.soil.strip(look, t === 'plow' ? bodies(isBig(fm, t)).map(b => ({ p: at(p, b.x, b.z + ax), q: at(q, b.x, b.z + ax), half: 0.262 })) : [{ p: at(p, 0, -lead), q: at(q, 0, lead), half: half + (full ? 0.95 : 0) }], s + lead, on.map(i => this.rect(i)), scratch ? 0.03 : 1); return !scratch;
   }
   /** Traktor g'ildiraklari izi */
   tyres(fm: Farm, p: Spot3, q: Spot3, s: number, dual: boolean) {

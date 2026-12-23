@@ -90,6 +90,12 @@ export const pest = (f: Field) => { let n = 0, live = 0; for (let i = 0; i < f.s
 export function season(f: Field, k: number, rnd = Math.random) { f.bug.fill(0); f.hit = isYard(k) && rnd() > RULES.bugYard ? 9 : RULES.bugAt[0] + rnd() * (RULES.bugAt[1] - RULES.bugAt[0]); }
 /** Shu dalada shu vositaga ish bormi: bo'lsa, dalaga kirganda o'zi yerga tushadi. Plug o'sayotgan ekinni buzmasligi uchun faqat bo'sh yerda */
 export const useful = (fm: Farm, k: number, t: ToolId): boolean => { const f = fm.fields[k]; if (!f || t === 'cart') return false; if (!f.own) return t === 'plow'; if (t === 'plow' && f.s.some((v, i) => v === 5 || (v === 2 && f.g[i] > 0.02))) return false; if (t === 'sprayer') return pest(f) > 0; return f.s.some((v, i) => (t === 'plow' ? v === 0 : canWork(f, i, t))); };
+/** Plug ostidagi joy: 1 — bo'sh yer, haydasa bo'ladi; -1 — ustida ekin yoki uyum bor; 0 — ish yo'q. Dalaning bir chekkasida ekin qolgan bo'lsa ham, bo'sh joyi haydalaveradi */
+export function plowHere(fm: Farm, k: number, x: number, z: number, a: number, half: number): -1 | 0 | 1 {
+  const f = fm.fields[k], S = Math.sin(a), C = Math.cos(a); if (!f?.own) return 0; let free = 0, crop = 0, n = 0;
+  for (let i = 0; i < f.s.length; i++) { const [cx, cz] = cellPos(k, i), dx = cx - x, dz = cz - z, u = dx * S + dz * C; if (u < -0.6 || u > 3.4 || Math.abs(dx * C - dz * S) > half) continue; n++; if (f.s[i] === 0) free++; else if (f.s[i] === 5 || (f.s[i] === 2 && f.g[i] > 0.02)) crop++; }
+  return !n ? 0 : crop > n * 0.34 ? -1 : free ? 1 : 0;
+}
 /** Bo'sh yer: plug tushirib kirilsa, shu ondan o'zingizniki bo'ladi */
 export function claimLand(fm: Farm, k: number): boolean { const f = fm.fields[k]; if (!f || f.own || fm.tool !== 'plow') return false; f.own = true; return true; }
 /** Vosita ishlamayotgan bo'lsa, avval qaysi vosita kerakligi */
