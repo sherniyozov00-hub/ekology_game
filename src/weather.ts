@@ -9,6 +9,8 @@ const LOW = [C(0xd8d6c4), C(0xc4e4f4), C(0xf2b486), C(0x24365e), C(0x9fabb2)], T
 export interface Lights { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; fog: THREE.Fog; sky: THREE.ShaderMaterial; leaf: THREE.Color; lamp: THREE.SpotLight; wet: THREE.MeshLambertMaterial[]; pools: THREE.Material & { opacity: number } }
 export class Weather {
   /** 0 — tong, 0.4 — tush, 0.8 — kun botishi, undan keyin tun */
+  /** Fara va tom chiroqlarining kuchi (tuningdan) */
+  beam = 1;
   time = 0.15; rain = 0; gloom = 0; night = 0; dusk = 0; cast: 'clear' | 'rain' = 'clear';
   private wait = 400; private damp = 0; private flash = 0; private bolt = 9; private bow = 0; private t = 0;
   private drops: THREE.LineSegments; private arc: THREE.Mesh; private stars: THREE.Points; private uni = { t: { value: 0 }, amt: { value: 0 }, at: { value: new THREE.Vector3() }, light: { value: 1 } };
@@ -59,7 +61,7 @@ export class Weather {
     // Quyosh sharqdan chiqib g'arbga botadi. Juda past tushmaydi, aks holda soyalar cheksiz cho'ziladi
     const h = Math.max(0.34, el); this.toSun.set(Math.cos(a) * 94, 82 * h, 60).normalize(); sun.position.set(x, 0, z).addScaledVector(this.toSun, 130); sun.target.position.set(tx, 0, tz);
     { const u = sky.uniforms; u.sun.value.copy(this.toSun); u.glow.value.copy(sun.color).multiplyScalar(lit ? rise * (1 - gl * 0.8) : 0.16); u.k.value.set(this.t, Math.max(gl, 0.12 * (1 - eco)), n, mix(1, 0.13, n) * (1 - gl * 0.34)); } this.shine = mix(1, 0.1, n) * (1 - gl * 0.4);
-    lamp.intensity = Math.max(n, this.gloom * 0.3) * 165; pools.opacity = Math.max(n * 0.5, this.gloom * 0.12); for (const m of wet) m.color.setScalar(1 - this.damp * 0.34);
+    lamp.intensity = Math.max(n, this.gloom * 0.3) * 165 * this.beam; pools.opacity = Math.max(n * 0.5, this.gloom * 0.12); for (const m of wet) m.color.setScalar(1 - this.damp * 0.34);
     this.uni.t.value = this.t; this.uni.at.value.copy(eye); this.uni.amt.value = this.rain; this.uni.light.value = mix(1, 0.4, n); this.drops.visible = this.rain > 0.02 && roof < 0.6;
     const sees = this.damp > 0.12 && this.rain < 0.35 && this.cast === 'clear' && lit && el > 0.12 ? 1 : 0; this.bow += (sees - this.bow) * Math.min(1, dt * 0.5); const am = this.arc.material as THREE.MeshBasicMaterial; am.opacity = this.bow * 0.42; this.arc.visible = this.bow > 0.02;
     if (this.arc.visible) { this.arc.position.set(eye.x - Math.cos(a) * 700, eye.y - 90, eye.z - 350); this.arc.lookAt(eye.x, eye.y - 90, eye.z); }

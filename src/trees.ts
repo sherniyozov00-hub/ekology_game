@@ -274,7 +274,7 @@ function bloomTuft(colors: string[], r: () => number) {
 
 /* ---------- O't: traktor atrofida doim bor, uzoqda chizilmaydi ---------- */
 export class Grass {
-  private mesh: THREE.InstancedMesh; private seat: { x: number; z: number; ix: number; iz: number; s: number; r: number; on?: boolean }[] = []; private span = 84; private pack = false; private part = 1;
+  mesh: THREE.InstancedMesh; private seat: { x: number; z: number; ix: number; iz: number; s: number; r: number; on?: boolean }[] = []; private span = 84; private pack = false; private part = 1;
   constructor(scene: THREE.Scene, private height: (x: number, z: number) => number, private ok: (x: number, z: number) => boolean, blooms?: string[]) {
     const r = rng(blooms ? 77 + blooms.length : 31); let g: THREE.BufferGeometry, m: THREE.Material;
     if (blooms) { g = bloomTuft(blooms, r); m = leafMaterial(null, 1.2, false); } else {

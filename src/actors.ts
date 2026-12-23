@@ -11,7 +11,9 @@ import { box, group, joined, model, solid, still, type Model } from './models';
 import { roadGap } from './map';
 import type { Jet } from './irrigation';
 import { BALE_R, Vehicle, type Rig } from './physics';
-import { KLASS, gear, SEAT, Track, WHEELS, driver, klass, klassLabels, steeringWheel, tractorBody, wheel } from './tractorModel';
+import { GLASS, Outfit } from './tuning';
+import { PARTS, type Plate, type Tune } from './tunes';
+import { KLASS, RIMMAT, gear, glass, glossy, SEAT, Track, WHEELS, driver, klass, klassLabels, steeringWheel, tractorBody, wheel } from './tractorModel';
 import { SHELTER, addWall, appleTree, groundY, rideY, rng } from './world';
 
 /** Har bir arava: og'irligi, o'qigacha masofa, ish paytidagi qarshilik, to'qnashuv nuqtalari */
@@ -99,9 +101,29 @@ export class Tractor {
       }
       this.bodies[kind] = b; this.root.add(root);
     }
-    this.kind = kind; this.seat = SEAT[kind] ?? 0; this.man.position.set(0, this.seat, this.seat); this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind], p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip; p.fat = WHEELS[kind].dual ? 0.45 : 0;
+    this.kind = kind; this.seat = SEAT[kind] ?? 0; this.man.position.set(0, this.seat, this.seat); this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind], p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip * (this.outfit[kind]?.tune.guard === 3 ? 1.07 : 1);   // old yuk toshlari tishlashni oshiradi
+    p.fat = WHEELS[kind].dual ? 0.45 : 0;
   }
   look(kind: number) { return this.bodies[kind].root; }
+  /** Tuning: kerakli qismlar o'rnatiladi. O'zgarmagan bo'lsa, hech narsa qilinmaydi */
+  outfit: (Outfit | undefined)[] = []; private worn: string[] = []; private panes: THREE.MeshStandardMaterial[] = []; private rims: THREE.MeshStandardMaterial[] = []; private inCab = false; private wag = 0; private wasV = 0; /** 0 — kunduz, 1 — tun */ dark = 0;
+  dress(kind: number, tune: Tune, plate: Plate): boolean {
+    const key = JSON.stringify([tune, plate]); if (this.worn[kind] === key) return false; this.worn[kind] = key; const now = this.kind; if (!this.bodies[kind]) { this.body(kind); if (now !== kind) this.body(now); }
+    const root = this.bodies[kind].root; this.outfit[kind]?.dispose();
+    if (!this.panes[kind]) { // oynasi va diski boshqa traktorlardan alohida bo'yaladi
+      const pane = this.panes[kind] = glossy(glass.clone(), 1.2), rim = this.rims[kind] = glossy(RIMMAT.clone(), 0.5); root.traverse(o => { const m = o as THREE.Mesh; if (m.material === glass) m.material = pane; else if (m.material === RIMMAT) m.material = rim; });
+    }
+    const paint = PARTS.rim.opts[tune.rim ?? 0].c!, metal = tune.rim === 2 || tune.rim === 3, rim = this.rims[kind]; rim.color.setHex(tune.rim ? paint : 0xffffff); rim.metalness = metal ? 0.85 : 0; rim.roughness = metal ? 0.2 : 0.42; if (kind === KLASS) this.redisk(root, tune.rim ? paint : null);
+    this.pane(kind, tune.tint ?? 0); const o = this.outfit[kind] = new Outfit(kind, { ...tune }, plate, root.children[0]); root.add(o.root); return true;
+  }
+  /** Klass diski modelda qizil rangda bo'yalgan: shu nuqtalargina boshqa rang oladi, zavod rangi saqlab qo'yiladi */
+  private redisk(root: THREE.Object3D, c: number | null) {
+    const to = new THREE.Color(c ?? 0); root.traverse(o => { const m = o as THREE.Mesh, a = m.isMesh && m.geometry.attributes.color as THREE.BufferAttribute; if (!a || m.parent === root.children[0]) return; const was = (m.geometry.userData.was ??= (a.array as Float32Array).slice()) as Float32Array, p = a.array as Float32Array; let any = false;
+      for (let i = 0; i < p.length; i += 3) { if (was[i] < 0.2 || was[i + 1] > was[i] * 0.4) continue; any = true; const k = was[i] / 0.45; if (c === null) { p[i] = was[i]; p[i + 1] = was[i + 1]; p[i + 2] = was[i + 2]; } else { p[i] = to.r * k; p[i + 1] = to.g * k; p[i + 2] = to.b * k; } } if (any) a.needsUpdate = true; });
+  }
+  private pane(kind: number, t: number) { const g = GLASS[t] ?? GLASS[0], m = this.panes[kind]; if (!m) return; m.color.setHex(g.c); m.opacity = this.inCab ? g.i : g.o; m.metalness = t >= 4 ? 0.9 : 0; m.roughness = t >= 4 ? 0.03 : 0.06; m.userData.t = t; }
+  /** Kabina ichidan qaralganda oyna tiniqroq, lekin tonirovka baribir seziladi */
+  indoors(on: boolean) { this.inCab = on; this.panes.forEach((m, k) => this.pane(k, (m.userData.t as number) ?? 0)); }
   /** Oddiy yoki katta vositani ko'rsatadi */
   sizes(fm: Farm) { for (const [k, t] of Object.entries(this.tools)) { const b = isBig(fm, k as ToolId); t.v[0].visible = !b; t.v[1].visible = b; } }
   select(id: ToolId, fm: Farm) { this.sizes(fm);  for (const [k, t] of Object.entries(this.tools)) t.pivot.visible = k === id; this.phys.trail = fm.a; this.lift = 1; }
@@ -124,7 +146,7 @@ export class Tractor {
       w.o.children[0].rotation.x += (p.v / w.r + (w.front ? 0.6 : 1) * p.spin * 9 * Math.sign(p.gas)) * dt;
       if (w.front) { const t = Math.tan(p.steer); w.o.rotation.y = -Math.atan(t / (1 + (w.right ? -1 : 1) * 0.34 * t)); }
     });
-    this.helm.rotation.z = -this.turned;
+    this.helm.rotation.z = -this.turned; this.wag += dt; { const g = dt > 0 ? (p.v - this.wasV) / Math.max(dt, 0.008) : 0; this.wasV = p.v; this.outfit[this.kind]?.step(dt, this.wag, p.v, Math.max(-6, Math.min(6, g)), Math.max(-6, Math.min(6, p.v * p.v * Math.tan(p.steer) / 2.78)), this.dark, this.inCab); }
     // Arava yer relyefiga moslashadi, borona va seyalka ishlamaganda ko'tariladi
     const g = RIGS[fm.tool], t = this.tools[fm.tool].pivot, front = (g.work ?? 0) < 0, [ax, az] = this.phys.axle(fm, g, front ? g.work : g.axle), S = Math.sin(p.trail), C = Math.cos(p.trail);
     { const to = down || fm.tool === 'cart' ? 0 : 1; this.lift += Math.max(-dt * 1.3, Math.min(dt * 1.1, to - this.lift)); }

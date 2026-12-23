@@ -17,12 +17,15 @@ import { Sound } from './sound';
 import { cropPic, plants, stagePic } from './plants';
 import { Shop } from './shop';
 import { Furrow, type Spot3 } from './soil';
+import type { PartId } from './tunes';
 import pics from './pics.json';
 import { fused, group, loadModels, model, still } from './models';
 import { partBales, stepBale, type Env } from './physics';
 import { addWall, moveWall, buildWorld, indoors, addPost, allowedAt, groundY, hitAt, inField, onDirt, onRoad, onWalk, rideY, footprints, soft, surfaceAt, tilth, appleTree, type Wall } from './world';
 import { Forest, Grass, TRUNK, blow, type Species, type Spot } from './trees';
-import { PIPE, glass, gloss, paint } from './tractorModel';
+import { PIPE, gloss, paint } from './tractorModel';
+import { beam } from './tuning';
+import { Mirror, Shield } from './mirror';
 import { FarShade, alone, reflection, sharpen, shiny, skyDome, steady } from './look';
 import { solar } from './streets';
 import { Bus, LOOP, busGloss } from './bus';
@@ -40,6 +43,7 @@ const ICON = {
   horn: svg('<path d="M8 19h8L34 9v30L16 29H8Z" fill="currentColor"/><path d="M40 17q4 7 0 14" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/>'),
   spanner: svg('<path d="M30 6a11 11 0 0 0-9 15L6 36a5 5 0 0 0 7 7l15-15A11 11 0 0 0 43 15l-7 7-7-2-2-7Z" fill="#8b98a1" stroke="#4b565e" stroke-width="2.5" stroke-linejoin="round"/>'),
   view: svg('<path d="M9 15h7l3-5h10l3 5h7a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V18a3 3 0 0 1 3-3Z" fill="#2b5e66"/><circle cx="24" cy="26.5" r="9" fill="#e9f6f7"/><circle cx="24" cy="26.5" r="5.5" fill="#0f9aa0"/><circle cx="22" cy="24.5" r="1.8" fill="#fff"/>'),
+  back: svg('<path d="M24 6v8" stroke="#2b5e66" stroke-width="4" stroke-linecap="round"/><rect x="4" y="14" width="40" height="20" rx="9" fill="#cfe8f2" stroke="#2b5e66" stroke-width="4"/><path d="M20 34 22.500 20h3L28 34z" fill="#596069"/><path d="M9 29c3-5 6-5 9-2M30 27c3-4 6-4 9 1" stroke="#4ea63a" stroke-width="3" fill="none"/>'),
   cab: svg('<circle cx="24" cy="24" r="18" fill="none" stroke="#2b5e66" stroke-width="5"/><circle cx="24" cy="24" r="5" fill="#2b5e66"/><path d="M24 26v14M20 23 7 20M28 23l13-3" stroke="#2b5e66" stroke-width="5"/>'),
   drop: svg('<path d="M24 4Q42 26 38 34a14.500 14.500 0 0 1-28 0Q6 26 24 4Z" fill="#3aa7ea"/><path d="M17 27q-2 9 6 12" stroke="#d3f0ff" stroke-width="4" fill="none" stroke-linecap="round"/>'),
   clock: svg('<circle cx="24" cy="24" r="18" fill="none" stroke="#f0c26a" stroke-width="4.500"/><path d="M24 13v12l8 5" stroke="#f0c26a" stroke-width="4.500" fill="none" stroke-linecap="round"/>'),
@@ -134,13 +138,14 @@ async function start() {
   function setWall(w: Wall, b: THREE.Box3 | null) { if (!b) { w.x = 1e5; return; } w.x = (b.min.x + b.max.x) / 2; w.z = (b.min.z + b.max.z) / 2; w.w = (b.max.x - b.min.x) / 2 - 0.1; w.d = (b.max.z - b.min.z) / 2 - 0.1; w.R = Math.hypot(w.w, w.d); }
   const racks = world.yard.racks, herds = { sheep: new Herd(scene, 'sheep', racks.sheep), horse: new Herd(scene, 'horse', racks.horse) }, hayPile = new Goods(scene, goods, world.yard.hay.at.length); world.yard.fill(hayPile);
   /* Zaldagi traktorlar: tanlanganidan boshqasi, qulflanganining oldida narx lavhasi */
-  const hall: { o: THREE.Object3D; tag: THREE.Sprite }[] = [], inside = new THREE.Group(); scene.add(inside);
+  const hall: { o: THREE.Object3D; tag: THREE.Sprite; key: string }[] = [], inside = new THREE.Group(); scene.add(inside);
   function showHall(active: number) {
     let slot = 0; TRACTORS.forEach((t, i) => {
-      if (!hall[i]) {
+      const key = JSON.stringify([fm.tune[i], fm.plates[i]]); if (i !== active && hall[i] && hall[i].key !== key) { const o = hall[i].o; o.removeFromParent(); o.traverse(q => (q as THREE.Mesh).geometry?.dispose()); hall[i].tag.removeFromParent(); delete hall[i]; }
+      if (!hall[i]) { tractor.dress(i, fm.tune[i], fm.plates[i]);
         const o = fused(tractor.look(i)), m = shiny(paint.clone()); o.traverse(k => { const q = k as THREE.Mesh; if (q.isMesh && q.material === paint) q.material = m; }); o.rotation.y = Math.PI / 2; o.userData.paint = m; tractor.look(i).visible = i === tractor.kind; inside.add(o);
         const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const c = cv.getContext('2d')!; c.fillStyle = '#221a12ee'; c.beginPath(); c.roundRect(3, 3, 250, 90, 22); c.fill(); c.strokeStyle = '#ffc42e'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#f3ead9'; c.lineWidth = 8; c.beginPath(); c.arc(52, 40, 15, Math.PI, 0); c.stroke(); c.fillStyle = '#ffc42e'; c.beginPath(); c.roundRect(29, 40, 46, 36, 7); c.fill(); c.fillStyle = '#fff'; c.font = '700 50px Rubik, sans-serif'; c.fillText(`${t.price}`, 96, 66); const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace;
-        const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: x })); tag.scale.set(1.9, 0.71, 1); inside.add(tag); hall[i] = { o, tag };
+        const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: x })); tag.scale.set(1.9, 0.71, 1); inside.add(tag); hall[i] = { o, tag, key };
       }
       const h = hall[i], own = fm.garage.includes(i); h.o.visible = i !== active; h.tag.visible = i !== active && !own; (h.o.userData.paint as THREE.MeshPhysicalMaterial).color.set(PAINTS[fm.paints[i]] ?? PAINTS[0]).multiplyScalar(own ? 1 : 0.55);
       if (i !== active) { const z = HALL.z - HALL.h / 2 + (slot + 0.5) * HALL.h / 4; h.o.position.set(HALL.x - 1.2, 0.1, z); h.tag.position.set(HALL.x + 5.6, 2.5, z); slot++; }
@@ -219,7 +224,7 @@ async function start() {
     <div class="hud" id="stick" role="slider" aria-label="Rul" tabindex="-1">${WHEEL}</div><div class="hud" id="cabzone"></div>
     <div class="hud" id="pedals"><button id="lift" aria-label="Vositani tushirish yoki ko'tarish">${LEVER}<span></span></button><button class="pedal" id="brake" aria-label="Tormoz va orqaga">${pedal(false)}</button><button class="pedal" id="gas" aria-label="Gaz">${pedal(true)}</button></div>
     <button class="hud" id="act"></button><div class="hud" id="paint" aria-label="Traktor rangi">${PAINTS.map((c, i) => `<button data-p="${i}" aria-label="Rang ${i + 1}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>
-    <div class="hud" id="tools"><button class="tool" id="now" aria-label="Vositani almashtirish"><img alt=""><img id="seed" alt="" hidden><small id="kg" hidden></small></button><button class="tool" id="tree" aria-label="Nihol ekish"><img src="${pic.tree}" alt=""><small></small></button><button class="tool" id="view" aria-label="Kabina yoki tashqi ko'rinish">${ICON.cab}</button></div>
+    <div class="hud" id="tools"><button class="tool" id="now" aria-label="Vositani almashtirish"><img alt=""><img id="seed" alt="" hidden><small id="kg" hidden></small></button><button class="tool" id="tree" aria-label="Nihol ekish"><img src="${pic.tree}" alt=""><small></small></button><button class="tool" id="back" aria-label="Orqa ko'rinish oynasi" aria-pressed="false">${ICON.back}</button><button class="tool" id="view" aria-label="Kabina yoki tashqi ko'rinish">${ICON.cab}</button></div>
     <div class="hud" id="rack" hidden>${(Object.keys(TOOLS) as ToolId[]).map(id => `<button class="tool" data-t="${id}" aria-label="${TOOLS[id].name}"><img src="${pic[id]}" alt=""><span>${TOOLS[id].name}</span></button>`).join('')}</div>
     <div class="hud" id="speed"><b>0</b><span>km/soat</span></div>
     <div id="sheet" hidden><div class="s-box" role="dialog"><header><b></b><button class="s-x" aria-label="Yopish">×</button></header><p></p><div class="s-cards"></div><footer></footer></div></div>`);
@@ -281,10 +286,14 @@ async function start() {
   }
   $('#tree').addEventListener('pointerdown', () => { wake(); plant(); });
   let scare = 0;
-  function horn() { snd.play('horn', { gain: 0.8, rate: [1, 1.16, 0.84, 0.76, 0.94][fm.tractor] }); scare = 1.5; }
-  let cab = false;
-  function nextView() { cab = !cab; look.yaw = look.pitch = 0; tractor.man.visible = !cab; glass.opacity = cab ? 0.1 : 0.42; app.classList.toggle('cab', cab); rul.id = -1; $('#view').innerHTML = cab ? ICON.view : ICON.cab; camera.near = cab ? 0.08 : 0.5; resize(); beep(440, 550); }
+  /** Signal turi tuningdan: yuk mashinasi — yo'g'on, qo'sh ovoz — ikki nota, kuychi — qisqa kuy */
+  function horn(kind = fm.tune[fm.tractor].horn ?? 0) { const r = [1, 1.16, 0.84, 0.76, 0.94][fm.tractor], at = (rate: number, wait = 0, gain = 0.8) => { if (wait) setTimeout(() => snd.play('horn', { gain, rate }), wait); else snd.play('horn', { gain, rate }); }; if (kind === 1) { at(0.52); at(0.65, 20, 0.6); } else if (kind === 2) { at(1); at(1.26, 0, 0.7); } else if (kind === 3) [1, 1, 1.26, 1.5, 1.26, 1.5].forEach((q, i) => at(q * 1.1, i * 170, 0.6)); else at(r); scare = 1.5; }
+  let cab = false, rear = false;
+  /** Orqa ko'rinish oynasi: kabinada doim, tashqarida tugma bosilganda yoki orqaga yurganda */
+  scene.add(camera); const mirror = new Mirror(tractor.root, camera), shield = new Shield(tractor.root), backless: THREE.Object3D[] = turfs.map(g => g.mesh);
+  function nextView() { cab = !cab; look.yaw = look.pitch = 0; tractor.man.visible = !cab; tractor.indoors(cab); app.classList.toggle('cab', cab); rul.id = -1; $('#view').innerHTML = cab ? ICON.view : ICON.cab; camera.near = cab ? 0.08 : 0.5; resize(); beep(440, 550); }
   $('#view').addEventListener('pointerdown', () => { wake(); nextView(); });
+  $('#back').addEventListener('pointerdown', () => { wake(); rear = !rear; $('#back').classList.toggle('on', rear); $('#back').setAttribute('aria-pressed', String(rear)); beep(rear ? 550 : 440); });
   const setMute = () => { $('#mute').innerHTML = mute ? ICON.mute : ICON.sound; }; setMute();
   $('#mute').onclick = () => { mute = !mute; setMute(); save(); };
 
@@ -563,7 +572,7 @@ async function start() {
     }
     // Tuproqdan chang, quvurdan tutun
     const sp = Math.abs(car.v); if (sp > 1.5 && car.surface !== 'road') { if ((dusty -= dt * sp) < 0) { dusty = 1.1; const [x, z] = working > 0 ? tractor.toolPos(fm) : [fm.x, fm.z]; dust.puff(x + (Math.random() - 0.5) * (working > 0 ? 5 : 2), groundY(x, z) + 0.3, z, car.surface === 'grass' ? DUSTY[1] : DUSTY[0], 1.1, 0.7, 1.6, car.surface === 'grass' ? 0.12 : 0.3); } }
-    if ((smoky -= dt * (0.6 + Math.abs(car.gas) * 3 + car.spin * 3)) < 0) { smoky = 0.22; pipe.set(...PIPE(fm.tractor)).applyMatrix4(tractor.root.matrixWorld); dust.puff(pipe.x, pipe.y, pipe.z, DUSTY[2], 0.22 + fm.wear * 0.3, 1.5, 0.9, 0.08 + fm.wear * 0.3 + Math.abs(car.gas) * 0.16 * Math.max(0.3, 1 - sp / 14)); }
+    if ((smoky -= dt * (0.6 + Math.abs(car.gas) * 3 + car.spin * 3)) < 0) { smoky = fm.tune[fm.tractor].pipe === 3 ? 0.8 : 0.22; pipe.set(...PIPE(fm.tractor)).applyMatrix4(tractor.root.matrixWorld); dust.puff(pipe.x, pipe.y, pipe.z, DUSTY[2], 0.22 + fm.wear * 0.3, 1.5, 0.9, 0.08 + fm.wear * 0.3 + Math.abs(car.gas) * 0.16 * Math.max(0.3, 1 - sp / 14)); }
     dust.step(dt);
     fly.step(dt); dropIn -= dt;
     if (fm.tool === 'cart') {
@@ -591,7 +600,7 @@ async function start() {
     if (weather.sign !== sign) { sign = weather.sign; $('#wx').innerHTML = WX[sign]; }
   }
   function present(dt: number) { life.indoors(roof > 0.5); inside.visible = Math.hypot(fm.x - HALL.x, fm.z - HALL.z) < 90;
-    tractor.pose(fm, dt, sunk); blow(clock, cab);
+    tractor.dark = weather.night; tractor.pose(fm, dt, sunk); blow(clock, cab);
     eco += (Math.min(1, nature(fm) + 0.12) - eco) * Math.min(1, dt * 0.8);
     look.idle += dt; if (look.id < 0 && look.idle > 1.6 && Math.abs(car.v) > 1 && !cab) { look.yaw *= 1 - Math.min(1, dt * 2); look.pitch *= 1 - Math.min(1, dt * 2); }
     shake *= Math.exp(-dt * 7);
@@ -617,15 +626,18 @@ async function start() {
     if (way && Math.hypot(way.x - fm.x, way.z - fm.z) < 9) { way = null; beep(660, 880); } const goal = way ?? task; mark.visible = !!goal; if (goal) { const y = groundY(goal.x, goal.z); markMat.color.set(way ? 0xff6bd6 : 0xffc42e); mark.position.set(goal.x, y, goal.z); { const d = camera.position.distanceTo(mark.position); cone.scale.setScalar(Math.max(0.35, Math.min(1.7, d / 34))); cone.visible = Math.hypot(goal.x - fm.x, goal.z - fm.z) > 6; } cone.position.y = 5.2 + Math.sin(clock * 4) * 0.5; cone.rotation.y = clock * 2; ring.position.y = 0.4; ring.scale.setScalar(1 + Math.sin(clock * 4) * 0.12); }
     views.forEach(v => { if (v.sign.visible) v.sign.position.y = Math.abs(Math.sin(clock * 3)) * 0.25; });
     snd.listen(cab ? fm.x : camera.position.x, cab ? fm.z : camera.position.z, a); snd.step(dt, { on: true, rpm: car.rpm, gas: car.gas, speed: Math.abs(car.v), soft: car.surface !== 'road', cab, pitch: PITCH[fm.tractor], wear: fm.wear, dig: working > 0 ? 1 : 0, rain: weather.rain, night: weather.night });
+    shield.step(dt, fm.tractor, roof > 0.5 ? 0 : weather.rain, 1 - weather.night * 0.6); mirror.step(dt, renderer, scene, fm.tractor, cab, !cab && (rear || car.v < -0.4), c => farShade.frame(c, fm.x, fm.z, fm.a), backless, app.clientWidth, app.clientHeight, camera.aspect < 0.8 ? 118 : 62); farShade.frame(camera, fm.x, fm.z, fm.a);
     renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
   }
   let odd = true;   // birinchi kadrda soya xaritasi albatta chizilishi kerak
   /* ---------- Do'kon: o'yindan oldin narsalar ko'rgazmada aylanib turadi ---------- */
-  const equip = () => { tractor.body(fm.tractor); paint.color.set(PAINTS[fm.paints[fm.tractor]] ?? PAINTS[0]); tractor.select(fm.tool, fm); tractor.showLoad(fm.cart); showParked(); car.place(fm, env); };
+  const dress = (t = fm.tractor, tune = fm.tune[t]) => { tractor.dress(t, tune, fm.plates[t]); const b = beam(tune); lamp.color.setHex(b.color); weather.beam = b.power; tractor.body(tractor.kind); };
+  const equip = () => { tractor.body(fm.tractor); dress(); paint.color.set(PAINTS[fm.paints[fm.tractor]] ?? PAINTS[0]); tractor.select(fm.tool, fm); tractor.showLoad(fm.cart); showParked(); car.place(fm, env); };
   let flash = 0, camSide = 0;
   const shop = new Shop(app, () => fm, pic, ICON.coin, {
-    change() { const l = shop.look; tractor.body(l.tractor); paint.color.set(PAINTS[fm.paints[l.tractor]] ?? PAINTS[0]); showHall(l.tractor); flash = 1; redye(); },
+    change() { const l = shop.look; tractor.body(l.tractor); dress(l.tractor, l.tune); paint.color.set(PAINTS[fm.paints[l.tractor]] ?? PAINTS[0]); showHall(l.tractor); flash = 1; redye(); },
     play() { app.classList.remove('shopping'); camera.clearViewOffset(); look.yaw = look.pitch = 0; equip(); showHall(fm.tractor); camYaw = fm.a; zoom = 14; roof = 1; loose.show(true); tractor.cartLoad.show(true); for (const t of Object.values(tractor.tools)) t.pivot.visible = t === tractor.tools[fm.tool]; resize(); task = nextTask(fm, BARN); wake(); snd.ignite(); hud(); save(); },
+    honk(k) { horn(k); },
     sound(ok, buy) { wake(); if (buy) { snd.play('coin', { gain: 0.8 }); beep(523, 659, 784, 1047); } else if (ok) snd.play('hitch', { gain: 0.3, rate: 1.5 }); else beep(180, 140); },
   });
   /** Do'konga kirish: traktor har doim garajdagi o'z joyiga qaytadi */
@@ -633,14 +645,18 @@ async function start() {
   $('#toshop').addEventListener('pointerdown', () => { wake(); openShop(); });
   $('#sh-hd').addEventListener('pointerdown', () => { wake(); beep(440); const card = (k: typeof crisp, n: string, a: string, b: string, lines: number) => `<div class="s-card${crisp === k ? ' on' : ''}" data-hd="${k}" role="button"><svg viewBox="0 0 72 48" class="hd">${Array.from({ length: lines }, (_, i) => Array.from({ length: Math.round(lines * 1.5) }, (_, j) => { const w = 72 / Math.round(lines * 1.5), h = 48 / lines, x = (j + 0.5) * w, y = (i + 0.5) * h, up = y > 40 - 26 * Math.max(0, 1 - Math.abs(x - 40) / 30); return `<rect x="${j * w}" y="${i * h}" width="${w + 0.3}" height="${h + 0.3}" fill="${up ? (y < 25 ? '#f4f8ff' : '#6b8f4a') : '#6db7ea'}"/>`; }).join('')).join('')}</svg><b>${n}</b><span>${a}</span><span>${b}</span></div>`; openSheet('look', 'Tasvir tiniqligi', '', card('fast', 'Tejamkor', 'Eski telefon uchun', 'Batareya kam ketadi', 6) + card('auto', 'Avto', "O'zi moslashadi", 'Tavsiya qilinadi', 14) + card('max', 'Eng tiniq', 'Kuchli telefon va', 'kompyuter uchun', 30), ''); });
   $('#sh-new').addEventListener('pointerdown', () => { wake(); beep(440); openSheet('ask', 'Yangidan boshlaysizmi?', "Tangalar, traktorlar, yerlar va ekinlar o'chib ketadi.", '', '<button data-do="close">Yo\'q, davom etaman</button><button data-do="wipe" class="bad">Ha, boshidan</button>'); });
-  const shotA = new THREE.Vector3(), shotB = new THREE.Vector3();
+  const shotA = new THREE.Vector3(), shotB = new THREE.Vector3(), shotC = new THREE.Vector3(), sight = [0.4, 6, 2, 1.4, 1.2]; let near1 = 0;
+  /** Qismga qarash: burchak (0 — oldidan, π — orqadan), masofa, kamera balandligi, qaraladigan nuqta balandligi va oldinga surilishi */
+  const SIGHT: Record<PartId, [number, number, number, number, number]> = { plate: [0.34, 6, 1.7, 1.2, 2.4], tint: [0.95, 5.6, 2.6, 2.1, 0.8], lamp: [0.3, 5.4, 1.9, 1.4, 2.8], bar: [0.45, 6.4, 3.6, 2.6, 0.8], beacon: [0.7, 6.4, 3.8, 2.7, 0.4], guard: [0.5, 6, 1.7, 1.05, 2.9], pipe: [0.75, 6.2, 2.7, 1.9, 1.4], rim: [1.25, 5.6, 1.3, 0.95, 1.3], wrap: [0.75, 5.8, 3.3, 1.7, 1.8], flag: [0.9, 7.4, 3.6, 2.6, 0], neon: [0.95, 7, 1.5, 0.9, 1.4], charm: [0.12, 4.6, 2.75, 2.45, 0.8], horn: [0.42, 7, 2.1, 1.4, 1.2] };
   /** Garaj ichidagi tanlov: traktor old tomondan, vosita esa yon tomondan ko'rinadi */
   function exhibit(dt: number) { life.indoors(true); inside.visible = true;
     clock += dt; const l = shop.look, id = l.tool, w = app.clientWidth, h = app.clientHeight, tall = w < h, pose = { ...fm, ...START, tool: id ?? fm.tool, use: l.big && id ? [id] : [], cart: [] } as Farm; tractor.sizes(pose);
     if (flash === 1) car.place(pose, env); for (const [k, t] of Object.entries(tractor.tools)) t.pivot.visible = k === id; tractor.pose(pose, dt, id === 'baler' || id === 'digger'); parked.forEach((o, k) => { o.visible = k !== id; });
     flash = Math.max(0, flash - dt * 3); tractor.root.position.y += Math.sin(Math.min(1, flash) * Math.PI) * 0.12; camSide += ((id ? 1 : 0) - camSide) * Math.min(1, dt * 3.5); if (dt < 0.002) camSide = id ? 1 : 0; const u = camSide * camSide * (3 - 2 * camSide);
+    // Tuning: kamera tanlangan qismning oldiga boradi
+    { const v = l.part ? SIGHT[l.part] : null; near1 += ((v ? 1 : 0) - near1) * Math.min(1, dt * 3.5); if (v) { const k = near1 < 0.05 ? 1 : Math.min(1, dt * 4), S = tractor.seat; for (const [i, q] of [v[0], v[1] * (tall ? 1.45 : 1), v[2] + S, v[3] + S, v[4]].entries()) sight[i] += (q - sight[i]) * k; } }
     const t = 0.42 + Math.sin(clock * 0.25) * 0.1 - Math.max(-1, Math.min(0.75, look.yaw)), R = tall ? 11.5 : 8.6, el = Math.max(-0.3, Math.min(0.5, look.pitch)); shotA.set(START.x + 1.4 + Math.cos(t) * R, 2.3 + el * 4, START.z + Math.sin(t) * R); shotB.set(START.x - (tall ? 3.8 : 2.2) - Math.max(-2.5, Math.min(4, look.yaw * 4)), 2.7 + el * 2.4, START.z + 9);
-    camera.position.lerpVectors(shotA, shotB, u); shotA.set(START.x + 1.2, 1.35, START.z); shotB.set(START.x - (tall ? 4 : 2.6), 1.15, START.z); camera.lookAt(shotA.lerp(shotB, u)); camera.fov = tall ? 66 + u * 24 : 54; camera.setViewOffset(w, h, tall ? 0 : w * 0.12, tall ? h * 0.06 : h * 0.11, w, h);
+    camera.position.lerpVectors(shotA, shotB, u); shotA.set(START.x + 1.2, 1.35, START.z); shotB.set(START.x - (tall ? 4 : 2.6), 1.15, START.z); { const k = near1 * near1 * (3 - 2 * near1); shotA.lerp(shotB, u); if (k > 0.001) { const a = sight[0] - Math.max(-1.6, Math.min(1.6, look.yaw)); shotC.set(START.x + 1.2 + Math.cos(a) * sight[1], Math.max(0.5, sight[2] + look.pitch * 3), START.z + Math.sin(a) * sight[1]); camera.position.lerp(shotC, k); shotC.set(START.x + sight[4], sight[3], START.z); shotA.lerp(shotC, k); } camera.lookAt(shotA); } camera.fov = tall ? 66 + u * 24 : 54; camera.setViewOffset(w, h, tall ? 0 : w * 0.12, tall ? h * 0.06 : h * 0.11, w, h);
     weather.studio(); forest.update(camera.position); grass.update(START.x + 10, START.z); sky.position.copy(camera.position); sun.target.position.set(START.x, 0, START.z); steady(sun, NEAR, weather.toSun, dt); farShade.step(dt, START.x, START.z, weather.toSun); farShade.frame(camera, START.x, START.z, START.a); gloss(null, 1); mark.visible = false; flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, 0); blow(clock, false);
     snd.listen(camera.position.x, camera.position.z, 0); snd.step(dt, { on: false, rpm: 0, gas: 0, speed: 0, soft: false, cab: false, pitch: 1, wear: 0, dig: 0 }); renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
   }
@@ -671,7 +687,7 @@ async function start() {
     sum += real; frames++; if (sum > 2) { const fps = frames / sum; sum = frames = 0; if (++warm > 3) govern(fps); }   // boshlanishdagi tutilishlar hisobga olinmaydi
     if ((saved += dt) > 7) { saved = 0; save(); }
   }
-  if (test) Object.assign(window, { G: { icons, out, TRACKS, ROADS, BARN, doriSheet, get sunk() { return sunk; }, buses, get ratio() { return ratio; }, govern, THREE, onRoad, onWalk, onDirt, farShade, weather, soak, waterSheet, seedSheet, endDay, take, closeSheet, get sheet() { return sheet; }, posts, get task() { return task; }, hoist, F: FIELDS, splash, forest, herds, snd, scene, camera, get fm() { return fm; }, shop, openShop, exhibit, pour, rain, soft, info, tractor, car, env, keys, press, rul, hubAt, fix, garage: world.garage, look, update, present, hud, renderer, views, plant, pick, nextView, spots: world.spots, act: () => act?.(), showAll: () => { views.forEach(v => { v.ground(fm); v.crops(fm); }); showBales(); showTrees(); showLitter(); } } });
+  if (test) Object.assign(window, { G: { icons, out, equip, horn, TRACKS, ROADS, BARN, doriSheet, get sunk() { return sunk; }, mirror, shield, buses, get ratio() { return ratio; }, govern, THREE, onRoad, onWalk, onDirt, farShade, weather, soak, waterSheet, seedSheet, endDay, take, closeSheet, get sheet() { return sheet; }, posts, get task() { return task; }, hoist, F: FIELDS, splash, forest, herds, snd, scene, camera, get fm() { return fm; }, shop, openShop, exhibit, pour, rain, soft, info, tractor, car, env, keys, press, rul, hubAt, fix, garage: world.garage, look, update, present, hud, renderer, views, plant, pick, nextView, spots: world.spots, act: () => act?.(), showAll: () => { views.forEach(v => { v.ground(fm); v.crops(fm); }); showBales(); showTrees(); showLitter(); } } });
   else requestAnimationFrame(loop);
   // Ilova orqaga o'tsa: saqlanadi va ovoz to'xtaydi
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); last = 0; keys.clear(); press.gas = press.brake = false; } snd.rest(document.hidden); if (ac) void (document.hidden ? ac.suspend() : ac.resume()); });

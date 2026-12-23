@@ -10,7 +10,7 @@ const PAINT = 0xffffff, PAINT2 = 0xb2b9ba, DARK = 0x24282c, STEEL = 0x596069, LI
 export const paint = shiny(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.09, specularIntensity: 0.25, color: 0x0f9aa0 }));
 const trim = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }));
 const dull = new THREE.MeshLambertMaterial({ vertexColors: true });
-const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
+export const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const glass = shiny(new THREE.MeshStandardMaterial({ color: 0x2f5a68, roughness: 0.06, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
 
 const box = (w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0) => solid(new THREE.BoxGeometry(w, h, d), c, x, y, z);
@@ -37,11 +37,14 @@ export function wheel(R: number, W: number, lugs: number, out: number): Model {
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; rim.push(rod(R * 0.024, 0.05, STEEL, o * 0.17, Math.cos(a) * R * 0.17, Math.sin(a) * R * 0.17, 0, Math.PI / 2)); }
   const rimMat = RIMMAT; return [one(tyre, dull), one(rim, rimMat)];
 }
-const RIMMAT = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }));
+export const RIMMAT = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }));
 /** Tirkama vositalarning bo'yalgan metali */
 export const gear = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44 }));
 /** Atrof aksi: kuch — kunduzi to'liq, tunda deyarli yo'q */
-export const gloss = (env: THREE.Texture | null, k: number) => { for (const [m, v] of [[paint, 0.46], [trim, 0.5], [glass, 1.2], [RIMMAT, 0.5], [gear, 0.42]] as [THREE.MeshStandardMaterial, number][]) { if (env) m.envMap = env; m.envMapIntensity = v * k; } };
+const GLOSS: [THREE.MeshStandardMaterial, number][] = [[paint, 0.46], [trim, 0.5], [glass, 1.2], [RIMMAT, 0.5], [gear, 0.42]]; let sky: THREE.Texture | null = null;
+/** Yangi yaltiroq materialni ham shu ro'yxatga qo'shadi */
+export function glossy<T extends THREE.MeshStandardMaterial>(m: T, k: number): T { shiny(m); if (sky) m.envMap = sky; m.envMapIntensity = k; GLOSS.push([m, k]); return m; }
+export const gloss = (env: THREE.Texture | null, k: number) => { if (env) sky = env; for (const [m, v] of GLOSS) { if (env) m.envMap = env; m.envMapIntensity = v * k; } };
 
 interface WheelSpec { R: number; W: number; x: number; z: number; lugs: number }
 const WR: WheelSpec = { R: 0.98, W: 0.62, x: 1.0, z: 0, lugs: 20 }, WF: WheelSpec = { R: 0.7, W: 0.48, x: 0.95, z: 2.78, lugs: 17 };
@@ -157,7 +160,7 @@ export function tractorBody(kind = 0): Model {
     // Old qanotlar, ko'zgular
     const f = (r: number, a: number, b: number): [number, number][] => Array.from({ length: 9 }, (_, i) => { const t = a + (b - a) * i / 8; return [2.78 + Math.cos(t) * (r + FR - 0.7), FR + Math.sin(t) * (r + FR - 0.7)]; });
     P.push(side([...f(0.82, 0.75, 2.75), ...f(0.77, 2.75, 0.75)], 0.44, PAINT, 0.015, s * 0.97)); D.push(box(0.35, 0.05, 0.05, DARK, s * 0.62, 1.1, 2.78));
-    D.push(rod(0.018, 0.5, DARK, s * 0.98, 2.62, 1.0, 0, Math.PI / 2), box(0.05, 0.42, 0.24, DARK, s * 1.22, 2.42, 1.0)); W.push(box(0.2, 0.36, 0.01, 0xa9d3e6, s * 1.19, 2.42, 0.985));
+    D.push(rod(0.018, 0.5, DARK, s * 0.98, 2.62, 1.0, 0, Math.PI / 2), box(0.27, 0.44, 0.07, DARK, s * 1.22, 2.42, 1.03)); W.push(box(0.22, 0.38, 0.012, 0xa9d3e6, s * 1.22, 2.42, 0.993));
   }
   // Tutun quvuri kabina ustuni yonida
   D.push(rod(0.055, 1.2, 0x3a4047, -0.86, 2.05, 1.16), rod(0.04, 0.42, STEEL, -0.86, 2.8, 1.16), rod(0.045, 0.14, 0x16181a, -0.86, 3.04, 1.13, 0.5));
