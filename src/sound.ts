@@ -28,7 +28,7 @@ export class Sound {
   }
   /** Kalit buraladi: past aylanishdan ko'tariladi */
   ignite() { this.crank = 1.3; }
-  water() { this.wet = 2.8; }
+  water(sec = 2.8) { this.wet = Math.max(this.wet, sec); }
   step(dt: number, e: { on: boolean; rpm: number; gas: number; speed: number; soft: boolean; cab: boolean; pitch: number; wear: number; dig: number; rain?: number; night?: number }) {
     const ac = this.ac; if (!ac) return; const t = ac.currentTime, set = (n: Name, to: AudioNode, gain: number, rate = 1, k = 0.09) => { const l = this.loop(n, to); if (l) { l.g.gain.setTargetAtTime(gain, t, k); l.src.playbackRate.setTargetAtTime(rate, t, k); } };
     this.crank = Math.max(0, this.crank - dt); this.wet = Math.max(0, this.wet - dt); const quiet = document.hidden, on = e.on && !quiet, r = Math.max(0, Math.min(1.1, e.rpm)), c = this.crank > 0 ? 0.42 + 0.5 * (1 - this.crank / 1.3) ** 2 + Math.sin(this.crank * 40) * 0.05 : 1, mix = Math.min(1, Math.max(0, (r - 0.16) * 2.1)), rough = 1 + Math.sin(t * 23) * 0.02 * e.wear;

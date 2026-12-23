@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELDS, isYard, riverX } from './config';
 import { board } from './garage';
 import { metres, waterMaterial } from './water';
-import { CANALS, DAM_Z, FLUMES, POND, PUMPS, type P2 } from './map';
+import { CANALS, DAM_Z, FLUMES, POND, PUMPS, gapTo, type P2 } from './map';
 import { box, group, model, solid, still, type Model, type Part } from './models';
 
 const GREY = 0xb9bab2, DARK = 0x8f918a, STEEL = 0x3a6f9c, RED = 0xc93326;
@@ -30,12 +30,19 @@ const BANK: Cut[] = [[5.2, -0.12, 0x64843f], [3.7, 1.02, 0xb79c6e], [2.8, 1.04, 
 const LOTOK: Cut[] = [[0.62, 1.32, GREY], [0.58, 0.98, GREY], [0.34, 0.72, 0xa9aaa2], [-0.34, 0.72, GREY], [-0.58, 0.98, GREY], [-0.62, 1.32, 0xd0d1c9], [-0.5, 1.32, DARK], [-0.46, 1.02, DARK], [-0.26, 0.82, DARK], [0.26, 0.82, DARK], [0.46, 1.02, DARK], [0.5, 1.32, 0xd0d1c9], [0.62, 1.32, 0]];
 
 /** Dalaga suv otadigan joylar: x, y, z, yo'nalish, yoyilishi, otish uzoqligi */
-export interface Jet { x: number; y: number; z: number; a: number; wide: number; far: number }
+export interface Jet { x: number; y: number; z: number; a: number; wide: number; far: number; /** Buralish markazi: suv yo'lga emas, faqat dalaga tushishi uchun ichkariga surilgan */ mid?: number }
+/** out — dala chetigacha masofa, sign — chet qaysi tomonda. Chetga kam, o'rtaga ko'proq buraladi */
+const aim = (out: number, far: number, sign: number, inner: number) => { const o = Math.asin(Math.min(1, out / far)); return { wide: o + inner, mid: sign * (o - inner) / 2 }; };
 /** Har bir yerning sug'orish nuqtalari: tomorqada panjara bo'ylab purkagichlar, dalada ikkita katta to'p */
 export function jetsOf(k: number): Jet[] {
-  const d = FIELDS[k], X = d.x + d.w / 2; if (isYard(k)) return [-1, 1].flatMap(s => [0.18, 0.5, 0.82].map(u => ({ x: d.x + d.w * u, y: 1.25, z: d.z + d.h / 2 + s * (d.h / 2 + 0.85), a: s > 0 ? Math.PI : 0, wide: 2.5, far: 7.2 })));
-  const side = d.jet ?? (d.z < 0 ? 'n' : 's'), a = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[side], flat = side === 'n' || side === 's', far = (flat ? d.h : d.w) * 0.96;
-  return [-1, 1].map(s => (flat ? { x: X + s * d.w * 0.26, y: 1.7, z: side === 'n' ? d.z - 2.2 : d.z + d.h + 2.2, a, wide: 2.2, far } : { x: side === 'w' ? d.x - 2.2 : d.x + d.w + 2.2, y: 1.7, z: d.z + d.h / 2 + s * d.h * 0.26, a, wide: 1.9, far }));
+  const d = FIELDS[k], X = d.x + d.w / 2; if (isYard(k)) return [-1, 1].flatMap(s => [0.18, 0.5, 0.82].map(u => ({ x: d.x + d.w * u, y: 1.25, z: d.z + d.h / 2 + s * (d.h / 2 + 0.85), a: s > 0 ? Math.PI : 0, far: 7.2, ...(u === 0.5 ? { wide: 2.4 } : aim(d.w * 0.16, 7.2, (u > 0.5 ? 1 : -1) * (s > 0 ? -1 : 1), 1.2)) })));
+  const side = d.jet ?? (d.z < 0 ? 'n' : 's'), a = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[side], flat = side === 'n' || side === 's', far = (flat ? d.h : d.w) * 0.96, out = (flat ? d.w : d.h) * 0.22, turn = side === 'n' || side === 'e' ? 1 : -1;
+  return [-1, 1].map(s => (flat ? { x: X + s * d.w * 0.26, y: 1.7, z: side === 'n' ? d.z - 2.2 : d.z + d.h + 2.2, a, far, ...aim(out, far, s * turn, 0.75) } : { x: side === 'w' ? d.x - 2.2 : d.x + d.w + 2.2, y: 1.7, z: d.z + d.h / 2 + s * d.h * 0.26, a, far, ...aim(out, far, s * turn, 0.75) }));
+}
+/** Suv yerga qaysi tomondan kiradi: 1 — g'arbdan, 2 — sharqdan, 3 — shimoldan, 4 — janubdan. Tomorqaga eng yaqin lotokdan */
+export function flowDir(k: number): number {
+  const d = FIELDS[k]; if (d.rig) return 1; if (!isYard(k)) return { n: 3, s: 4, w: 1, e: 2 }[d.jet ?? (d.z < 0 ? 'n' : 's')];
+  const z = d.z + d.h / 2, near = (x: number) => Math.min(...FLUMES.map(l => gapTo(l, x, z))); return near(d.x) <= near(d.x + d.w) ? 1 : 2;
 }
 interface Rig { k: number; o: THREE.Group; wheels: THREE.Object3D[]; x: number; run: number }
 
@@ -89,9 +96,9 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
   return {
     rigs,
     /** Mashinani ishga tushiradi: bir chetdan ikkinchisiga boradi */
-    launch(k: number) { const r = rigs.find(q => q.k === k); if (r) r.run = 1; return !!r; },
+    launch(k: number) { const r = rigs.find(q => q.k === k); if (r) r.run = 1 - (r.run > 0 ? r.x / 2 : 0); return !!r; },
     step(dt: number, spray: (x: number, z0: number, z1: number, dt: number) => void) {
-      for (const r of rigs) { const d = FIELDS[r.k]; if (r.run > 0) { r.run = Math.max(0, r.run - dt / 15); r.x = r.run > 0.5 ? (1 - r.run) * 2 : r.run * 2; spray(d.x + 2 + r.x * (d.w - 4), d.z + 0.5, d.z + d.h - 0.5, dt); } r.o.position.x = d.x + 2 + r.x * (d.w - 4); }
+      for (const r of rigs) { const d = FIELDS[r.k]; if (r.run > 0) { r.run = Math.max(0, r.run - dt / 26); r.x = r.run > 0.5 ? (1 - r.run) * 2 : r.run * 2; spray(d.x + 2 + r.x * (d.w - 4), d.z + 0.5, d.z + d.h - 0.5, dt); } r.o.position.x = d.x + 2 + r.x * (d.w - 4); }
     },
   };
 }

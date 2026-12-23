@@ -67,18 +67,25 @@ function fine(): THREE.CanvasTexture {
 export function wildMaterial(): THREE.Material { const t = new THREE.CanvasTexture(brush('wild').color); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3.75); t.anisotropy = ANI; return gritty(new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'dirt', 0.5); }
 type Ctx = CanvasRenderingContext2D;
 export class SoilMap {
-  private c: Ctx; private t: Ctx; private map: THREE.CanvasTexture; private tall: THREE.CanvasTexture; private pat = new Map<string, CanvasPattern>(); private dirty = false; private wait = 0; mat: THREE.MeshLambertMaterial;
+  private c: Ctx; private t: Ctx; private map: THREE.CanvasTexture; private tall: THREE.CanvasTexture; private pat = new Map<string, CanvasPattern>(); private dirty = false; private wait = 0; mat: THREE.MeshLambertMaterial; private wetP = { value: new THREE.Vector4(0, 0, 1, 0) };
   /** S — rang kartasida bir metrga nechta nuqta, H — balandlikda */
   constructor(private d: FieldDef, S = 24, H = 16) {
     const ctx = (s: number) => { const v = document.createElement('canvas'); v.width = d.w * s; v.height = d.h * s; const k = v.getContext('2d')!; k.setTransform(s, 0, 0, s, -d.x * s, -d.z * s); return k; }; this.c = ctx(S); this.t = ctx(H);
     this.map = new THREE.CanvasTexture(this.c.canvas); this.map.colorSpace = THREE.SRGBColorSpace; this.map.anisotropy = ANI; this.tall = new THREE.CanvasTexture(this.t.canvas); this.tall.anisotropy = 4;
-    const m = this.mat = new THREE.MeshLambertMaterial({ map: this.map, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), u = { tallMap: { value: this.tall }, tallK: { value: new THREE.Vector4(d.w, d.h, TALL, 1 / H) }, fineMap: { value: fine() } };
+    const m = this.mat = new THREE.MeshLambertMaterial({ map: this.map, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), u = { tallMap: { value: this.tall }, tallK: { value: new THREE.Vector4(d.w, d.h, TALL, 1 / H) }, fineMap: { value: fine() }, wetP: this.wetP };
     m.onBeforeCompile = (s, r) => { wire(s as never, r); Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D tallMap; uniform vec4 tallK; varying vec2 vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall = uv; { vec2 e = min(uv, 1. - uv) * tallK.xy; transformed.y += texture2D(tallMap, uv).r * tallK.z * smoothstep(0., .3, min(e.x, e.y)); }');
       // Normal balandlik kartasining o'zidan olinadi: yaqin va uzoqdan bir xil relyef
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tallMap, fineMap; uniform vec4 tallK; varying vec2 vTall;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(1., texture2D(fineMap, vTall * tallK.xy / 1.4).r * 2.1, .75);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 q = tallK.w / tallK.xy; float hx = texture2D(tallMap, vTall + vec2(q.x, 0.)).r - texture2D(tallMap, vTall - vec2(q.x, 0.)).r, hz = texture2D(tallMap, vTall - vec2(0., q.y)).r - texture2D(tallMap, vTall + vec2(0., q.y)).r; vec3 g = normalize(vec3(-hx * tallK.z, tallK.w * 1.25, -hz * tallK.z)); normal = normalize((viewMatrix * vec4(g, 0.)).xyz); }');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tallMap, fineMap; uniform vec4 tallK, wetP; varying vec2 vTall;').replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb *= mix(1., texture2D(fineMap, vTall * tallK.xy / 1.4).r * 2.1, .75);
+        if (wetP.x > .5) { vec2 q = vec2(vTall.x, 1. - vTall.y), m = q * tallK.xy; float n = texture2D(fineMap, m / 23.).r - .48, w;
+          if (wetP.x > 4.5) w = 1. - smoothstep(wetP.y * .72, wetP.y + .02, abs(mod(m.y - wetP.w + 1., 2.) - 1.) + n * .3);
+          else { float t = wetP.x < 1.5 ? q.x : wetP.x < 2.5 ? 1. - q.x : wetP.x < 3.5 ? q.y : 1. - q.y; w = 1. - smoothstep(wetP.y - .05, wetP.y + .02, t + n * .12); }
+          diffuseColor.rgb *= mix(1., wetP.z, w); }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 q = tallK.w / tallK.xy; float hx = texture2D(tallMap, vTall + vec2(q.x, 0.)).r - texture2D(tallMap, vTall - vec2(q.x, 0.)).r, hz = texture2D(tallMap, vTall - vec2(0., q.y)).r - texture2D(tallMap, vTall + vec2(0., q.y)).r; vec3 g = normalize(vec3(-hx * tallK.z, tallK.w * 1.25, -hz * tallK.z)); normal = normalize((viewMatrix * vec4(g, 0.)).xyz); }');
     };
   }
+  /** Namlangan joy: how 1…4 — suv shu tomonga oqib boryapti (at: 0…1 yo'l), 5 — shlang tagidagi yo'laklar (at: yarim eni, metr). k — nam yer necha marta to'q */
+  flow(how: number, at = 0, k = 1, from = 0) { this.wetP.value.set(how, at, k, from); }
   private ink(look: Look, tall: boolean, m: DOMMatrix2DInit): CanvasPattern { const key = look + tall, b = brush(look); let p = this.pat.get(key); if (!p) { p = this.c.createPattern(tall ? b.tall : b.color, 'repeat')!; this.pat.set(key, p); } const k = 1 / b.px; p.setTransform({ a: m.a! * k, b: m.b! * k, c: m.c! * k, d: m.d! * k, e: m.e!, f: m.f! }); return p; }
   /** Vosita yo'nalishi bo'yicha burilgan naqsh: u — o'ngga, v — oldinga */
   private turn(a: number, x: number, z: number): DOMMatrix2DInit { const C = Math.cos(a), S = Math.sin(a); return { a: C, b: -S, c: S, d: C, e: x, f: z }; }

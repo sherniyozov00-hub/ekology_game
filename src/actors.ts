@@ -3,7 +3,7 @@ import { GATE, REEL, baler, digger, flatbed, harrow, mower, picker, planter, spr
 import * as THREE from 'three';
 import { wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BIG_CART, CROPS, FIELDS, TRACTORS, type CropId, type ToolId } from './config';
+import { BIG_CART, CROPS, FIELDS, RULES, TRACTORS, type CropId, type ToolId } from './config';
 import { bare, cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, type Farm, light } from './farm';
 import { LOOKS, SoilMap, wildMaterial, type Rect, type Spot3 } from './soil';
 import { APPLES, crate, fence, yardCorner, type Kit } from './plants';
@@ -286,13 +286,12 @@ function sprouts(): THREE.BufferGeometry {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('root', new THREE.Float32BufferAttribute(root, 2)); return (sproutGeo = g);
 }
-const DAMP = new THREE.MeshBasicMaterial({ color: 0x1d0f05, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
 /** Tomchilatish: bosh quvur, qator shlanglar, ko'k tomizgichlar va ular ostidagi nam yo'laklar */
 function hoses(k: number): THREE.Group {
-  const d = FIELDS[k], yard = !!d.crop, y = yard ? 0.42 : 0.33, p: Model = [], damp: THREE.BufferGeometry[] = [], X = d.x + d.w / 2, z1 = d.z + d.h, HOSE = 0x17191b, BLUE = 0x2b8fe0; let rows = 0;
-  for (let z = d.z + (yard ? 0.5 : 1); z < z1; z += 2) { rows++; p.push(box(d.w + 0.5, 0.07, 0.07, HOSE, X, y, z)); for (let x = d.x + 1 + (rows % 2); x < d.x + d.w; x += 2) p.push(box(0.13, 0.11, 0.11, BLUE, x, y, z)); damp.push(new THREE.PlaneGeometry(d.w - 0.3, 0.78).rotateX(-Math.PI / 2).translate(X, yard ? 0.3 : 0.17, z)); }
+  const d = FIELDS[k], yard = !!d.crop, y = yard ? 0.42 : 0.33, p: Model = [], X = d.x + d.w / 2, z1 = d.z + d.h, HOSE = 0x17191b, BLUE = 0x2b8fe0; let rows = 0;
+  for (let z = d.z + (yard ? 0.5 : 1); z < z1; z += 2) { rows++; p.push(box(d.w + 0.5, 0.07, 0.07, HOSE, X, y, z)); for (let x = d.x + 1 + (rows % 2); x < d.x + d.w; x += 2) p.push(box(0.13, 0.11, 0.11, BLUE, x, y, z)); }
   const hx = d.x - 0.28; p.push(solid(new THREE.CylinderGeometry(0.075, 0.075, d.h + 0.4, 8).rotateX(Math.PI / 2), BLUE, hx, y, d.z + d.h / 2), solid(new THREE.CylinderGeometry(0.24, 0.24, 0.8, 14), 0x2b72b8, hx - 0.5, 0.45, z1 - 0.8), solid(new THREE.CylinderGeometry(0.12, 0.24, 0.16, 14), 0x1f5a93, hx - 0.5, 0.93, z1 - 0.8), box(0.5, 0.09, 0.09, BLUE, hx - 0.25, 0.3, z1 - 0.8), solid(new THREE.TorusGeometry(0.13, 0.03, 6, 14).rotateX(Math.PI / 2), 0xe23d2c, hx, y + 0.28, z1 - 0.8), box(0.03, 0.26, 0.03, 0x9aa5ab, hx, y + 0.13, z1 - 0.8));
-  const g = group(joined(p), false), w = new THREE.Mesh(mergeGeometries(damp), DAMP); w.renderOrder = 1; g.add(w); return g;
+  return group(joined(p), false);
 }
 let HEAP: THREE.BufferGeometry | undefined, BUG: THREE.BufferGeometry | undefined; const STRAW = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), SHELL = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 60 }), SICK = new THREE.Color(0x9a6a1e);
 const swell = (g: number) => { const t = Math.min(1, g / 0.27); return (0.3 + 0.9 * t * t * (3 - 2 * t)) * Math.max(0, Math.min(1, (0.36 - g) / 0.09)); };
@@ -341,9 +340,22 @@ export class FieldView {
   }
   private dripping = false;
   /** v — namlik: quruq yer och, nam yer to'q rangda. Suv faqat ko'p quyilganda egatda turib qoladi */
-  wet(v: number, drip = false) {
-    const pond = Math.max(0, (v - 0.74) * 3); if (this.pool) { const m = this.pool.material as THREE.MeshPhongMaterial; m.opacity = Math.min(0.78, pond); this.pool.visible = pond > 0.01 && this.dist < 90; }
-    this.damp = v; this.soil?.mat.color.setScalar(1.1 - 0.52 * Math.min(1, v * 1.05)); if (drip !== this.dripping) { this.dripping = drip; if (drip && !this.hose) { this.hose = hoses(this.k); this.scene.add(this.hose); } if (this.hose) this.hose.visible = drip && this.dist < 190; }
+  wet(v: number, drip = 0) {
+    const tone = (q: number) => 1.1 - 0.52 * Math.min(1, q * 1.05), pond = Math.max(0, (v - 0.74) * 3), on = drip > 0; if (this.pool && !this.flood) { const m = this.pool.material as THREE.MeshPhongMaterial, o = Math.min(0.78, Math.max(pond, this.shine)); m.opacity = o; this.pool.visible = o > 0.01 && this.dist < 90; }
+    if (on !== this.dripping) { this.dripping = on; this.base = tone(this.ready ? Math.min(v, this.damp || v) : Math.min(v, 0.25)); if (on && !this.hose) { this.hose = hoses(this.k); this.scene.add(this.hose); } if (this.hose) this.hose.visible = on && this.dist < 190; }
+    this.damp = v; const s = this.soil; if (!s) return;
+    if (this.flood) { s.mat.color.setScalar(this.flood.from); s.flow(this.flood.dir, this.flood.t * 1.12 - 0.06, tone(this.flood.to) / this.flood.from); }
+    // Tomchilatilganda faqat ildiz atrofi namlanadi, namlik shlangdan ikki tomonga asta yoyiladi
+    else if (on) { s.mat.color.setScalar(this.base); s.flow(5, 0.16 + Math.sqrt(1 - drip / RULES.dripTime) * 1.1, Math.min(1, tone(v) / this.base), FIELDS[this.k].crop ? 0.5 : 1); }
+    else { s.mat.color.setScalar(tone(v)); s.flow(0); }
+  }
+  private base = 1; private shine = 0; private flood: { dir: number; sec: number; t: number; from: number; to: number } | null = null;
+  /** Oddiy sug'orish: suv bir chetdan kirib, sec soniyada narigi chetga yetadi. Yer shu iz bo'ylab qorayadi, tomorqada egatlar suvga to'ladi */
+  pour(dir: number, sec: number, to: number) { this.flood = { dir, sec, t: 0, from: 1.1 - 0.52 * Math.min(1, this.damp * 1.05), to }; }
+  stream(dt: number) {
+    const f = this.flood, d = FIELDS[this.k], o = this.pool; if (!f) { if (this.shine > 0) { this.shine = Math.max(0, this.shine - dt * 0.05); this.wet(this.damp); } return; }
+    f.t = Math.min(1, f.t + dt / f.sec); if (o) { const w = d.w - 0.6; o.scale.x = Math.max(0.01, f.t); o.position.x = d.x + 0.3 + (f.dir === 1 ? w * f.t / 2 : w - w * f.t / 2); (o.material as THREE.MeshPhongMaterial).opacity = 0.62 * Math.min(1, f.t * 8); o.visible = this.dist < 130; }
+    this.wet(this.damp); if (f.t >= 1) { this.flood = null; if (o) { o.scale.x = 1; o.position.x = d.x + d.w / 2; this.shine = 0.62; } this.wet(f.to); }
   }
   private rect(i: number): Rect { const d = FIELDS[this.k], n = Math.round(d.w / cw(this.k)); return { x: d.x + i % n * cw(this.k), z: d.z + Math.floor(i / n) * ch(this.k), w: cw(this.k), h: ch(this.k) }; }
   /** Holati o'zgargan, lekin hali chizilmagan kataklar */
@@ -365,9 +377,9 @@ export class FieldView {
     for (const hard of [true, false]) this.soil.strip('tyre', runs, s, cells.filter(i => (f.look[i] === 0) === hard).map(i => this.rect(i)), hard ? 0.3 : 1);
   }
   /** Ekin holati sezilarli o'zgargandagina qayta joylanadi */
-  tick(fm: Farm) { const f = fm.fields[this.k]; if (!f.own) return; this.wet(fm.wet[this.k], f.drip > 0); let a = 0, b = 0, c = 0; for (let i = 0; i < f.s.length; i++) { a += f.s[i] * (i % 97 + 1); b += f.g[i]; c += Math.max(0, f.bug[i]); } const key = `${a}|${Math.round(b / f.s.length * 90)}|${Math.round(c / 6)}`; if (key !== this.sign0) { this.crops(fm); this.sign0 = key; } }
+  tick(fm: Farm) { const f = fm.fields[this.k]; if (!f.own) return; this.wet(fm.wet[this.k], f.drip); let a = 0, b = 0, c = 0; for (let i = 0; i < f.s.length; i++) { a += f.s[i] * (i % 97 + 1); b += f.g[i]; c += Math.max(0, f.bug[i]); } const key = `${a}|${Math.round(b / f.s.length * 90)}|${Math.round(c / 6)}`; if (key !== this.sign0) { this.crops(fm); this.sign0 = key; } }
   crops(fm: Farm) {
-    if (!fm.fields[this.k].own) return; this.sow(); this.wet(fm.wet[this.k], fm.fields[this.k].drip > 0);
+    if (!fm.fields[this.k].own) return; this.sow(); this.wet(fm.wet[this.k], fm.fields[this.k].drip);
     const f = fm.fields[this.k], col = new THREE.Color(), n = new Map<CropId, number>(), S = new THREE.Vector3(), sick = (i: number) => col.lerp(SICK, Math.max(0, f.bug[i]) / 9 * 0.85); let nf = 0, nb = 0, nh = 0;
     { let nq = 0; if (f.bug.some(v => v > 0)) { const o = this.bugs ??= this.add(BUG ??= beetles(), SHELL, 260, false); for (let i = 0; i < f.s.length && nq < 260; i++) if (f.bug[i] > 0 && f.s[i] === 2) { const [x, z] = cellPos(this.k, i), tall = FIELDS[this.k].crop === 'olma' ? 2.2 : FIELDS[this.k].crop ? 0.5 : 0.25 + f.g[i] * 0.55; o.setMatrixAt(nq++, M.compose(V.set(x, tall, z), Q.setFromAxisAngle(UP, i * 2.3), S.setScalar(0.52 + f.bug[i] * 0.035))); } o.instanceMatrix.needsUpdate = true; } if (this.bugs) { for (let i = 0; i < nq; i++) this.bugs.setColorAt(i, col.set(0xffffff)); this.bugs.count = nq; this.bugs.visible = nq > 0 && this.dist < 45; this.bugs.instanceColor!.needsUpdate = true; } }
     if (this.heap) { for (let i = 0; i < f.s.length; i++) if (f.s[i] === 5 && f.g[i]) { const [x, z] = cellPos(this.k, i); this.heap.setMatrixAt(nh, M.compose(V.set(x, 0.08, z), Q.setFromAxisAngle(UP, f.dir[i] / 20 + (i % 2) * Math.PI), S.set(1, 0.9 + (i % 5) * 0.06, 1))); this.heap.setColorAt(nh++, HAYTINT[f.c[i]] ?? RIPE); } this.heap.count = nh; this.heap.visible = nh > 0 && this.dist < 260; this.heap.instanceMatrix.needsUpdate = true; this.heap.instanceColor!.needsUpdate = true; }
@@ -433,7 +445,14 @@ export class Dust {
 /** Sug'orish suvi: purkagich va suv to'plaridan yoy bo'lib otiladi */
 /** Suv tomchisi: chetlari yumshoq dumaloq dog' */
 const blob = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d')!, g = c.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#ffffffb0'); g.addColorStop(1, '#ffffff00'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); };
+/** Suv oqimi: to'pdan otilib chiqib, yoy chizib tushadi. Uzunligi 1 — kattaligi otish masofasiga ko'paytiriladi */
+function arc(th: number): THREE.BufferGeometry {
+  const pos: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [], n = 16; for (const side of [0, 1]) { const b = pos.length / 3; for (let i = 0; i <= n; i++) { const t = i / n, y = Math.tan(th) * t * (1 - t), w = 0.0035 + 0.034 * t * t; for (const s of [-1, 1]) { pos.push(side ? 0 : s * w, y + (side ? s * w : 0), t); uv.push(s * 0.5 + 0.5, t * 5); col.push(1, 1, 1, Math.min(1, t * 12) * (1 - t) ** 0.8 * 0.95); } if (i) { const k = b + i * 2; ix.push(k - 2, k - 1, k, k - 1, k + 1, k); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(ix); return g;
+}
+function streaks(): THREE.Texture { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const x = c.getContext('2d')!; let s = 5; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; const g = x.createLinearGradient(0, 0, 32, 0); g.addColorStop(0, '#fff0'); g.addColorStop(0.5, '#ffffff8c'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 128); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.6})`; const q = 4 + r() * 24, y = r() * 128, h = 4 + r() * 16; x.fillRect(q, y, 1 + r() * 1.6, h); x.fillRect(q, y - 128, 1.4, h); } const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t; }
 export class Rain {
+  private arcs: THREE.Mesh[] = []; private tex = streaks(); private jetMat = new THREE.MeshBasicMaterial({ map: this.tex, color: 0xeaf7ff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); private shapes = [arc(0.6), arc(0.85)]; /** 0 — kunduz, 1 — tun */ night = 0;
   private p: THREE.Points; private v: Float32Array; private at = 0; private live = 0; private jobs: { jets: Jet[]; t: number; rate?: number }[] = []; private n = 2800;
   constructor(scene: THREE.Scene) { const n = this.n, g = new THREE.BufferGeometry(); this.v = new Float32Array(n * 3); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3).fill(-99), 3)); this.p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe6f6ff, map: blob(), size: 0.42, transparent: true, opacity: 0.62, depthWrite: false })); this.p.visible = false; this.p.frustumCulled = false; scene.add(this.p); }
   start(jets: Jet[], t: number, rate?: number) { if (jets.length) this.jobs.push({ jets, t, rate }); }
@@ -441,7 +460,14 @@ export class Rain {
   /** Mashina qanoti ostidan tushadigan mayda yomg'ir */
   curtain = (x: number, z0: number, z1: number, dt: number) => { for (let k = dt * 760; k > Math.random(); k--) this.drop(x + (Math.random() - 0.5) * 1.6, 2.3, z0 + Math.random() * (z1 - z0), (Math.random() - 0.5) * 2, 0, (Math.random() - 0.5)); };
   step(dt: number) {
-    for (const j of this.jobs) { j.t -= dt; const big = j.jets[0].far > 12, rate = j.rate ?? (big ? 420 : 110) * j.jets.length; for (let k = dt * rate; k > Math.random(); k--) { const e = j.jets[Math.floor(Math.random() * j.jets.length)], sweep = big ? Math.sin(j.t * 1.1 + e.x) * e.wide * 0.5 + (Math.random() - 0.5) * 0.16 : (Math.random() - 0.5) * e.wide, a = e.a + sweep, R = e.far * (big ? 0.45 + Math.sqrt(Math.random()) * 0.55 : Math.sqrt(Math.random())), th = big ? 0.6 : 0.85, v = Math.sqrt(R * 9.8 / Math.sin(2 * th)); this.drop(e.x + Math.sin(a) * 0.9 * (big ? 1 : 0), e.y + (big ? 0.5 : 0), e.z + Math.cos(a) * 0.9 * (big ? 1 : 0), Math.sin(a) * v * Math.cos(th), v * Math.sin(th), Math.cos(a) * v * Math.cos(th)); } }
+    const turned = (e: Jet, t: number, i: number) => (e.mid ?? 0) + Math.sin(e.far > 12 ? t * 1.1 + e.x : t * 2.6 + e.x + i * 2.1) * e.wide * 0.5; let na = 0; this.tex.offset.y -= dt * 2.4; const lit = 1 - this.night * 0.62; this.jetMat.color.setRGB(0.92 * lit, 0.97 * lit, lit); (this.p.material as THREE.PointsMaterial).color.setRGB(0.8 * lit, 0.92 * lit, lit);
+    // Oqimning o'zi: katta to'pda bitta kuchli, tomorqa purkagichida ikkita ingichka
+    for (const j of this.jobs) if (j.jets[0].far > 5) for (const e of j.jets) for (let i = 0; i < (e.far > 12 ? 1 : 2); i++) {
+      const big = e.far > 12, o = this.arcs[na] ??= (() => { const m = new THREE.Mesh(this.shapes[0], this.jetMat); m.renderOrder = 3; m.frustumCulled = false; this.p.parent!.add(m); return m; })(); na++; o.geometry = this.shapes[big ? 0 : 1]; o.visible = true;
+      const a = e.a + turned(e, j.t, i), R = e.far * (big ? 0.96 : 0.9) * Math.min(1, Math.min(j.t, 1.2) / 0.9 + 0.1); o.position.set(e.x + Math.sin(a) * (big ? 0.9 : 0), e.y + (big ? 0.5 : 0), e.z + Math.cos(a) * (big ? 0.9 : 0)); o.rotation.y = a; o.scale.set(R * (big ? 1 : 1.6), R, R);
+    }
+    for (; na < this.arcs.length; na++) this.arcs[na].visible = false;
+    for (const j of this.jobs) { j.t -= dt; const big = j.jets[0].far > 12, rate = j.rate ?? (big ? 420 : 110) * j.jets.length; for (let k = dt * rate; k > Math.random(); k--) { const e = j.jets[Math.floor(Math.random() * j.jets.length)], sweep = big ? turned(e, j.t, 0) + (Math.random() - 0.5) * 0.16 : (e.mid ?? 0) + (Math.random() - 0.5) * e.wide, a = e.a + sweep, R = e.far * (big ? 0.45 + Math.sqrt(Math.random()) * 0.55 : Math.sqrt(Math.random())), th = big ? 0.6 : 0.85, v = Math.sqrt(R * 9.8 / Math.sin(2 * th)); this.drop(e.x + Math.sin(a) * 0.9 * (big ? 1 : 0), e.y + (big ? 0.5 : 0), e.z + Math.cos(a) * 0.9 * (big ? 1 : 0), Math.sin(a) * v * Math.cos(th), v * Math.sin(th), Math.cos(a) * v * Math.cos(th)); } }
     this.jobs = this.jobs.filter(j => j.t > 0); if (this.live <= 0) { this.p.visible = false; return; } this.live -= dt; this.p.visible = true; const b = this.p.geometry.attributes.position, a = b.array as Float32Array;
     for (let i = 0; i < this.n; i++) { const o = i * 3; if (a[o + 1] < 0.1) { a[o + 1] = -99; continue; } this.v[o + 1] -= 9.8 * dt; for (let q = 0; q < 3; q++) a[o + q] += this.v[o + q] * dt; } b.needsUpdate = true;
   }

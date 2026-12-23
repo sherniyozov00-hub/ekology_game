@@ -2,7 +2,7 @@ import { HALTS, LOOP, route } from '../src/bus';
 import { BAY, BAYS, ROAD, fromBay, inBay, onRoad } from '../src/map';
 import { describe, expect, it } from 'vitest';
 import { isYard, CROPS, FIELDS, STORAGE, RULES, type CropId, type ToolId } from '../src/config';
-import { before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, grow, nature, newFarm, nextTask, pack, upgrade, work, type Farm, claimLand } from '../src/farm';
+import { before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, flowTime, grow, heavy, nature, newFarm, nextTask, pack, upgrade, work, type Farm, claimLand } from '../src/farm';
 
 /** Yerni boshidan oxirigacha yo'l-yo'l qilib o'tadi */
 const sweep = (fm: Farm, k: number, tool: ToolId) => { fm.tool = tool; const d = FIELDS[k], before = fm.bales.length; for (let z = d.z + 3; z < d.z + d.h + 2; z += 6) for (let x = d.x - 1; x <= d.x + d.w + 1; x += 0.4) work(fm, x, z, Math.PI / 2, 3.5); return fm.bales.length - before; };
@@ -166,4 +166,21 @@ describe("yo'llar va avtobus", () => {
     for (const h of HALTS) { const q = route(h), b = BAYS.find(o => { const [u, v] = inBay(o, q.x, q.z); return Math.abs(u) < 3 && v > ROAD && v < ROAD + BAY.deep; }); expect(b).toBeTruthy(); }
   });
   it("bekat cho'ntagi asfalt, maydonchasi yo'l ustida emas va dalaga chiqmaydi", () => { for (const b of BAYS) for (let u = -BAY.plat; u <= BAY.plat; u += 1.9) { const [ax, az] = fromBay(b, u * 0.7, ROAD + 1.5), [px, pz] = fromBay(b, u, BAY.near + 0.4), [fx, fz] = fromBay(b, u, BAY.far); expect(onRoad(ax, az)).toBe(true); expect(onRoad(px, pz)).toBe(false); expect(FIELDS.some(d => fx > d.x && fx < d.x + d.w && fz > d.z && fz < d.z + d.h)).toBe(false); } });
+});
+
+describe('tuproq qarshiligi', () => {
+  it("qurigan va juda ho'l yer og'irroq, haydalgani yengilroq", () => {
+    const fm = newFarm(), k = FIELDS.findIndex(d => !d.crop), d = FIELDS[k], x = d.x + d.w / 2, z = d.z + d.h / 2; fm.fields[k].own = true; fm.tool = 'plow'; fm.fields[k].s.fill(0);
+    const at = (w: number) => { fm.wet[k] = w; return heavy(fm, x, z); }; expect(at(0.05)).toBeGreaterThan(at(0.45)); expect(at(0.95)).toBeGreaterThan(at(0.45)); const hard = at(0.45); fm.fields[k].s.fill(3); expect(at(0.45)).toBeLessThan(hard);
+  });
+});
+
+describe("sug'orish", () => {
+  const ready = () => { const fm = newFarm(), k = FIELDS.findIndex(d => !d.crop); Object.assign(fm.fields[k], { own: true, hit: 9 }); fm.fields[k].s.fill(2); fm.fields[k].g.fill(0.1); fm.wet[k] = 0.1; fm.water = 100; return { fm, k }; };
+  it("oddiy sug'orishda yer asta namlanadi, suv oqib turganda qayta quyilmaydi", () => {
+    const { fm, k } = ready(); expect(pour(fm, k, 'classic')).toBe(true); expect(fm.wet[k]).toBeCloseTo(0.1); expect(pour(fm, k, 'classic')).toBe(false); expect(pour(fm, k, 'drip')).toBe(false); expect(needsWater(fm, k)).toBe(false);
+    for (let t = 0; t < flowTime(k) / 2; t += 0.5) grow(fm, 0.5); expect(fm.wet[k]).toBeGreaterThan(0.35); expect(fm.wet[k]).toBeLessThan(0.5); for (let t = 0; t < flowTime(k) / 2 + 1; t += 0.5) grow(fm, 0.5); expect(fm.fields[k].flow).toBe(0); expect(fm.wet[k]).toBeGreaterThan(0.7);
+  });
+  it("suv oqib turganda o'yin yopilsa ham suv yo'qolmaydi", () => { const { fm, k } = ready(); pour(fm, k, 'classic'); const b = upgrade(JSON.parse(JSON.stringify(pack(fm)))); expect(b.wet[k]).toBeGreaterThan(0.7); expect(b.fields[k].flow).toBe(0); });
+  it("avto sug'orish tomorqani o'zi tomchilatadi", () => { const { fm } = ready(), k = FIELDS.findIndex(d => d.crop === 'sabzi'); fm.fields[k].own = true; fm.fields[k].s.fill(2); fm.fields[k].g.fill(0.2); fm.wet.fill(0.6); fm.wet[k] = 0.1; expect(thirsty(fm)).toBe(-1); fm.up.push('auto'); expect(thirsty(fm)).toBe(k); });
 });
