@@ -1,3 +1,5 @@
+import { bestKit, buyKit, fixCost, wearRate } from '../src/farm';
+import { LEVELS, board, climb, cleanName, fetchTop, levelOf, rivals, score } from '../src/rating';
 import { cleanCode, redeem } from '../src/promo';
 import { HALTS, LOOP, route } from '../src/bus';
 import { BAY, BAYS, ROAD, fromBay, inBay, onRoad } from '../src/map';
@@ -216,4 +218,15 @@ describe('maslahat', () => {
 describe('promokod', () => {
   it("yozilishi har xil bo'lsa ham bir xil o'qiladi", () => { for (const s of ['FERMA-AB2C-3DEF', 'ferma ab2c 3def', 'AB2C3DEF', 'ferma–АB2С–3dЕf']) expect(cleanCode(s)).toBe('AB2C3DEF'); });
   it("noto'g'ri kod tanga bermaydi", async () => { expect((await redeem('')).ok).toBe(false); expect((await redeem('AB2C')).ok).toBe(false); expect((await redeem('22222222')).ok).toBe(false); });
+});
+
+describe('kalit naborlari', () => {
+  it("eng yaxshisi ishlatiladi, ta'mir arzonlashadi, traktor sekinroq eskiradi", () => { const fm = newFarm(); expect(fixCost(fm)).toBe(10); expect(wearRate(fm)).toBe(1); fm.coins = 5000; let last = 11, w = 1.1; for (let i = 0; i < 4; i++) { expect(buyKit(fm, i)).toBe(true); expect(buyKit(fm, i)).toBe(false); expect(bestKit(fm)).toBe(i); expect(fixCost(fm)).toBeLessThan(last); expect(wearRate(fm)).toBeLessThan(w); last = fixCost(fm); w = wearRate(fm); } expect(last).toBe(0); expect(upgrade(JSON.parse(JSON.stringify(pack(fm)))).kits).toEqual([0, 1, 2, 3]); });
+});
+describe('reyting', () => {
+  it("ball faqat ishdan keladi, tangadan emas", () => { const fm = newFarm(); expect(score(fm)).toBe(0); fm.coins += 100000; expect(score(fm)).toBe(0); fm.log.plow = 100; fm.log.trees = 3; const s = score(fm); expect(s).toBeGreaterThan(0); claim(fm); expect(score(fm)).toBe(s); fm.log.trees = 2; expect(score(fm)).toBeGreaterThan(s); });
+  it("darajalar va jadval to'g'ri", () => { LEVELS.forEach(([, s], i) => { expect(levelOf(s)).toBe(i); if (s) expect(levelOf(s - 1)).toBe(i - 1); }); expect(climb(250)).toBeCloseTo(0.5); const b = board(rivals(1), { name: 'Men', s: 1000, me: true }), i = b.findIndex(o => o.row.me); expect(b[i - 1].row.s).toBeGreaterThan(1000); expect(b[i + 1].row.s).toBeLessThan(1000); expect(b.map(o => o.place)).toEqual(b.map((_, k) => k + 1)); expect(cleanName('<b>Ali</b>‘😀 ')).toBe("bAlib' "); });
+  it("onlayn: ball yuboriladi, ro'yxat o'qiladi, internet yo'q bo'lsa null", async () => {
+    const was = globalThis.fetch, seen: string[] = []; globalThis.fetch = (async (u: string, o?: RequestInit) => { seen.push(`${o?.method ?? 'GET'} ${u} ${o?.body ?? ''}`); return { ok: true, json: async () => ({ abc: { n: 'Vali', s: 700 }, men: { n: 'Men', s: 5 }, xato: { n: 1 } }) }; }) as unknown as typeof fetch;
+    const r = await fetchTop('https://x', { name: 'Men', s: 5, me: true }, 'men'); expect(r).toEqual([{ name: 'Vali', s: 700 }]); expect(seen[0]).toContain('PUT https://x/top/men.json'); globalThis.fetch = (async () => { throw new Error('tarmoq'); }) as unknown as typeof fetch; expect(await fetchTop('https://x', { name: 'Men', s: 5 }, 'men')).toBe(null); globalThis.fetch = was; });
 });

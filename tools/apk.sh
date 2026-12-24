@@ -10,7 +10,8 @@ npx tsc --noEmit -p . && npx vite build
 rm -rf $W; mkdir -p $W/assets $W/gen $W/classes $W/stub
 sed -e 's/env(safe-area-inset-left)/var(--chap,0px)/g; s/env(safe-area-inset-right)/var(--ong,0px)/g; s/width=device-width,initial-scale=1/width=device-width,initial-scale=1,viewport-fit=cover/' dist/index.html > $W/assets/index.html
 cp dist/models.glb $W/assets/
-aapt package -f -m -J $W/gen -M android/AndroidManifest.xml -S android/res -I "$SDK" -A $W/assets -0 glb -0 arsc --version-code "$KOD" --version-name "$NOM" -F $W/xom.apk
+if [ -d dist/music ]; then cp -r dist/music $W/assets/; fi
+aapt package -f -m -J $W/gen -M android/AndroidManifest.xml -S android/res -I "$SDK" -A $W/assets -0 glb -0 mp3 -0 arsc --version-code "$KOD" --version-name "$NOM" -F $W/xom.apk
 javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$SDK" -d $W/stub $(find android/stub -name '*.java')
 javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$SDK" -cp $W/stub -d $W/classes $(find android/java $W/gen -name '*.java')
 dalvik-exchange --dex --min-sdk-version=24 --output=$W/classes.dex $W/classes

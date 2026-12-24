@@ -2,12 +2,14 @@ import '@fontsource/rubik/latin-700.css';
 import './fast';
 import './style.css';
 import * as THREE from 'three';
-import { SEEDS, type CropId, type FieldCrop, START, HALL, PENS, CROPS, FIELDS, GARAGE, MARKET, PAINTS, RULES, STORAGE, TOOLS, TRACTORS, VALLEY, riverX, type Beast, type ToolId, BARN, atStore } from './config';
-import { cellAt, claimLand, fieldAt, grow, flowTime, halfOf, heavy, plowHere, thirsty, info, rainOn, isBig, giveFeed, loadMax, nature, pour, waterCost, waterMax, buyWater, buySeed, enrich, needsWater, yieldOf, prize, claim, newFarm, newLog, nextTask, pack, upgrade, work, worth, type Farm, type Task, type Mode, before, buyDori, pest, sellDon, useful, type Dori } from './farm';
+import { KITS, KIT_AT, SEEDS, type CropId, type FieldCrop, START, HALL, PENS, CROPS, FIELDS, GARAGE, MARKET, PAINTS, RULES, STORAGE, TOOLS, TRACTORS, VALLEY, riverX, type Beast, type ToolId, BARN, atStore } from './config';
+import { cellAt, claimLand, fieldAt, grow, flowTime, halfOf, heavy, plowHere, thirsty, info, rainOn, isBig, giveFeed, loadMax, nature, pour, waterCost, waterMax, buyWater, buySeed, enrich, needsWater, yieldOf, prize, claim, newFarm, newLog, nextTask, pack, upgrade, work, worth, type Farm, type Task, type Mode, before, buyDori, pest, sellDon, useful, type Dori , bestKit, fixCost, wearRate } from './farm';
 import { garageBox, inGarage, roofed } from './garage';
 import { flowDir, jetsOf } from './irrigation';
 import { desktop } from './pc';
 import { redeem } from './promo';
+import { Radio, songs } from './radio';
+import { LEVELS, board, cleanName, climb, fetchTop, levelOf, live, rivals, score, someName, type Row } from './rating';
 import { box, turnScreen, xy } from './yon';
 import { Weather } from './weather';
 import { Station, tone, wetTone } from './sensors';
@@ -22,11 +24,12 @@ import { Shop } from './shop';
 import { Furrow, type Spot3 } from './soil';
 import type { PartId } from './tunes';
 import pics from './pics.json';
+import { kitModel, kitTable } from './kits';
 import { fused, group, loadModels, model, still } from './models';
 import { partBales, stepBale, type Env } from './physics';
 import { addWall, moveWall, buildWorld, indoors, addPost, allowedAt, groundY, hitAt, inField, onDirt, onRoad, onWalk, rideY, footprints, soft, surfaceAt, tilth, appleTree, type Wall } from './world';
 import { Forest, Grass, TRUNK, blow, type Species, type Spot } from './trees';
-import { PIPE, gloss, paint } from './tractorModel';
+import { PIPE, WHEELS, gloss, paint } from './tractorModel';
 import { beam } from './tuning';
 import { Mirror, Shield } from './mirror';
 import { FarShade, alone, reflection, sharpen, shiny, skyDome, steady } from './look';
@@ -51,6 +54,8 @@ const ICON = {
   drop: svg('<path d="M24 4Q42 26 38 34a14.500 14.500 0 0 1-28 0Q6 26 24 4Z" fill="#3aa7ea"/><path d="M17 27q-2 9 6 12" stroke="#d3f0ff" stroke-width="4" fill="none" stroke-linecap="round"/>'),
   clock: svg('<circle cx="24" cy="24" r="18" fill="none" stroke="#f0c26a" stroke-width="4.500"/><path d="M24 13v12l8 5" stroke="#f0c26a" stroke-width="4.500" fill="none" stroke-linecap="round"/>'),
   shop: svg('<path d="M5 22 24 7l19 15v20H5Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M14 42V28h20v14M14 35h20" stroke="currentColor" stroke-width="4.500" fill="none"/>'),
+  note: svg('<path d="M18 36V11l22-5v25" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><ellipse cx="13" cy="36" rx="7" ry="5.500" fill="currentColor"/><ellipse cx="35" cy="31" rx="7" ry="5.500" fill="currentColor"/>'),
+  bot: svg('<rect x="8" y="16" width="32" height="24" rx="7" fill="#8fa3ad"/><path d="M24 16V8" stroke="#8fa3ad" stroke-width="4"/><circle cx="24" cy="7" r="4" fill="#8fa3ad"/><circle cx="17" cy="27" r="4" fill="#1b2226"/><circle cx="31" cy="27" r="4" fill="#1b2226"/>'),
   sound: svg('<path d="M6 18h9L26 8v32L15 30H6Z" fill="currentColor"/><path d="M33 17q5 7 0 14M39 11q9 13 0 26" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/>'),
   soil: svg('<path d="M4 30h40v12H4z" fill="#8a5a34"/><path d="M4 30h40v5H4z" fill="#5f3b1f"/><path d="M24 30V13" stroke="#6cc04a" stroke-width="4.500" stroke-linecap="round"/><path d="M24 19Q10 19 10 7q14 0 14 12Zm0 4q14 0 14-12-14 0-14 12Z" fill="#7ddb4f"/>'),
   temp: svg('<path d="M18 27V11a6 6 0 0 1 12 0v16a10 10 0 1 1-12 0Z" fill="#f3ead9"/><circle cx="24" cy="35" r="6" fill="#ff6a4d"/><path d="M24 34V15" stroke="#ff6a4d" stroke-width="4.500" stroke-linecap="round"/>'),
@@ -148,9 +153,12 @@ async function start() {
   /* Zaldagi traktorlar: tanlanganidan boshqasi, qulflanganining oldida narx lavhasi */
   const hall: { o: THREE.Object3D; tag: THREE.Sprite; key: string }[] = [], inside = new THREE.Group(); scene.add(inside);
   function showHall(active: number) {
-    let slot = 0; TRACTORS.forEach((t, i) => {
+    // Zalda to'rtta joy bor: avval o'zingizniki, keyin navbatdagi qulflanganlari turadi
+    let slot = 0; const rest = TRACTORS.map((_, i) => i).filter(i => i !== active), list = [...rest.filter(i => fm.garage.includes(i)).sort((a, b) => TRACTORS[b].price - TRACTORS[a].price), ...rest.filter(i => !fm.garage.includes(i)).sort((a, b) => TRACTORS[a].price - TRACTORS[b].price)].slice(0, 4); hall.forEach((h, i) => { if (h && !list.includes(i)) h.o.visible = h.tag.visible = false; });
+    TRACTORS.forEach((t, i) => { if (i !== active && !list.includes(i)) return;
       const key = JSON.stringify([fm.tune[i], fm.plates[i]]); if (i !== active && hall[i] && hall[i].key !== key) { const o = hall[i].o; o.removeFromParent(); o.traverse(q => (q as THREE.Mesh).geometry?.dispose()); hall[i].tag.removeFromParent(); delete hall[i]; }
-      if (!hall[i]) { tractor.dress(i, fm.tune[i], fm.plates[i]);
+      if (i === active) { if (hall[i]) hall[i].o.visible = hall[i].tag.visible = false; return; }
+      if (!hall[i]) { tractor.dress(i, fm.tune[i], fm.plates[i], bestKit(fm) + 1);
         const o = fused(tractor.look(i)), m = shiny(paint.clone()); o.traverse(k => { const q = k as THREE.Mesh; if (q.isMesh && q.material === paint) q.material = m; }); o.rotation.y = Math.PI / 2; o.userData.paint = m; tractor.look(i).visible = i === tractor.kind; inside.add(o);
         const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const c = cv.getContext('2d')!; c.fillStyle = '#221a12ee'; c.beginPath(); c.roundRect(3, 3, 250, 90, 22); c.fill(); c.strokeStyle = '#ffc42e'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#f3ead9'; c.lineWidth = 8; c.beginPath(); c.arc(52, 40, 15, Math.PI, 0); c.stroke(); c.fillStyle = '#ffc42e'; c.beginPath(); c.roundRect(29, 40, 46, 36, 7); c.fill(); c.fillStyle = '#fff'; c.font = '700 50px Rubik, sans-serif'; c.fillText(`${t.price}`, 96, 66); const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace;
         const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: x })); tag.scale.set(1.9, 0.71, 1); inside.add(tag); hall[i] = { o, tag, key };
@@ -207,10 +215,10 @@ async function start() {
   { // O'yin ochilishini kuttirmaydi: rasmlar do'kon ko'ringandan keyin birma-bir olinadi, ungacha tugma bo'sh turadi
     studio.add(new THREE.HemisphereLight(0xffffff, 0xb0b090, 2.4)); const l = new THREE.DirectionalLight(0xffffff, 2.4); l.position.set(6, 9, 5); studio.add(l);
     const job = (k: string, f: () => THREE.Object3D) => { out[k] = shots.icon[k] ?? `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='${k.replace('+', '2')}' width='6' height='5'/%3E`; jobs.push([k, f]); }, beast = (k: 'sheep' | 'horse', c: number) => job(k, () => { const o = group(model(k)); o.children.forEach((q, i) => { if (!i) (q as THREE.Mesh).material = new THREE.MeshLambertMaterial({ vertexColors: true, color: c }); }); return o; });
-    TRACTORS.forEach((_, i) => { tractor.body(i); job(`t${i}`, () => { const o = tractor.look(i).clone(true), m = shiny(paint.clone()); m.color.set(PAINTS[fm.paints[i]] ?? PAINTS[0]); o.visible = true; o.traverse(k => { const q = k as THREE.Mesh; if (q.isMesh && q.material === paint) q.material = m; }); return o; }); });
+    TRACTORS.forEach((_, i) => { job(`t${i}`, () => { { const now = tractor.kind; tractor.body(i); tractor.body(now); } const o = tractor.look(i).clone(true), m = shiny(paint.clone()); m.color.set(PAINTS[fm.paints[i]] ?? PAINTS[0]); o.visible = true; o.traverse(k => { const q = k as THREE.Mesh; if (q.isMesh && q.material === paint) q.material = m; }); return o; }); });
     for (const id of Object.keys(TOOLS) as ToolId[]) tractor.tools[id].v.forEach((v, i) => job(id + (i ? '+' : ''), () => { const o = v.clone(true); o.visible = true; o.traverse(k => { if (k.scale.x < 1 && k.scale.y === 1) k.scale.x = 1; }); if (id === 'plow') o.rotation.y = -1.25; if (id === 'mower') o.remove(o.children[0]); return o; }));
     job('up-pump', () => group(model('windmill_water_pump'))); job('up-auto', () => group(model('hose_reel_irrigator'))); job('up-solar', () => group(model('rural_solar_power_plant')));
-    job('tree', () => forest.icon('chinor')); job('bale', () => group(goods.bale)); job('crate', () => group([...goods.wood, ...goods.heap.map(p => ({ ...p, mat: new THREE.MeshLambertMaterial({ vertexColors: true, color: CROPS.sabzi.tint }) }))])); job('litter', () => group(litterModel())); beast('sheep', 0xffffff); beast('horse', 0x5a3a26);
+    KITS.forEach((_, k) => job(`kit${k}`, () => group(kitModel(k)))); job('tree', () => forest.icon('chinor')); job('bale', () => group(goods.bale)); job('crate', () => group([...goods.wood, ...goods.heap.map(p => ({ ...p, mat: new THREE.MeshLambertMaterial({ vertexColors: true, color: CROPS.sabzi.tint }) }))])); job('litter', () => group(litterModel())); beast('sheep', 0xffffff); beast('horse', 0x5a3a26);
     { const cv = document.createElement('canvas'); cv.width = 360; cv.height = 300; const c = cv.getContext('2d')!; c.scale(2, 2); c.fillStyle = '#6b4527'; c.beginPath(); c.ellipse(90, 128, 82, 18, 0, 0, 7); c.fill(); c.strokeStyle = '#20262a'; c.lineWidth = 13; c.beginPath(); c.moveTo(8, 54); c.quadraticCurveTo(90, 34, 172, 54); c.stroke(); for (const x of [46, 90, 134]) { c.fillStyle = '#2b72b8'; c.fillRect(x - 7, 46, 14, 14); c.fillStyle = '#5fc0ee'; c.beginPath(); c.moveTo(x, 68); c.quadraticCurveTo(x + 13, 92, x, 98); c.quadraticCurveTo(x - 13, 92, x, 68); c.fill(); c.fillStyle = '#5da63c'; c.beginPath(); c.ellipse(x - 9, 116, 13, 6, 0.5, 0, 7); c.ellipse(x + 9, 116, 13, 6, -0.5, 0, 7); c.fill(); } out['up-drip'] = cv.toDataURL(); }
     { const cv = document.createElement('canvas'); cv.width = 360; cv.height = 300; const c = cv.getContext('2d')!; c.scale(2, 2); c.fillStyle = '#6b4527'; c.beginPath(); c.ellipse(90, 130, 82, 16, 0, 0, 7); c.fill(); c.lineCap = 'round'; for (let i = -3; i <= 3; i++) { c.strokeStyle = i % 2 ? '#8fd6f7' : '#4fb4f5'; c.lineWidth = 6; c.setLineDash([12, 11]); c.beginPath(); c.moveTo(90, 48); c.quadraticCurveTo(90 + i * 17, 6 + Math.abs(i) * 4, 90 + i * 25, 112); c.stroke(); } c.setLineDash([]); c.fillStyle = '#3a6f9c'; c.fillRect(82, 52, 16, 74); c.fillStyle = '#c93326'; c.fillRect(74, 40, 32, 15); out.jet = cv.toDataURL(); c.clearRect(0, 0, 180, 150); const g = c.createLinearGradient(0, 10, 0, 140); g.addColorStop(0, '#8fdcff'); g.addColorStop(1, '#2789d8'); c.fillStyle = g; c.beginPath(); c.moveTo(90, 8); c.bezierCurveTo(150, 80, 140, 142, 90, 142); c.bezierCurveTo(40, 142, 30, 80, 90, 8); c.fill(); c.strokeStyle = '#ffffffc0'; c.lineWidth = 9; c.beginPath(); c.arc(88, 98, 28, 1.7, 3); c.stroke(); out.drop = cv.toDataURL(); }
   }
@@ -226,7 +234,7 @@ async function start() {
   const pic = out;
   app.insertAdjacentHTML('beforeend', `
     <div class="hud" id="left"><div id="crop" hidden><div class="c-top"><img alt=""><div><b></b><span class="c-st"></span></div><em class="c-y" title="Hosildorlik">${ICON.star}<i></i></em></div><div class="c-bar"><i></i></div><div class="c-g">${[['wet', ICON.drop, 'Namlik'], ['fert', ICON.soil, 'Tuproq'], ['temp', ICON.temp, 'Havo'], ['wind', ICON.wind, 'Shamol']].map(([k, i, n]) => `<div data-g="${k}">${i}<b></b><small>${n}</small></div>`).join('')}</div><div class="c-note" hidden></div><div class="c-do"><button id="pour">${ICON.drop}<span>Sug'orish</span></button><button id="dung" aria-label="O'g'it solish">${ICON.soil}<span></span></button></div></div><div class="pill" id="load3" hidden></div></div>
-    <div class="hud" id="right"><div id="pills"><button class="pill" id="coins" aria-label="Tanga va promokod">${ICON.coin}<span></span><u>+</u></button><div class="pill" id="eco" aria-label="Tabiat">${ICON.leaf}<div><i></i></div></div><button class="pill" id="water" aria-label="Suv sotib olish">${ICON.drop}<span></span><u>+</u></button></div><div id="mapbox"><canvas id="map" width="256" height="256" aria-label="Karta"></canvas><i id="wx" aria-hidden="true"></i></div><div id="mini"><button class="round" id="mute" aria-label="Tovush"></button><button class="round" id="toshop" aria-label="Do'kon">${ICON.shop}</button></div></div>
+    <div class="hud" id="right"><div id="pills"><button class="pill" id="coins" aria-label="Tanga va promokod">${ICON.coin}<span></span><u>+</u></button><div class="pill" id="eco" aria-label="Tabiat">${ICON.leaf}<div><i></i></div></div><button class="pill" id="water" aria-label="Suv sotib olish">${ICON.drop}<span></span><u>+</u></button></div><div id="mapbox"><canvas id="map" width="256" height="256" aria-label="Karta"></canvas><i id="wx" aria-hidden="true"></i></div><div id="mini"><button class="round" id="mute" aria-label="Tovush"></button>${songs.length ? `<button class="round" id="song" aria-label="Ashula tanlash">${ICON.note}</button>` : ''}<button class="round" id="toshop" aria-label="Do'kon">${ICON.shop}</button></div></div>
     <div class="hud" id="stages" hidden></div><div class="hud" id="job" hidden><img alt=""><div><span></span><i><b></b></i></div><em></em></div>
     <button class="hud" id="hint"><img alt=""><span></span></button>
     <div class="hud" id="stick" role="slider" aria-label="Rul" tabindex="-1">${WHEEL}</div><div class="hud" id="cabzone"></div>
@@ -287,7 +295,7 @@ async function start() {
   document.querySelectorAll<HTMLElement>('[data-p]').forEach(b => b.addEventListener('pointerdown', () => { wake(); dye(Number(b.dataset.p)); beep(520, 700); hud(); save(); }));
   /** Ta'mirlash: domkrat traktorni ko'taradi, g'ildiraklar aylanadi, keyin joyiga tushadi */
   let fixing = 0;
-  function fix() { if (fixing > 0 || fm.coins < RULES.fixCost) return beep(180, 140); fm.coins -= RULES.fixCost; fixing = 3.4; for (let i = 0; i < 8; i++) setTimeout(() => snd.play('hitch', { gain: 0.5, rate: 1.1 + i % 3 * 0.18 }), 150 + i * 260); setTimeout(() => { fm.wear = 0; beep(523, 659, 784); pop(fm.x, 3.5, fm.z, ICON.spanner); hud(); save(); }, 2500); hud(); }
+  function fix() { if (fixing > 0 || fm.coins < fixCost(fm)) return beep(180, 140); fm.coins -= fixCost(fm); fixing = 3.4; for (let i = 0; i < 8; i++) setTimeout(() => snd.play('hitch', { gain: 0.5, rate: 1.1 + i % 3 * 0.18 }), 150 + i * 260); setTimeout(() => { fm.wear = 0; beep(523, 659, 784); pop(fm.x, 3.5, fm.z, ICON.spanner); hud(); save(); }, 2500); hud(); }
   function plant() {
     // Nihol traktorning yonidagi eng yaqin bo'sh joyga ekiladi
     if (!fm.saplings && fm.coins < RULES.treeCost) { beep(180, 140); return; }
@@ -301,7 +309,7 @@ async function start() {
   $('#tree').addEventListener('pointerdown', () => { wake(); plant(); });
   let scare = 0;
   /** Signal turi tuningdan: yuk mashinasi — yo'g'on, qo'sh ovoz — ikki nota, kuychi — qisqa kuy */
-  function horn(kind = fm.tune[fm.tractor].horn ?? 0) { const r = [1, 1.16, 0.84, 0.76, 0.94][fm.tractor], at = (rate: number, wait = 0, gain = 0.8) => { if (wait) setTimeout(() => snd.play('horn', { gain, rate }), wait); else snd.play('horn', { gain, rate }); }; if (kind === 1) { at(0.52); at(0.65, 20, 0.6); } else if (kind === 2) { at(1); at(1.26, 0, 0.7); } else if (kind === 3) [1, 1, 1.26, 1.5, 1.26, 1.5].forEach((q, i) => at(q * 1.1, i * 170, 0.6)); else at(r); scare = 1.5; }
+  function horn(kind = fm.tune[fm.tractor].horn ?? 0) { const r = [1, 1.16, 0.84, 0.76, 0.94, 1.1, 1.22, 0.9, 0.68, 0.72][fm.tractor], at = (rate: number, wait = 0, gain = 0.8) => { if (wait) setTimeout(() => snd.play('horn', { gain, rate }), wait); else snd.play('horn', { gain, rate }); }; if (kind === 1) { at(0.52); at(0.65, 20, 0.6); } else if (kind === 2) { at(1); at(1.26, 0, 0.7); } else if (kind === 3) [1, 1, 1.26, 1.5, 1.26, 1.5].forEach((q, i) => at(q * 1.1, i * 170, 0.6)); else at(r); scare = 1.5; }
   let cab = false, rear = false, sight1 = 1;
   /** Orqa ko'rinish oynasi: kabinada doim, tashqarida tugma bosilganda yoki orqaga yurganda */
   scene.add(camera); const mirror = new Mirror(tractor.root, camera), shield = new Shield(tractor.root), backless: THREE.Object3D[] = turfs.map(g => g.mesh);
@@ -309,7 +317,7 @@ async function start() {
   $('#view').addEventListener('pointerdown', () => { wake(); nextView(); });
   $('#back').addEventListener('pointerdown', () => { wake(); rear = !rear; $('#back').classList.toggle('on', rear); $('#back').setAttribute('aria-pressed', String(rear)); beep(rear ? 550 : 440); });
   const setMute = () => { $('#mute').innerHTML = mute ? ICON.mute : ICON.sound; }; setMute();
-  $('#mute').onclick = () => { mute = !mute; setMute(); save(); };
+  $('#mute').onclick = () => { mute = !mute; setMute(); radio.hush(mute); save(); };
 
   /* ---------- Belgilar ---------- */
   const proj = new THREE.Vector3();
@@ -335,7 +343,7 @@ async function start() {
     const b = $('#act'), home = inGarage(fm.x, fm.z) && Math.abs(car.v) < 0.4;
     $('#paint').style.display = home ? 'flex' : 'none'; if (home) document.querySelectorAll<HTMLElement>('[data-p]').forEach(p => p.classList.toggle('on', Number(p.dataset.p) === fm.paints[fm.tractor]));
     act = null; let html = '', poor = false;
-    if (home) { if (fm.wear > 0.04 && fixing <= 0) { poor = fm.coins < RULES.fixCost; html = `${ICON.spanner}${ICON.coin}${RULES.fixCost}`; b.setAttribute('aria-label', "Ta'mirlash"); act = fix; } }
+    if (home) { if (fm.wear > 0.04 && fixing <= 0) { poor = fm.coins < fixCost(fm); html = fixCost(fm) ? `${ICON.spanner}${ICON.coin}${fixCost(fm)}` : `${ICON.spanner}Bepul`; b.setAttribute('aria-label', "Ta'mirlash"); act = fix; } }
     else if ((atStore(fm.x, fm.z) || Math.hypot(fm.x - STORAGE.x, fm.z - STORAGE.z) < STORAGE.r + 4) && fm.store.length && !fm.cart.length && !landing) {
       const sum = worth(fm.store); html = `${ICON.coin}+${sum}`; b.setAttribute('aria-label', 'Presslarni sotish');
       act = () => { fm.coins += sum; fm.store = []; showBales(); pop(SX, 4, SZ, `+${sum}`); snd.play('coin', { gain: 0.7 }); beep(660, 880, 1100); hud(); save(); };
@@ -397,8 +405,8 @@ async function start() {
   /** Selka ulangan, yer tayyor, lekin urug' yo'q */
   const empty = () => fm.tool === 'planter' && (fm.seeds[sowing()] ?? 0) < 1 && nearK >= 0 && fm.fields[nearK].s.some(v => v === 1);
   const noDori = () => fm.tool === 'sprayer' && fm.dori[fm.kind] < 1;
-  let last = 0, sheet: '' | 'dori' | 'seed' | 'water' | 'end' | 'ask' | 'look' | 'coin' = '', after: (() => void) | null = null; let away = false; const halted = () => sheet !== '' || away;
-  function openSheet(kind: 'dori' | 'seed' | 'water' | 'end' | 'ask' | 'look' | 'coin', title: string, text: string, cards: string, foot: string) { sheet = kind; press.gas = press.brake = false; keys.clear(); rul.id = -1; $('#rack').hidden = true; const e = $('#sheet'); e.className = kind; e.hidden = false; $('#sheet header b').innerHTML = title; $('#sheet p').innerHTML = text; $('#sheet .s-cards').innerHTML = cards; $('#sheet footer').innerHTML = foot; }
+  let last = 0, sheet: '' | 'dori' | 'seed' | 'water' | 'end' | 'ask' | 'look' | 'coin' | 'top' | 'song' = '', after: (() => void) | null = null; let away = false; const halted = () => sheet !== '' || away;
+  function openSheet(kind: 'dori' | 'seed' | 'water' | 'end' | 'ask' | 'look' | 'coin' | 'top' | 'song', title: string, text: string, cards: string, foot: string) { sheet = kind; press.gas = press.brake = false; keys.clear(); rul.id = -1; $('#rack').hidden = true; const e = $('#sheet'); e.className = kind; e.hidden = false; $('#sheet header b').innerHTML = title; $('#sheet p').innerHTML = text; $('#sheet .s-cards').innerHTML = cards; $('#sheet footer').innerHTML = foot; }
   /** Tanga oynasi: hozircha promokod, keyin shu yerga reklama ko'rib tanga olish ham qo'shiladi */
   function coinSheet() {
     openSheet('coin', 'Promokod', '', '<form class="promo"><input maxlength="24" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="FERMA-0000-0000" aria-label="Promokod"><button type="button">Olish</button></form><div class="p-say" role="status"></div>', `<span>${ICON.coin}<b>${money(fm.coins)}</b></span>`);
@@ -408,6 +416,18 @@ async function start() {
     f.onsubmit = e => { e.preventDefault(); if (busy) return; busy = true; wake(); say.className = 'p-say'; say.textContent = 'Tekshirilmoqda...'; void redeem(inp.value).then(r => { busy = false; if (r.ok) { fm.coins += r.coins; inp.value = ''; inp.blur(); $('#sheet').classList.remove('typed'); say.className = 'p-say good'; say.textContent = `+${money(r.coins)} tanga olindi!`; snd.play('coin', { gain: 0.9 }); beep(660, 880, 1100); $('#sheet footer b').textContent = money(fm.coins); shop.fresh(); hud(); save(); } else { say.className = 'p-say bad'; say.textContent = r.why; beep(180, 140); } }); };
     if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => inp.focus(), 60);
   }
+  /* Reyting: ball, daraja va jadval. Onlayn manzil qo'yilmaguncha jadvalda kompyuter raqiblar turadi va bu yozib qo'yiladi */
+  let topRows: Row[] | null = null;
+  function topSheet(ask = true) {
+    if (!fm.nick) fm.nick = someName(); const s = score(fm), l = levelOf(s), url = live(), me: Row = { name: fm.nick, s, me: true }, all = board(url ? topRows ?? [] : rivals(fm.day), me), at = all.findIndex(o => o.row.me), next = LEVELS[l + 1], safe = (t: string) => t.replace(/[<>&"]/g, '');
+    const show = all.slice(0, 3).concat(all.slice(Math.max(3, at - 2), Math.max(3, at + 3))), up = all[at - 1];
+    openSheet('top', 'Reyting', '', `<div class="t-me"><div class="t-lv"><b>${LEVELS[l][0]}</b><span>${money(s)} ball</span></div><i class="t-bar"><b style="width:${Math.round(climb(s) * 100)}%"></b></i><small>${next ? `${next[0]} bo'lishga ${money(next[1] - s)} ball` : 'Eng yuqori daraja!'}</small><label>Ismingiz<input maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${safe(fm.nick)}" aria-label="Reytingdagi ismingiz"></label></div><ol class="t-list">${show.map((o, i) => `${i && o.place !== show[i - 1].place + 1 ? '<li class="gap">···</li>' : ''}<li class="${o.row.me ? 'me' : ''}"><em class="p${o.place}">${o.place}</em><span>${o.row.bot ? ICON.bot : ''}${safe(o.row.name)}</span><b>${money(o.row.s)}</b></li>`).join('')}</ol>`,
+      `<span>${url ? (topRows ? (up ? `${safe(up.row.name)}gacha ${money(up.row.s - s + 1)} ball` : 'Siz birinchisiz!') : 'Yuklanmoqda...') : `${ICON.bot}Hozircha kompyuter raqiblar bilan`}</span>`);
+    const inp = $<HTMLInputElement>('#sheet input'); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') inp.blur(); }; inp.oninput = () => { const v = cleanName(inp.value); if (v !== inp.value) inp.value = v; }; inp.onblur = () => { scrollTo(0, 0); setTimeout(() => dispatchEvent(new Event('resize')), 350); const v = cleanName(inp.value).trim(); if (v !== fm.nick) { fm.nick = v || someName(); save(); topSheet(true); } };
+    if (url && ask) void fetchTop(url, me).then(r => { if (r) topRows = r; if (sheet !== 'top') return; if (document.activeElement === $('#sheet input')) return; if (r) topSheet(false); else $('#sheet footer span').textContent = "Internet yo'q, keyinroq yangilanadi"; });
+  }
+  const radio = new Radio();
+  function songSheet() { openSheet('song', 'Ashula tanlang', '', songs.map((o, i) => `<button class="m-row${radio.now === i ? ' on' : ''}" data-song="${i}">${ICON.note}<span>${o.name.replace(/[<>&]/g, '')}</span>${radio.now === i ? '<i class="eq"><b></b><b></b><b></b></i>' : ''}</button>`).join(''), `<button data-song="-1"${radio.now < 0 ? ' class="poor"' : ''}>O'chirish</button>`); }
   function closeSheet() { if (sheet === 'end') return take(); sheet = ''; $('#sheet').hidden = true; hud(); }
   const waterBuy = () => fm.water >= waterMax(fm) - 1 ? `<span>${ICON.drop}Suvingiz: <b>${Math.floor(fm.water)}</b></span><span>Idish to'la</span>` : `<span>${ICON.drop}Suvingiz: <b>${Math.floor(fm.water)}</b></span><button data-do="water" class="${fm.coins < RULES.waterPrice ? 'poor' : ''}">+${RULES.waterPack}${ICON.drop}<i>${ICON.coin}${RULES.waterPrice}</i></button>`;
   let waterK = -1;
@@ -430,12 +450,13 @@ async function start() {
   /** Kun yakuni: qilingan ish ro'yxati va qo'shimcha tangalar */
   function endDay(then?: () => void): boolean {
     const p = prize(fm); if (p.total < 1) return false; after = then ?? null;
-    openSheet('end', `${fm.day}-kun yakuni`, `<span class="stars">${[1, 2, 3].map(i => `<i class="${i <= p.stars ? 'on' : ''}">${ICON.star}</i>`).join('')}</span>`, `<ul>${p.rows.map(o => `<li><span>${o.name}</span><em>${o.value}</em><b>+${o.coins}</b></li>`).join('')}${p.bonus ? `<li class="plus"><span>Yaxshi ish uchun</span><em>${p.stars} yulduz</em><b>+${p.bonus}</b></li>` : ''}</ul>`, `<button data-do="take" class="go">${ICON.coin}+${p.total} olish</button>`);
+    openSheet('end', `${fm.day}-kun yakuni`, `<span class="stars">${[1, 2, 3].map(i => `<i class="${i <= p.stars ? 'on' : ''}">${ICON.star}</i>`).join('')}</span>`, `<ul>${p.rows.map(o => `<li><span>${o.name}</span><em>${o.value}</em><b>+${o.coins}</b></li>`).join('')}${p.bonus ? `<li class="plus"><span>Yaxshi ish uchun</span><em>${p.stars} yulduz</em><b>+${p.bonus}</b></li>` : ''}</ul>`, `<button data-do="take" class="go">${ICON.coin}+${p.total} olish</button><span class="e-top">+${money(p.total * 10)} ball</span>`);
     snd.play('coin', { gain: 0.5 }); beep(523, 659, 784, 1047); return true;
   }
   function take() { const n = claim(fm), f = after; after = null; sheet = ''; $('#sheet').hidden = true; pop(fm.x, 4, fm.z, `+${n}`); snd.play('coin', { gain: 0.9 }); beep(660, 880, 1100); hud(); save(); f?.(); }
   $('#sheet').addEventListener('pointerdown', e => {
     e.stopPropagation(); wake(); const t = e.target as Element, buy = t.closest<HTMLElement>('[data-buy]'), crop = t.closest<HTMLElement>('[data-crop]'), mode = t.closest<HTMLElement>('[data-mode]'), hd = t.closest<HTMLElement>('[data-hd]'), go = t.closest<HTMLElement>('[data-do]');
+    { const s = t.closest<HTMLElement>('[data-song]'); if (s) { const i = Number(s.dataset.song); if (i >= 0 || radio.now >= 0) radio.pick(i < 0 ? radio.now : i); beep(520, 700); if (i < 0) closeSheet(); else songSheet(); return; } if (sheet === 'top' && t.closest('input, label')) return; }
     const bd = t.closest<HTMLElement>('[data-buydori]'), dk = t.closest<HTMLElement>('[data-dori]');
     if (bd) { if (buyDori(fm, bd.dataset.buydori as Dori)) { fm.kind = bd.dataset.buydori as Dori; snd.play('coin', { gain: 0.6 }); beep(520, 700); doriSheet(); hud(); save(); } else beep(180, 140); }
     else if (dk) { fm.kind = dk.dataset.dori as Dori; beep(520, 700); if (fm.dori[fm.kind] >= 1) closeSheet(); else doriSheet(); }
@@ -506,7 +527,7 @@ async function start() {
   const wheelEl = $<HTMLElement>('#stick svg');
   let close: FieldView[] = [], turnOf = 0, spillIn = 0, rural = 6, clock = 0, slow = 0, view = 0, working = 0, deep = false, inSoil = false, turf = false, was: { at: Spot3; wheel: Spot3 } | null = null, camYaw = fm.a, eco = nature(fm), hitAtTime = 0, shake = 0, zoom = 14, reach = 1, roof = 0, dusty = 0, smoky = 0, litterIn = RULES.litterEvery;
   const DUSTY = [new THREE.Color(0xb08a5c), new THREE.Color(0xc9c79a), new THREE.Color(0x4a4a4e)], pipe = new THREE.Vector3(), eye = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ea = new THREE.Euler();
-  const PITCH = [1, 1.14, 0.88, 0.8, 0.96];
+  const PITCH = [1, 1.14, 0.88, 0.8, 0.96, 1.1, 1.18, 1.02, 0.74, 0.7];
   const WX = { sun: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="6.5" fill="#ffd23f"/><g stroke="#ffd23f" stroke-width="3" stroke-linecap="round"><path d="M16 3v3M16 26v3M3 16h3M26 16h3M6.8 6.8l2.1 2.1M23.1 23.1l2.1 2.1M6.8 25.2l2.1-2.1M23.1 8.9l2.1-2.1"/></g></svg>', moon: '<svg viewBox="0 0 32 32"><path d="M21 4a12.5 12.5 0 1 0 7 17A10.5 10.5 0 0 1 21 4z" fill="#dfe8ff"/></svg>', rain: '<svg viewBox="0 0 32 32"><path d="M9 19a5.5 5.5 0 0 1 .4-11A7.5 7.5 0 0 1 23.600 9.600 4.800 4.800 0 0 1 23.500 19z" fill="#dfe6ea"/><g stroke="#5fc0ee" stroke-width="2.600" stroke-linecap="round"><path d="M11 23l-1.500 4M17 23l-1.500 4M23 23l-1.500 4"/></g></svg>' }; let sign: keyof typeof WX | '' = '';
   const weather = new Weather(scene, { sun, hemi, fog: scene.fog as THREE.Fog, sky: sky.material as THREE.ShaderMaterial, leaf: forest.light.value, lamp, wet: wetable, pools }, { thunder: () => snd.play('thunder', { gain: 0.75, rate: 0.85 + Math.random() * 0.25 }), dawn: () => snd.play('rooster', { gain: 0.35 }) });
   const life = new Life(scene, [[POND.x - 2, POND.z, 0.96, 6.5, 6], ...[-72, 66, 178, -190].map((z): [number, number, number, number, number] => [riverX(z), z, -1.52, 5, 3])], scene.fog as THREE.Fog);
@@ -551,11 +572,11 @@ async function start() {
     const turn = rul.a / LOCK; tractor.turned = rul.a; wheelEl.style.transform = `rotate(${(rul.a * 57.3).toFixed(1)}deg)`;
     if (busy) { fixing = Math.max(0, fixing - dt); const t = 3.4 - fixing; tractor.jack = 0.42 * Math.min(1, t / 0.9) * Math.min(1, fixing / 0.7); car.v = 0; }
     else tractor.jack = 0;
-    car.tune = 1 - fm.wear * 0.35; fm.wear = Math.min(1, fm.wear + Math.abs(car.v) * dt * RULES.wearPerMeter);
+    car.tune = 1 - fm.wear * 0.35; fm.wear = Math.min(1, fm.wear + Math.abs(car.v) * dt * RULES.wearPerMeter * wearRate(fm));
     car.slick = weather.wet * 0.2;
     car.step(fm, env, tractor.rig(fm, deep && fm.tool !== 'cart' && fm.tool !== 'mower' ? heavy(fm, ...tractor.toolPos(fm)) : 1), gas, turn, dt, deep && (inSoil || turf));
     pinned = gas && Math.abs(car.v) < 0.45 && Math.sign(pinned || gas) === gas ? pinned + gas * dt : 0;
-    if (car.bang > 0.8 && clock - hitAtTime > 0.25) { hitAtTime = clock; thud(car.bang); fm.wear = Math.min(1, fm.wear + car.bang * RULES.wearPerHit); shake = Math.min(0.4, car.bang * 0.05); }
+    if (car.bang > 0.8 && clock - hitAtTime > 0.25) { hitAtTime = clock; thud(car.bang); fm.wear = Math.min(1, fm.wear + car.bang * RULES.wearPerHit * wearRate(fm)); shake = Math.min(0.4, car.bang * 0.05); }
     { const [tx, tz] = tractor.toolPos(fm), S = Math.sin(fm.a), C = Math.cos(fm.a), me = [{ x: fm.x, z: fm.z, r: 1.6 }, { x: fm.x + S * 3, z: fm.z + C * 3, r: 1.3 }, { x: tx, z: tz, r: 1.8 }]; buses.forEach((b, i) => { if (b.step(dt, [...me, { x: buses[1 - i].at.x, z: buses[1 - i].at.z, r: 5.5 }], camera.position)) snd.play('door', { gain: 0.35, rate: 1.5 }); }); }
     if (bayWait > 0 && (bayWait -= dt) <= 0) showParked();
     working = Math.max(0, working - dt); rain.night = weather.night; rain.step(dt); for (const v of views) v.stream(dt);
@@ -569,7 +590,7 @@ async function start() {
     car.cap = !deep ? 99 : inside || turf || (tk >= 0 && fm.tool === 'plow') ? TOOLS[fm.tool].speed * Math.min(1.35, Math.sqrt(car.power)) * (isBig(fm, fm.tool) ? 0.95 : 1) : 2.6;
     if (was) {
       const go = Math.hypot(at.x - was.at.x, at.z - was.at.z), roll = Math.hypot(wheel.x - was.wheel.x, wheel.z - was.wheel.z); path.tool += go; path.wheel += roll;
-      if (roll > 0.001 && roll < 1.5) { const k = fieldAt(fm.x, fm.z, 0.6); if (k >= 0 && fm.fields[k].own) views[k].tyres(fm, was.wheel, wheel, path.wheel, fm.tractor === 2); }
+      if (roll > 0.001 && roll < 1.5) { const k = fieldAt(fm.x, fm.z, 0.6); if (k >= 0 && fm.fields[k].own) views[k].tyres(fm, was.wheel, wheel, path.wheel, !!WHEELS[fm.tractor].dual); }
       if (deep && inside && car.v > 0.25 && go > 0.001 && go < 1.5) {
         const ripe = fm.tool === 'mower' ? fm.fields[tk].c[cellAt(tk, at.x, at.z)] : null, r = work(fm, at.x, at.z, car.trail, halfOf(fm, fm.tool)), v = views[tk]; if (ripe && r.cells) v.fell(r.list, ripe, car.trail); if (r.bale && fm.tool === 'baler') tractor.eject();
         if (v.trace(fm, was.at, at, path.tool, r.list)) { working = 0.35; spill(dt); }
@@ -655,18 +676,18 @@ async function start() {
     steady(sun, NEAR, weather.toSun, dt); farShade.step(dt, fm.x, fm.z, weather.toSun); farShade.frame(camera, fm.x, fm.z, fm.a); gloss(null, weather.shine); busGloss(null, weather.shine); villageGloss(null, weather.shine); nightWindows(weather.night); solar.envMapIntensity = weather.shine * 1.1;
     if (way && Math.hypot(way.x - fm.x, way.z - fm.z) < 9) { way = null; beep(660, 880); } const goal = way ?? task; mark.visible = !!goal; if (goal) { const y = groundY(goal.x, goal.z); markMat.color.set(way ? 0xff6bd6 : 0xffc42e); mark.position.set(goal.x, y, goal.z); { const d = camera.position.distanceTo(mark.position); cone.scale.setScalar(Math.max(0.35, Math.min(1.7, d / 34))); cone.visible = Math.hypot(goal.x - fm.x, goal.z - fm.z) > 6; } cone.position.y = 5.2 + Math.sin(clock * 4) * 0.5; cone.rotation.y = clock * 2; ring.position.y = 0.4; ring.scale.setScalar(1 + Math.sin(clock * 4) * 0.12); }
     views.forEach(v => { if (v.sign.visible) v.sign.position.y = Math.abs(Math.sin(clock * 3)) * 0.25; });
-    snd.listen(cab ? fm.x : camera.position.x, cab ? fm.z : camera.position.z, a); snd.step(dt, { on: true, rpm: car.rpm, gas: car.gas, speed: Math.abs(car.v), soft: car.surface !== 'road', cab, pitch: PITCH[fm.tractor], wear: fm.wear, dig: working > 0 ? 1 : 0, rain: weather.rain, night: weather.night });
+    radio.place(cab); snd.listen(cab ? fm.x : camera.position.x, cab ? fm.z : camera.position.z, a); snd.step(dt, { on: true, rpm: car.rpm, gas: car.gas, speed: Math.abs(car.v), soft: car.surface !== 'road', cab, pitch: PITCH[fm.tractor], wear: fm.wear, dig: working > 0 ? 1 : 0, rain: weather.rain, night: weather.night });
     app.classList.toggle('rear', mirror.on && !cab); shield.step(dt, fm.tractor, roof > 0.5 ? 0 : weather.rain, 1 - weather.night * 0.6); mirror.step(dt, renderer, scene, fm.tractor, cab, !cab && (rear || car.v < -0.4), c => farShade.frame(c, fm.x, fm.z, fm.a), backless, app.clientWidth, app.clientHeight, camera.aspect < 0.8 ? 118 : 62); farShade.frame(camera, fm.x, fm.z, fm.a);
     renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
   }
   let odd = true;   // birinchi kadrda soya xaritasi albatta chizilishi kerak
   /* ---------- Do'kon: o'yindan oldin narsalar ko'rgazmada aylanib turadi ---------- */
-  const dress = (t = fm.tractor, tune = fm.tune[t]) => { tractor.dress(t, tune, fm.plates[t]); const b = beam(tune); lamp.color.setHex(b.color); weather.beam = b.power; tractor.body(tractor.kind); };
+  const dress = (t = fm.tractor, tune = fm.tune[t]) => { tractor.dress(t, tune, fm.plates[t], bestKit(fm) + 1); const b = beam(tune); lamp.color.setHex(b.color); weather.beam = b.power; tractor.body(tractor.kind); };
   const equip = () => { tractor.body(fm.tractor); dress(); paint.color.set(PAINTS[fm.paints[fm.tractor]] ?? PAINTS[0]); tractor.select(fm.tool, fm); tractor.showLoad(fm.cart); showParked(); car.place(fm, env); };
   let flash = 0, camSide = 0;
   const shop = new Shop(app, () => fm, pic, ICON.coin, {
     change() { const l = shop.look; tractor.body(l.tractor); dress(l.tractor, l.tune); paint.color.set(PAINTS[fm.paints[l.tractor]] ?? PAINTS[0]); showHall(l.tractor); flash = 1; redye(); },
-    play() { app.classList.remove('shopping'); camera.clearViewOffset(); look.yaw = look.pitch = 0; equip(); showHall(fm.tractor); camYaw = fm.a; zoom = 14; roof = 1; loose.show(true); tractor.cartLoad.show(true); for (const t of Object.values(tractor.tools)) t.pivot.visible = t === tractor.tools[fm.tool]; resize(); task = nextTask(fm, BARN); wake(); snd.ignite(); hud(); save(); },
+    play() { inside1 = false; tractor.man.visible = !cab; tractor.indoors(cab); camera.near = cab ? 0.08 : 0.5; showKit(bestKit(fm)); app.classList.remove('shopping'); camera.clearViewOffset(); look.yaw = look.pitch = 0; equip(); showHall(fm.tractor); camYaw = fm.a; zoom = 14; roof = 1; loose.show(true); tractor.cartLoad.show(true); for (const t of Object.values(tractor.tools)) t.pivot.visible = t === tractor.tools[fm.tool]; resize(); task = nextTask(fm, BARN); wake(); snd.ignite(); hud(); save(); },
     honk(k) { horn(k); },
     sound(ok, buy) { wake(); if (buy) { snd.play('coin', { gain: 0.8 }); beep(523, 659, 784, 1047); } else if (ok) snd.play('hitch', { gain: 0.3, rate: 1.5 }); else beep(180, 140); },
   });
@@ -677,8 +698,13 @@ async function start() {
   $('#sh-new').addEventListener('pointerdown', () => { wake(); beep(440); openSheet('ask', 'Yangidan boshlaysizmi?', "Tangalar, traktorlar, yerlar va ekinlar o'chib ketadi.", '', '<button data-do="close">Yo\'q, davom etaman</button><button data-do="wipe" class="bad">Ha, boshidan</button>'); });
   const shotA = new THREE.Vector3(), shotB = new THREE.Vector3(), shotC = new THREE.Vector3(), sight = [0.4, 6, 2, 1.4, 1.2]; let near1 = 0;
   /** Qismga qarash: burchak (0 — oldidan, π — orqadan), masofa, kamera balandligi, qaraladigan nuqta balandligi va oldinga surilishi */
-  const SIGHT: Record<PartId, [number, number, number, number, number]> = { plate: [0.34, 6, 1.7, 1.2, 2.4], tint: [-0.78, 5.6, 2.6, 2.1, 0.8], lamp: [0.3, 5.4, 1.9, 1.4, 2.8], bar: [0.45, 6.4, 3.6, 2.6, 0.8], beacon: [0.7, 6.4, 3.8, 2.7, 0.4], guard: [0.5, 6, 1.7, 1.05, 2.9], pipe: [0.66, 6.2, 2.7, 1.9, 1.4], rim: [1.25, 5.6, 1.3, 0.95, 1.3], wrap: [0.64, 5.8, 3.3, 1.7, 1.8], flag: [-0.72, 6.4, 3.3, 3.1, 0], neon: [-0.78, 7, 1.5, 0.9, 1.4], charm: [0.12, 4.6, 2.75, 2.45, 0.8], horn: [0.42, 7, 2.1, 1.4, 1.2] };
+  const SIGHT: Partial<Record<PartId, [number, number, number, number, number]>> = { plate: [0.34, 6, 1.7, 1.2, 2.4], tint: [-0.78, 5.6, 2.6, 2.1, 0.8], lamp: [0.3, 5.4, 1.9, 1.4, 2.8], bar: [0.45, 6.4, 3.6, 2.6, 0.8], beacon: [0.7, 6.4, 3.8, 2.7, 0.4], guard: [0.5, 6, 1.7, 1.05, 2.9], pipe: [0.66, 6.2, 2.7, 1.9, 1.4], rim: [1.25, 5.6, 1.3, 0.95, 1.3], wrap: [0.64, 5.8, 3.3, 1.7, 1.8], neon: [-0.78, 7, 1.5, 0.9, 1.4], horn: [0.42, 7, 2.1, 1.4, 1.2] };
   /** Garaj ichidagi tanlov: traktor old tomondan, vosita esa yon tomondan ko'rinadi */
+  /** Salon qismlari: kamera kabina ichida turadi — [ko'z x, y, z, qarash x, y, z] */
+  const CABIN: Partial<Record<PartId, number[]>> = { helm: [0.02, 2.55, -0.1, -0.02, 2.04, 0.6], seat: [0.42, 2.5, 0.62, -0.02, 1.96, -0.2], dash: [0.02, 2.5, -0.2, -0.06, 1.95, 0.8], mat: [0.4, 2.3, -0.05, -0.02, 1.44, 0.42], knob: [-0.1, 2.32, -0.16, -0.43, 1.98, 0.16], glow: [0.08, 2.58, -0.46, -0.1, 2.05, 0.8], flag: [-0.2, 2.52, 0.2, -0.62, 2.56, 0.84], charm: [0.06, 2.62, 0.02, 0.1, 2.5, 0.75] }, inner = [0, 0, 0, 0, 0, 0]; let inside1 = false;
+  const kitShow = new THREE.Group(), kitCase: (THREE.Group | undefined)[] = []; { const t = group(kitTable()); kitShow.add(t); kitShow.position.set(KIT_AT.x, 0.08, KIT_AT.z); scene.add(kitShow); }
+  /** Garajdagi stol ustida sotib olingan eng yaxshi nabor, do'konda esa tanlangani turadi */
+  const showKit = (k: number) => { if (k >= 0 && !kitCase[k]) { const o = kitCase[k] = group(kitModel(k)); o.position.y = k === 3 ? 0 : 0.88; kitShow.add(o); } kitCase.forEach((o, i) => { if (o) o.visible = i === k; }); kitShow.children[0].visible = k >= 0 && k < 3; };
   function exhibit(dt: number) { life.indoors(true); inside.visible = true;
     clock += dt; const l = shop.look, id = l.tool, w = app.clientWidth, h = app.clientHeight, tall = w < h, pose = { ...fm, ...START, tool: id ?? fm.tool, use: l.big && id ? [id] : [], cart: [] } as Farm; tractor.sizes(pose);
     tractor.dark = l.part === 'neon' || l.part === 'lamp' || l.part === 'bar' || l.part === 'beacon' ? 0.85 : 0.2; if (flash === 1) car.place(pose, env); for (const [k, t] of Object.entries(tractor.tools)) t.pivot.visible = k === id; tractor.pose(pose, dt, id === 'baler' || id === 'digger'); parked.forEach((o, k) => { o.visible = k !== id; });
@@ -686,13 +712,16 @@ async function start() {
     // Tuning: kamera tanlangan qismning oldiga boradi
     { const v = l.part ? SIGHT[l.part] : null; near1 += ((v ? 1 : 0) - near1) * Math.min(1, dt * 3.5); if (v) { const k = near1 < 0.05 ? 1 : Math.min(1, dt * 4), S = tractor.seat; for (const [i, q] of [v[0], v[1] * (tall ? 1.45 : 1), v[2] + S, v[3] + S, v[4]].entries()) sight[i] += (q - sight[i]) * k; } }
     const t = 0.42 + Math.sin(clock * 0.25) * 0.1 - Math.max(-1, Math.min(0.75, look.yaw)), R = tall ? 11.5 : 8.6, el = Math.max(-0.3, Math.min(0.5, look.pitch)); shotA.set(START.x + 1.4 + Math.cos(t) * R, 2.3 + el * 4, START.z + Math.sin(t) * R); shotB.set(START.x - (tall ? 3.8 : 2.2) - Math.max(-2.5, Math.min(4, look.yaw * 4)), 2.7 + el * 2.4, START.z + 9);
-    camera.position.lerpVectors(shotA, shotB, u); shotA.set(START.x + 1.2, 1.35, START.z); shotB.set(START.x - (tall ? 4 : 2.6), 1.15, START.z); { const k = near1 * near1 * (3 - 2 * near1); shotA.lerp(shotB, u); if (k > 0.001) { const a = sight[0] - Math.max(-1.6, Math.min(1.6, look.yaw)); shotC.set(START.x + 1.2 + Math.cos(a) * sight[1], Math.max(0.5, sight[2] + look.pitch * 3), START.z + Math.sin(a) * sight[1]); camera.position.lerp(shotC, k); shotC.set(START.x + sight[4], sight[3], START.z); shotA.lerp(shotC, k); } camera.lookAt(shotA); } camera.fov = tall ? 66 + u * 24 : 54; camera.setViewOffset(w, h, tall ? 0 : w * 0.12, tall ? h * 0.06 : h * 0.11, w, h);
-    weather.studio(); forest.update(camera.position); grass.update(START.x + 10, START.z); sky.position.copy(camera.position); sun.target.position.set(START.x, 0, START.z); steady(sun, NEAR, weather.toSun, dt); farShade.step(dt, START.x, START.z, weather.toSun); farShade.frame(camera, START.x, START.z, START.a); gloss(null, 1); mark.visible = false; flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, 0); blow(clock, false);
+    camera.position.lerpVectors(shotA, shotB, u); shotA.set(START.x + 1.2, 1.35, START.z); shotB.set(START.x - (tall ? 4 : 2.6), 1.15, START.z); { const k = near1 * near1 * (3 - 2 * near1); shotA.lerp(shotB, u); if (k > 0.001) { const a = sight[0] - Math.max(-1.6, Math.min(1.6, look.yaw)); shotC.set(START.x + 1.2 + Math.cos(a) * sight[1], Math.max(0.5, sight[2] + look.pitch * 3), START.z + Math.sin(a) * sight[1]); camera.position.lerp(shotC, k); shotC.set(START.x + sight[4], sight[3], START.z); shotA.lerp(shotC, k); } camera.lookAt(shotA); } camera.fov = tall ? 66 + u * 24 : 54;
+    { const S = tractor.seat, c0 = l.part ? CABIN[l.part] : undefined, c = c0 && S ? c0.map((v, i) => (i === 2 ? Math.max(0.08, v) : v)) : c0, now = !!c; if (now !== inside1) { inside1 = now; tractor.man.visible = !now; tractor.indoors(now); camera.near = now ? 0.04 : 0.5; } if (c) { for (let i = 0; i < 6; i++) inner[i] += (c[i] - inner[i]) * (inner[1] ? Math.min(1, dt * 5) : 1); const a = look.yaw * 0.8, dx = inner[3] - inner[0], dz = inner[5] - inner[2]; camera.position.set(inner[0], inner[1] + S, inner[2] + S).applyMatrix4(tractor.root.matrixWorld); camera.lookAt(shotC.set(inner[0] + dx * Math.cos(a) - dz * Math.sin(a), inner[4] + S + look.pitch * 1.2, inner[2] + S + dz * Math.cos(a) + dx * Math.sin(a)).applyMatrix4(tractor.root.matrixWorld)); camera.fov = tall ? 84 : 66; } else inner[1] = 0;
+      if (l.kit !== undefined) { const h = l.kit === 3 ? 1.05 : 0.95, a = 1.1 - look.yaw * 0.8, d = l.kit === 3 ? 2.5 : 1.55; camera.position.set(KIT_AT.x + Math.cos(a) * d * 0.6 - 0.25, h + 0.75 + look.pitch, KIT_AT.z + Math.sin(a) * d); camera.lookAt(KIT_AT.x + 0.1, h - (l.kit === 3 ? 0.3 : 0.02), KIT_AT.z); camera.near = 0.05; inside1 = true; } showKit(l.kit ?? bestKit(fm)); } camera.setViewOffset(w, h, tall ? 0 : w * 0.12, tall ? h * 0.06 : h * 0.11, w, h);
+    shield.step(dt, tractor.kind, 0, 1); weather.studio(); forest.update(camera.position); grass.update(START.x + 10, START.z); sky.position.copy(camera.position); sun.target.position.set(START.x, 0, START.z); steady(sun, NEAR, weather.toSun, dt); farShade.step(dt, START.x, START.z, weather.toSun); farShade.frame(camera, START.x, START.z, START.a); gloss(null, 1); mark.visible = false; flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, 0); blow(clock, false);
     snd.listen(camera.position.x, camera.position.z, 0); snd.step(dt, { on: false, rpm: 0, gas: 0, speed: 0, soft: false, cab: false, pitch: 1, wear: 0, dig: 0 }); renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
   }
   /** reach — tashqi kamera uzoqligi, sight1 — kabinada ko'rish kengligi: kompyuterda sichqoncha g'ildiragi bilan o'zgaradi */
+  $('#sh-top').addEventListener('pointerdown', () => { wake(); beep(440); topSheet(); }); document.querySelector('#song')?.addEventListener('pointerdown', () => { wake(); beep(440); songSheet(); });
   $('#sh-coins').addEventListener('pointerdown', () => { wake(); beep(440); coinSheet(); });
-  desktop({ app, keys, wake, shopping: () => app.classList.contains('shopping'), sheet: () => sheet, closeSheet, shopKey: c => shop.key(c), horn: () => horn(), mute: () => $('#mute').click(), pause: on => { away = on; snd.rest(on); if (on) save(); else last = 0; },
+  desktop({ app, keys, wake, shopping: () => app.classList.contains('shopping'), sheet: () => sheet, closeSheet, shopKey: c => shop.key(c), horn: () => horn(), mute: () => $('#mute').click(), pause: on => { away = on; snd.rest(on); radio.hush(on || mute); if (on) save(); else last = 0; },
     map: () => { const o = $('#atlas'); o.hidden = !o.hidden; if (!o.hidden) atlas(); }, zoom: k => { if (cab) { sight1 = Math.max(0.5, Math.min(1.2, sight1 * k)); resize(); } else reach = Math.max(0.55, Math.min(2.1, reach * k)); } });
   if (phone) forest.reach = 0.85;
   /** Har 2 soniyada bir: fps — o'rtacha tezlik */
@@ -724,7 +753,7 @@ async function start() {
   if (test) Object.assign(window, { G: { icons, out, irr: world.irrigation, equip, horn, TRACKS, ROADS, BARN, doriSheet, get sunk() { return sunk; }, mirror, shield, buses, get ratio() { return ratio; }, govern, THREE, onRoad, onWalk, onDirt, farShade, weather, soak, waterSheet, seedSheet, endDay, take, closeSheet, get sheet() { return sheet; }, posts, get task() { return task; }, hoist, F: FIELDS, splash, forest, herds, snd, scene, camera, get fm() { return fm; }, shop, openShop, exhibit, pour, rain, soft, info, tractor, car, env, keys, press, rul, hubAt, fix, garage: world.garage, look, update, present, hud, renderer, views, plant, pick, nextView, spots: world.spots, act: () => act?.(), showAll: () => { views.forEach(v => { v.ground(fm); v.crops(fm); }); showBales(); showTrees(); showLitter(); } } });
   else requestAnimationFrame(loop);
   // Ilova orqaga o'tsa: saqlanadi va ovoz to'xtaydi
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); last = 0; keys.clear(); press.gas = press.brake = false; } snd.rest(document.hidden); if (ac) void (document.hidden ? ac.suspend() : ac.resume()); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); last = 0; keys.clear(); press.gas = press.brake = false; } snd.rest(document.hidden); radio.hush(document.hidden || mute); if (ac) void (document.hidden ? ac.suspend() : ac.resume()); });
   // Android'dagi "orqaga" tugmasi: ochiq oyna bo'lsa yopadi, bo'lmasa false qaytaradi va ilova chiqishni so'raydi
   Object.assign(window, { ortga: () => { if (sheet) { closeSheet(); return true; } if (!$('#rack').hidden) { $('#rack').hidden = true; return true; } save(); return false; } });
 }

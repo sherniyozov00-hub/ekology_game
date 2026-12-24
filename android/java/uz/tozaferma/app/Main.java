@@ -96,7 +96,7 @@ public class Main extends Activity {
       try {
         InputStream in = getAssets().open(path.substring(1));
         boolean page = path.endsWith(".html");
-        return new WebResourceResponse(page ? "text/html" : path.endsWith(".glb") ? "model/gltf-binary" : "application/octet-stream", page ? "utf-8" : null, 200, "OK", head, in);
+        return new WebResourceResponse(page ? "text/html" : path.endsWith(".glb") ? "model/gltf-binary" : path.endsWith(".mp3") ? "audio/mpeg" : "application/octet-stream", page ? "utf-8" : null, 200, "OK", head, in);
       } catch (IOException e) { /* yo'q fayl */ }
     }
     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", head, new ByteArrayInputStream(new byte[0]));

@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "top": {
+      ".read": true,
+      ".indexOn": ["s"],
+      "$id": {
+        ".write": "$id.length === 20 && newData.exists()",
+        ".validate": "newData.hasChildren(['n','s','t'])",
+        "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14" },
+        "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100000000 && (!data.exists() || newData.val() >= data.val())" },
+        "t": { ".validate": "newData.val() === now" },
+        "$x": { ".validate": false }
+      }
+    }
+  }
+}

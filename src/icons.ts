@@ -1,10 +1,14 @@
 // Tuning bo'limidagi tugma rasmlari: har bir qism va variant uchun kichik chizma
 import { PARTS, type PartId } from './tunes';
 import { drawFlag, drawPlate, drawWrap } from './tuning';
+import { DASH, MATT, SEATS, drawCloth } from './salon';
 const hex = (c = 0xffffff) => `#${c.toString(16).padStart(6, '0')}`, seen = new Map<string, string>();
 const NO = '<circle cx="24" cy="24" r="13" fill="none" stroke="#a08a6c" stroke-width="4"/><path d="M15 33 33 15" stroke="#a08a6c" stroke-width="4"/>';
 const D: Record<PartId, (o: number, c: string) => string> = {
-  plate: () => '', wrap: () => '', flag: () => '',
+  plate: () => '', wrap: () => '', flag: () => '', seat: () => '', dash: () => '', mat: () => '',
+  helm: (o, c) => `<circle cx="24" cy="24" r="17" fill="none" stroke="#0e1012" stroke-width="8"/><circle cx="24" cy="24" r="17" fill="none" stroke="${o ? c : '#59636a'}" stroke-width="5"/><path d="M24 24v15M24 24 11 17M24 24l13-7" stroke="#cfd6d9" stroke-width="4.500"/><circle cx="24" cy="24" r="6" fill="#23282c"/>`,
+  knob: (o, c) => `<path d="M24 44V26" stroke="#a3adb3" stroke-width="4"/>` + (o === 3 ? '<path d="M12 27V17l12-9 12 9v10z" fill="#17191b"/><path d="M14 24h20M24 12l3 4-3 4-3-4z" stroke="#fff" stroke-width="2" fill="none"/>' : o === 0 ? '<rect x="16" y="7" width="16" height="22" rx="7" fill="#15181a" stroke="#59636a" stroke-width="2"/><rect x="20" y="10" width="8" height="4" rx="1.500" fill="#ff7a2a"/>' : `<circle cx="24" cy="17" r="12.500" fill="#eef3f5"/>${o === 2 ? `<circle cx="24" cy="17" r="7" fill="${c}"/><path d="M20 17a4 4 0 0 1 8 0" stroke="#ffb3bd" stroke-width="2" fill="none"/>` : '<circle cx="20" cy="13" r="3.500" fill="#fff"/>'}`),
+  glow: (o, c) => (!o ? NO : `<path d="M6 34V20c0-5 4-8 9-8h18c5 0 9 3 9 8v14z" fill="#15181b"/><path d="M10 30V21c0-3 2-5 5-5h18c3 0 5 2 5 5v9" fill="none" stroke="${c}" stroke-width="3.500"/><path d="M10 38h28" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`),
   tint: (_o, c) => `<path d="M9 36 14 12h20l5 24z" fill="${c}" stroke="#15181b" stroke-width="3.5" stroke-linejoin="round"/><path d="M19 31 23 17M26 31l3-10" stroke="#fff" stroke-opacity=".55" stroke-width="2.600" stroke-linecap="round"/>`,
   lamp: (o, c) => (o === 4 ? `<rect x="7" y="13" width="22" height="22" rx="5" fill="#15181b"/><circle cx="18" cy="24" r="7.500" fill="none" stroke="#fff" stroke-width="2.600"/><circle cx="18" cy="24" r="2.600" fill="#dfeaff"/>` : o === 1 ? `<rect x="6" y="15" width="24" height="18" rx="4" fill="#15181b"/><path d="M11 19v10M18 19v10M25 19v10" stroke="${c}" stroke-width="4.500"/>` : o === 3 ? `<rect x="6" y="15" width="24" height="18" rx="4" fill="#15181b"/><path d="M9 21h18" stroke="${c}" stroke-width="5"/><path d="M9 29h18" stroke="#fff" stroke-width="2"/>` : `<path d="M28 12v24C16 36 8 31 8 24s8-12 20-12z" fill="${c}" stroke="#d6dde1" stroke-width="3"/>`) + `<path d="M34 16l8-3M35 24h8M34 32l8 3" stroke="${c}" stroke-width="3.200" stroke-linecap="round"/>`,
   bar: (o, c) => (!o ? NO : o === 2 ? `<path d="M5 33h38" stroke="#15181b" stroke-width="4"/>${[10, 19.3, 28.700, 38].map(x => `<circle cx="${x}" cy="24" r="4.800" fill="${c}" stroke="#15181b" stroke-width="2.400"/>`).join('')}` : [o === 3 ? 13 : 20, ...(o === 3 ? [27] : [])].map(y => `<rect x="4" y="${y}" width="40" height="9" rx="3" fill="#15181b"/><path d="M8 ${y + 4.5}h32" stroke="${c}" stroke-width="4" stroke-dasharray="3.400 1.800"/>`).join('')),
@@ -20,6 +24,10 @@ const D: Record<PartId, (o: number, c: string) => string> = {
 export function partIcon(p: PartId, o: number, slot: boolean, plate: string): string {
   if (slot && !o && p !== 'tint' && p !== 'rim' && p !== 'pipe' && p !== 'horn') o = 1; const key = `${p}${o}${p === 'plate' ? plate : ''}`, had = seen.get(key); if (had) return had; let url: string;
   if ((p === 'wrap' || p === 'flag') && o) url = (p === 'wrap' ? drawWrap(o) : drawFlag(o)).toDataURL();
+  else if (p === 'seat' || p === 'dash' || p === 'mat') { // matoning o'zi ko'rinadi
+    const cv = document.createElement('canvas'); cv.width = cv.height = 96; const c = cv.getContext('2d')!, im = drawCloth((p === 'seat' ? SEATS : p === 'dash' ? DASH : MATT)[o]), shape = new Path2D(p === 'seat' ? 'M30 8h36c6 0 9 4 9 10v36h7c5 0 8 3 8 8v12c0 5-3 8-8 8H14c-5 0-8-3-8-8V62c0-5 3-8 8-8h7V18c0-6 3-10 9-10z' : p === 'dash' ? 'M6 66V44c0-12 8-20 20-20h44c12 0 20 8 20 20v22z' : 'M10 14h76v68H10z');
+    c.save(); c.clip(shape); c.drawImage(im, 0, 0, 96, 96); if (p === 'seat') { c.fillStyle = '#0005'; c.fillRect(0, 52, 96, 5); } c.restore(); c.strokeStyle = '#0e1012'; c.lineWidth = 4; c.stroke(shape); if (p === 'dash') for (const x of [32, 64]) { c.fillStyle = '#101416'; c.beginPath(); c.arc(x, 47, 13, 0, 7); c.fill(); c.strokeStyle = '#ff5a2a'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, 47); c.lineTo(x + 6, 38); c.stroke(); } url = cv.toDataURL();
+  }
   else if (p === 'plate' && o) url = drawPlate(plate, o).toDataURL();
   else url = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">${(p === 'wrap' || p === 'flag' || p === 'plate') ? NO : D[p](o, hex(PARTS[p].opts[o].c))}</svg>`)}`;
   if (p === 'plate') for (const k of seen.keys()) if (k.startsWith('plate') && !k.endsWith(plate)) seen.delete(k); seen.set(key, url); return url;

@@ -52,6 +52,26 @@ Tanga yonidagi **+** bosiladi (garajda ham, o'yinda ham, suv oynasidan ham kiril
 
 Kodlarning o'zi repozitoriyda yo'q: ular `android/kalit/promokod.txt` da (git'ga tushmaydi), o'yinda esa faqat teskari ochilmaydigan izi turadi (`src/promo.json`). Yangi kodlar: `promokod.txt` ni tahrirlab, `node tools/promokod.mjs`.
 
+## Traktorlar
+
+O'n xil traktor bor. Yangi beshtasi (`src/fleet.ts`): **Zahmat** (oddiy, dvigateli ochiq), **Paxtakor** (uch g'ildirakli, soyabonli), **Tulpor** (zamonaviy), **Bo'ron** (gigant), **Temirtan** (butun zanjirli). Do'kondagi rasmlari `python3 tools/pics.py` bilan yangilanadi.
+
+## Salon
+
+`src/salon.ts`: panel, tirik spidometr va aylanish o'lchagich, magnitola, richaglar, o'rindiq. Tuning bo'limlari: rul, o'rindiq, panel, gilamcha, richag, salon nuri, bayroqcha, taqinchoq. Bayroqcha o'ng tepa burchakdagi tutqichga o'rnatiladi.
+
+## Kalit naborlari
+
+To'rt xil (`KITS`, `src/config.ts`): ta'mir arzonlashadi, traktor sekinroq eskiradi. Eng yaxshisi garajdagi stolda turadi.
+
+## Ashulalar
+
+mp3 fayllar `public/music` ga qo'yiladi, ro'yxati `src/songs.json` da: `[{ "file": "1.mp3", "name": "Ashula nomi" }]`. Ro'yxat bo'sh bo'lsa, tugma ko'rinmaydi.
+
+## Reyting
+
+Ball faqat qilingan ish uchun (`src/rating.ts`): promokod va xarid ball qo'shmaydi. Hozir jadvalda kompyuter raqiblar turadi va bu yozib qo'yilgan. Haqiqiy o'yinchilar uchun: Firebase Realtime Database oching, `tools/reyting-qoidalari.json` ni qoidalarga qo'ying, manzilini `src/online.json` ga yozing.
+
 ## Tuning
 
 Do'kondagi "Tuning" bo'limi hamma traktorga ishlaydi. 13 xil qism bor: nomer (matni o'zgaradi, oldi, orqasi, yoni va tomiga taqiladi), tonirovka, faralar, tom chirog'i, mayoq, old himoya, tutun quvuri, disklar, naqsh, bayroq, ostki nur, taqinchoq va signal. Olingan qism hamma traktorga taqiladi, "Zavod" tanlansa asl holiga qaytadi. Ro'yxat va narxlar `src/tunes.ts` da, qismlarning o'zi `src/tuning.ts` da.

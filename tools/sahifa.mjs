@@ -1,7 +1,7 @@
 // iPhone va boshqa telefonlar uchun ochiq sahifa: npx vite build && node tools/sahifa.mjs → build/sahifa
 // Bosh ekranga qo'shilsa ilovadek ochiladi, bir marta ochilgach internetsiz ham ishlaydi. Shu papka gh-pages shoxiga qo'yiladi.
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 const out = 'build/sahifa'; rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 let html = readFileSync('dist/index.html', 'utf8'); const glb = readFileSync('dist/models.glb');
 const put = (a, b) => { if (html.split(a).length !== 2) throw new Error(`topilmadi: ${a}`); html = html.replace(a, () => b); };
@@ -26,7 +26,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').ca
 })();
 </script>
 </body>`);
-writeFileSync(`${out}/index.html`, html); cpSync('dist/models.glb', `${out}/models.glb`); for (const n of [180, 192, 512]) cpSync(`ios/belgi-${n}.png`, `${out}/belgi-${n}.png`); writeFileSync(`${out}/.nojekyll`, '');
+writeFileSync(`${out}/index.html`, html); cpSync('dist/models.glb', `${out}/models.glb`); if (existsSync('dist/music')) cpSync('dist/music', `${out}/music`, { recursive: true }); for (const n of [180, 192, 512]) cpSync(`ios/belgi-${n}.png`, `${out}/belgi-${n}.png`); writeFileSync(`${out}/.nojekyll`, '');
 writeFileSync(`${out}/manifest.webmanifest`, JSON.stringify({ name: 'Toza ferma', short_name: 'Toza ferma', lang: 'uz', start_url: './', scope: './', display: 'fullscreen', orientation: 'any', background_color: '#5f9e3f', theme_color: '#5f9e3f', icons: [192, 512].map(n => ({ src: `./belgi-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) }));
 const v = createHash('sha256').update(html).update(glb).digest('hex').slice(0, 12);
 // Sahifa avval internetdan olinadi (yangi versiya darrov keladi), internet bo'lmasa saqlangani ochiladi

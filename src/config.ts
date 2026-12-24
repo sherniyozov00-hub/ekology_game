@@ -105,6 +105,11 @@ export const TRACTORS: TractorDef[] = [
   { name: 'Polvon', price: 700, about: "Qo'sh g'ildirak, og'ir ishga", power: 1.7, top: 1.12, turn: 1, grip: 1.25, paint: 2 },
   { name: 'Alpomish', price: 1500, about: "Zanjirli, eng kuchlisi", power: 2.4, top: 1.2, turn: 1.08, grip: 1.6, paint: 1 },
   { name: 'Klass Arion 631', price: 0, about: "O'rta kuchli, hamma ishga", power: 1.15, top: 1.08, turn: 1.03, grip: 1.1, paint: 6 },
+  { name: 'Zahmat', price: 150, about: "Eski maktab: sodda va chidamli", power: 0.95, top: 0.96, turn: 1.12, grip: 0.98, paint: 2 },
+  { name: 'Paxtakor', price: 450, about: "Uch g'ildirakli, joyida buriladi", power: 0.9, top: 1.05, turn: 1.3, grip: 0.95, paint: 4 },
+  { name: 'Tulpor', price: 3000, about: "Eng zamonaviysi: tez va kuchli", power: 2, top: 1.42, turn: 1.15, grip: 1.35, paint: 0 },
+  { name: "Bo'ron", price: 6000, about: "Gigant: olti g'ildirak, katta kuch", power: 2.8, top: 1.2, turn: 0.95, grip: 1.55, paint: 5 },
+  { name: 'Temirtan', price: 9000, about: "Butun zanjirli, loyda ham botmaydi", power: 3, top: 0.95, turn: 1.05, grip: 1.9, paint: 1 },
 ];
 /** Vositalarning katta turi: keng ishlaydi, arava esa ko'proq oladi */
 export const BIGGER: Record<ToolId, { name: string; price: number; half: number; about: string }> = {
@@ -128,6 +133,14 @@ export const UPS: Record<UpId, { name: string; price: number; about: string }> =
   auto: { name: "Avto sug'orish", price: 500, about: "Tomorqani o'zi sug'orib turadi" },
   solar: { name: 'Quyosh paneli', price: 600, about: 'Toza energiya: har 20 soniyada 1 tanga' },
 };
+/** Kalit naborlari: eng kattasi ishlatiladi. fix — ta'mir narxi, wear — eskirish tezligi */
+export const KITS = [
+  { name: 'Kichik nabor', price: 80, about: "24 ta kalit va atvyorka", fix: 8, wear: 0.9 },
+  { name: 'Usta nabori', price: 250, about: "82 ta: golovkalar, treshotka", fix: 6, wear: 0.78 },
+  { name: 'Katta nabor', price: 700, about: "150 ta, ikki qavatli quti", fix: 3, wear: 0.64 },
+  { name: 'Usta shkafi', price: 1800, about: "Elektr kalit bilan, ta'mir bepul", fix: 0, wear: 0.5 },
+];
+export const KIT_AT = { x: -68, z: -51.25 };
 export const PAINTS = [0x0f9aa0, 0xc8321f, 0x2460b8, 0xe8811a, 0xe9b41c, 0x414a53, 0x9dbe23];
 /** Simyog'ochlar: yo'l kirishlarini to'smasligi uchun ba'zilari surilgan */
 export const POLES_EW = [-390, -360, -330, -300, -270, -232, -200, -172, -146, -108, -84, -56, -28, 30, 68, 98, 122, 180, 210, 240, 282, 312, 342, 372], POLES_NS = [-390, -360, -330, -300, -270, -246, -212, -180, -162, -134, -104, -78, -44, 53, 90, 124, 152, 180, 208, 250, 280, 310, 340, 370];

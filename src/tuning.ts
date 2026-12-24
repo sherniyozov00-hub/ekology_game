@@ -18,6 +18,11 @@ export const SPOTS: Spot[] = [
   box4([0.385, 1.47, 3.49, 0.23, 0.17], [0.8, 3.965, 0.5], [1.3, 3.2, 0.3]), box4([0.3, 1.24, 3.61, 0.22, 0.11], [0.8, 3.9, 0.45], [1.3, 3.1, 0.3]),
   box4([0.35, 1.52, 3.585, 0.25, 0.22], [0.78, 4.085, 0.56], [1.3, 3.4, 0.36], 3.2), box4([0.4, 1.56, 3.685, 0.25, 0.26], [0.78, 4.185, 0.65], [1.3, 3.5, 0.4], 3.2),
   { roof: [4.14, 1.5, -0.45, 0.8], head: [0.49, 1.77, 3.785, 0.23, 0.25], bump: [0.95, 4.465, 0.41], rear: [3.99, -0.545], flank: [1.348, 1.8, 0], pipe: [-0.555, 2.08, 3.42, 3.24], hood: [1.62, 3.58, 0.6], glassTop: [3.27, 1.3], side: [1, 3.45, 1.572, 0.14, 0.33], shield: [0.6, 1.98, 3.86, 1.385, 1.385] },
+  { ...box4([0.49, 1.5, 3.13, 0.27, 0.27], [0.82, 3.79, 0.31], [1.3, 3.1, 0.24], 3.05), rear: [2.68, -0.6], flank: [0.31, 0.81, 1.9], pipe: [-0.17, 1.95, 2.95, 2.12], side: [1.14, 2.42, 0.964, 0.21, 0.27], shield: [0.7, 1.46, 2.76, 1.125, 0.99] },
+  { ...box4([0.36, 1.62, 3.04, 0.2, 0.2], [1.12, 3.47, 0.2], [1.25, 2.95, 0.2], 3.05), rear: [2.7, -0.68], flank: [0.835, 1.5, 1.98], pipe: [-0.17, 1.95, 2.95, 1.72], side: [1.08, 2.44, 0.964, 0.21, 0.25], shield: [0.68, 1.46, 2.8, 1.125, 0.97] },
+  { ...box4([0.37, 1.38, 3.56, 0.2, 0.12], [0.68, 4.27, 0.45], [1.25, 3.35, 0.32], 3.1), rear: [2.72, -0.7], flank: [0.74, 0.9, 1.52], pipe: [-0.89, 1.6, 3.0, 1.12], side: [1.24, 2.46, 0.964, 0.21, 0.39], shield: [0.72, 1.46, 2.84, 1.235, 0.985] },
+  { ...box4([0.56, 1.1, 4.11, 0.28, 0.26], [0.95, 4.13, 0.7], [1.3, 3.5, 0.4], 3.1), rear: [2.72, -0.63], flank: [0.86, 0.92, 1.4], pipe: [-0.94, 1.6, 3.2, 1.3], side: [1.3, 2.44, 1.044, 0.21, 0.45], shield: [0.74, 1.48, 2.84, 1.145, 0.99] },
+  { ...box4([0.36, 2.1, 3.35, 0.2, 0.18], [1.07, 3.745, 0.46], [1.3, 3.1, 0.4], 3.08), rear: [2.7, -0.62], flank: [1.32, 1.38, 0.5], pipe: [-0.3, 2.08, 3.05, 2.3], side: [1.2, 2.44, 1.084, 0.21, 0.33], shield: [0.74, 1.48, 2.82, 1.125, 1.05] },
 ];
 SPOTS[KLASS].pipe[0] = -0.555;
 
@@ -85,7 +90,7 @@ function drape(body: THREE.Object3D, from: (u: number, v: number) => [number, nu
 const WRAP: Record<number, THREE.MeshStandardMaterial> = {};
 /** Traktorga o'rnatilgan qismlar to'plami */
 export class Outfit {
-  root = new THREE.Group(); private flag: THREE.Mesh | null = null; private light: THREE.MeshBasicMaterial | null = null; private blink = 0; private flares: THREE.SpriteMaterial[] = []; private under: THREE.MeshBasicMaterial | null = null; private hang: THREE.Group | null = null; private sway = [0, 0, 0, 0]; private junk: { dispose(): void }[] = []; private wave = 0;
+  root = new THREE.Group(); private light: THREE.MeshBasicMaterial | null = null; private blink = 0; private flares: THREE.SpriteMaterial[] = []; private under: THREE.MeshBasicMaterial | null = null; private hang: THREE.Group | null = null; private sway = [0, 0, 0, 0]; private junk: { dispose(): void }[] = [];
   constructor(readonly kind: number, readonly tune: Tune, plate: Plate, body: THREE.Object3D) {
     const S = SPOTS[kind], M: Part[] = [], X: Part[] = [], L: Part[] = [], T = (k: PartId) => tune[k] ?? 0, col = (k: PartId) => PARTS[k].opts[T(k)]?.c ?? 0xffffff;
     const [hx, hy, hz, hw, hh] = S.head, [by, bz, bw] = S.bump, [ry, rf, rb, rw] = S.roof; let front = bz + 0.012;
@@ -133,8 +138,6 @@ export class Outfit {
       for (const s of [-1, 1]) { const g = kind === KLASS ? drape(body, (u, v) => [s * 4, 2.04 - 0.5 * v, -0.86 + 1.72 * u], [-s, 0, 0], 12, 4, 0.006, 0.1) : drape(body, (u, v) => [s * 4, 1.98 - 0.3 * v, 1.24 + (z1 - 1.3) * u], [-s, 0, 0], 26, 6, 0.006, 0.12); if (g) G.push(g); }
       if (G.length) { const o = new THREE.Mesh(mergeGeometries(G), mat); o.receiveShadow = true; o.renderOrder = 1; this.root.add(o); }
     }
-    // Bayroq tomning orqa burchagida hilpiraydi
-    if (T('flag')) { const x = rw * 0.92, z = rb + 0.04; M.push(rod(0.014, 1.5, 0xc9d1d6, x, ry + 0.72, z), solid(new THREE.SphereGeometry(0.03, 10, 8), 0xffc42e, x, ry + 1.48, z)); const tex = picture(drawFlag(T('flag'))), mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }); this.junk.push(tex, mat); const f = this.flag = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.46, 12, 1).rotateY(FACE).translate(0, 0, -0.47), mat); f.position.set(x, ry + 1.21, z); f.castShadow = true; f.frustumCulled = false; this.root.add(f); }
     // Ostki nur yerga tushadi
     if (T('neon')) { this.under = new THREE.MeshBasicMaterial({ map: glowDot(), color: col('neon'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.junk.push(this.under); const o = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 7.4).rotateX(-FACE), this.under); o.position.set(0, 0.07, 1.4); o.renderOrder = 2; this.root.add(o); const c = col('neon'); for (const s of [-1, 1]) L.push(box(0.03, 0.03, 1.7, c, s * 0.33, 0.6, 1.9)); }
     // Kabina oynasiga osiladigan taqinchoq
@@ -152,7 +155,6 @@ export class Outfit {
   private flare(x: number, y: number, z: number, c: number, size: number) { const m = new THREE.SpriteMaterial({ map: glowDot(), color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }), s = new THREE.Sprite(m); s.position.set(x, y, z); s.scale.setScalar(size); s.userData.beacon = !!this.light && y > 2 && z < 0.3; this.flares.push(m); m.userData.beacon = s.userData.beacon; this.junk.push(m); this.root.add(s); }
   /** v — tezlik, push — oldinga tezlanish, side — yonga tezlanish, night — 0..1, cab — kabina ichidan qaralyapti */
   step(dt: number, clock: number, v: number, push: number, side: number, night: number, cab: boolean) {
-    if (this.flag) { this.wave += dt * (4 + Math.abs(v) * 1.1); const p = this.flag.geometry.attributes.position, k = Math.min(1, 0.45 + Math.abs(v) / 9), sag = Math.max(0, 1 - Math.abs(v) / 4) * 0.34; for (let i = 0; i < p.count; i++) { const u = (i % 13) / 12, d = u * 0.92; p.setXYZ(i, Math.sin(this.wave - u * 6.2) * 0.075 * u * (0.6 + k), (i < 13 ? 0.23 : -0.23) - sag * u * u, -d * (1 - sag * 0.35 * u)); } p.needsUpdate = true; this.flag.geometry.computeVertexNormals(); }
     const on = this.light ? Math.pow(Math.max(0, Math.sin(clock * 7.5)), 3) : 0; if (this.light) this.light.color.setHex(this.blink).multiplyScalar(0.45 + on * 1.1);
     for (const m of this.flares) m.opacity = m.userData.beacon ? on * (0.35 + night * 0.65) : cab ? 0 : night * 0.85;
     if (this.under) this.under.opacity = cab ? 0.25 + night * 0.4 : 0.42 + night * 0.58;

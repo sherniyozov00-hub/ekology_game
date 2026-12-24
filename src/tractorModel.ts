@@ -8,20 +8,20 @@ import { model, solid, type Model, type Part } from './models';
 
 const PAINT = 0xffffff, PAINT2 = 0xb2b9ba, DARK = 0x24282c, STEEL = 0x596069, LIGHT = 0xeceee8, RIM = 0xf3eee0, AMBER = 0xff9a1f;
 export const paint = shiny(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.09, specularIntensity: 0.25, color: 0x0f9aa0 }));
-const trim = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }));
-const dull = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const trim = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }));
+export const dull = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const glass = shiny(new THREE.MeshStandardMaterial({ color: 0x2f5a68, roughness: 0.06, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
 
-const box = (w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0) => solid(new THREE.BoxGeometry(w, h, d), c, x, y, z);
+export const box = (w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0) => solid(new THREE.BoxGeometry(w, h, d), c, x, y, z);
 /** Yon ko'rinish chizig'ini [z, y] eni bo'yicha cho'zadi, qirralari yumaloqlanadi */
-function side(pts: [number, number][], width: number, c: number, bevel = 0.05, x = 0): Part {
+export function side(pts: [number, number][], width: number, c: number, bevel = 0.05, x = 0): Part {
   const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
   const g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 6 });
   return solid(g.translate(0, 0, -(width - bevel * 2) / 2).rotateY(-Math.PI / 2), c, x);
 }
-const rod = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0) => solid(new THREE.CylinderGeometry(r, r, h, 12).rotateX(rx).rotateZ(rz), c, x, y, z);
-const one = (p: Part[], mat: THREE.Material): Part => ({ geo: mergeGeometries(p.map(q => q.geo)), mat, name: 'traktor' });
+export const rod = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0) => solid(new THREE.CylinderGeometry(r, r, h, 12).rotateX(rx).rotateZ(rz), c, x, y, z);
+export const one = (p: Part[], mat: THREE.Material): Part => ({ geo: mergeGeometries(p.map(q => q.geo)), mat, name: 'traktor' });
 const lathe = (pts: [number, number][], c: number, seg = 32) => solid(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).rotateZ(Math.PI / 2), c);
 
 /** G'ildirak: markazi (0,0,0), o'qi x bo'ylab, tashqi tomoni out (+1 yoki −1) */
@@ -35,6 +35,8 @@ export function wheel(R: number, W: number, lugs: number, out: number): Model {
   for (const p of rim) (p.geo.attributes.normal.array as Float32Array).forEach((_, i, a) => { if (i % 3 === 0 && Math.sign(a[i]) !== o && Math.abs(a[i]) > 0.5) { a[i] *= -1; a[i + 1] *= -1; a[i + 2] *= -1; } });
   rim.push(rod(R * 0.13, 0.16, STEEL, o * 0.2, 0, 0, 0, Math.PI / 2));
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; rim.push(rod(R * 0.024, 0.05, STEEL, o * 0.17, Math.cos(a) * R * 0.17, Math.sin(a) * R * 0.17, 0, Math.PI / 2)); }
+  // Disk teshiklari va qovurg'alari
+  for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; tyre.push(solid(new THREE.CylinderGeometry(R * 0.058, R * 0.058, 0.012, 14).scale(1, 1, 1.5).rotateZ(Math.PI / 2).translate(o * 0.0, R * 0.4, 0).rotateX(a), 0x14171a, o * (h > 0.2 ? 0.058 : 0.05))); }
   const rimMat = RIMMAT; return [one(tyre, dull), one(rim, rimMat)];
 }
 export const RIMMAT = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }));
@@ -49,10 +51,16 @@ export const gloss = (env: THREE.Texture | null, k: number) => { if (env) sky = 
 interface WheelSpec { R: number; W: number; x: number; z: number; lugs: number }
 const WR: WheelSpec = { R: 0.98, W: 0.62, x: 1.0, z: 0, lugs: 20 }, WF: WheelSpec = { R: 0.7, W: 0.48, x: 0.95, z: 2.78, lugs: 17 };
 /** Har bir traktorning g'ildiraklari: qo'sh g'ildirak yoki zanjir ham bo'ladi */
-export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?: boolean }[] = [
+export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?: boolean; crawler?: boolean }[] = [
   { rear: WR, front: WF }, { rear: { ...WR, W: 0.54, lugs: 22 }, front: { ...WF, W: 0.42, R: 0.68 } },
   { rear: { ...WR, R: 1.02, W: 0.6 }, front: { ...WF, R: 0.76, W: 0.56 }, dual: true }, { rear: WR, front: { ...WF, R: 0.8, W: 0.62, x: 0.98 }, track: true },
   { rear: { ...WR, R: 1.02, x: 0.892 }, front: { ...WF, R: 0.74, x: 0.892 } },
+  // fleet.ts dagi traktorlar: Zahmat, Paxtakor, Tulpor, Bo'ron, Temirtan
+  { rear: { R: 0.98, W: 0.44, x: 0.98, z: 0, lugs: 18 }, front: { R: 0.56, W: 0.3, x: 0.84, z: 2.78, lugs: 14 } },
+  { rear: { R: 1.02, W: 0.36, x: 0.98, z: 0, lugs: 20 }, front: { R: 0.52, W: 0.2, x: 0.17, z: 2.78, lugs: 13 } },
+  { rear: { R: 1.04, W: 0.68, x: 1.04, z: 0, lugs: 21 }, front: { R: 0.78, W: 0.54, x: 0.98, z: 2.78, lugs: 18 } },
+  { rear: { R: 1.04, W: 0.66, x: 1.06, z: 0, lugs: 20 }, front: { R: 1, W: 0.62, x: 1.1, z: 2.78, lugs: 20 }, dual: true },
+  { rear: { R: 0.98, W: 0.56, x: 1, z: 0, lugs: 20 }, front: { R: 0.98, W: 0.56, x: 1, z: 2.78, lugs: 20 }, track: true, crawler: true },
 ];
 /** Foydalanuvchi bergan Klass Arion modeli (assets/klass-arion.glb) */
 export const KLASS = 4, SEAT: Record<number, number> = { [KLASS]: 0.42 };
@@ -65,28 +73,29 @@ export function klassLabels(): THREE.Group {
   } return g;
 }
 /** Tutun chiqadigan joy */
-export const PIPE = (kind: number): [number, number, number] => (kind === KLASS ? [-0.555, 3.45, 3.24] : [-0.86, 3.15, 1.12]);
+export const PIPE = (kind: number): [number, number, number] => ([[-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.555, 3.45, 3.24], [-0.17, 3.1, 2.06], [-0.17, 3.05, 1.66], [-0.86, 3.14, 0.9], [-0.94, 3.42, 1.2], [-0.3, 3.2, 2.24]] as [number, number, number][])[kind];
 /** Zanjir: uchburchak tasma, ustidagi tishlar yurganda siljiydi. Pastki nuqtasi y = 0 */
 export class Track {
-  root = new THREE.Group(); drive = new THREE.Group(); private pads: THREE.InstancedMesh; private path: [number, number, number][] = []; private len = 0; private at = 0;
-  constructor(out: number) {
-    const C: [number, number, number][] = [[0, 1.16, 0.44], [1.02, 0.36, 0.3], [-1.02, 0.36, 0.3]], hull = (e: number) => { // aylanalarning tashqi qobig'i
+  root = new THREE.Group(); drive = new THREE.Group(); private pads: THREE.InstancedMesh; private path: [number, number, number][] = []; private len = 0; private at = 0; private n = 36;
+  /** long — kuzov bo'ylab cho'zilgan zanjir: orqada yetaklovchi, oldinda yo'naltiruvchi g'ildirak */
+  constructor(out: number, private long = false) {
+    const wide = long ? 0.54 : 0.62, C: [number, number, number][] = long ? [[-0.12, 0.74, 0.58], [2.86, 0.56, 0.5], [0.62, 0.27, 0.25], [2.2, 0.27, 0.25]] : [[0, 1.16, 0.44], [1.02, 0.36, 0.3], [-1.02, 0.36, 0.3]], hull = (e: number) => { // aylanalarning tashqi qobig'i
       const p: [number, number][] = []; for (const [z, y, r] of C) for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; p.push([z + Math.cos(a) * (r + e), y + Math.sin(a) * (r + e)]); }
       p.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (q: [number, number][]) => { const h: [number, number][] = []; for (const v of q) { while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], v) <= 0) h.pop(); h.push(v); } h.pop(); return h; };
       return [...half(p), ...half([...p].reverse())];
     };
     const outer = hull(0), inner = hull(-0.055), shape = new THREE.Shape(outer.map(v => new THREE.Vector2(...v))); shape.holes.push(new THREE.Path(inner.map(v => new THREE.Vector2(...v))));
-    const belt = solid(new THREE.ExtrudeGeometry(shape, { depth: 0.62, bevelEnabled: false }).translate(0, 0, -0.31).rotateY(-Math.PI / 2), 0x1b1e20), parts: Part[] = [belt];
-    for (const [z, r, y] of [[1.02, 0.29, 0.36], [-1.02, 0.29, 0.36], [0.36, 0.19, 0.25], [-0.36, 0.19, 0.25]]) for (const s of [-1, 1]) parts.push(rod(r, 0.2, 0x2a2e32, s * 0.17, y, z, 0, Math.PI / 2), rod(r * 0.7, 0.22, RIM, s * 0.17, y, z, 0, Math.PI / 2), rod(r * 0.2, 0.26, STEEL, s * 0.17, y, z, 0, Math.PI / 2));
-    parts.push(side([[-1.05, 0.3], [-1.05, 0.44], [-0.2, 0.62], [-0.12, 1.1], [0.12, 1.1], [0.2, 0.62], [1.05, 0.44], [1.05, 0.3]], 0.14, 0x343a40, 0.02, out * 0.3)); this.root.add(mesh(one(parts, dull)));
+    const belt = solid(new THREE.ExtrudeGeometry(shape, { depth: wide, bevelEnabled: false }).translate(0, 0, -wide / 2).rotateY(-Math.PI / 2), 0x1b1e20), parts: Part[] = [belt];
+    for (const [z, r, y] of long ? [[2.86, 0.46, 0.56], [0.62, 0.23, 0.27], [1.15, 0.23, 0.27], [1.68, 0.23, 0.27], [2.2, 0.23, 0.27], [0.9, 0.1, 1.08], [1.9, 0.1, 0.98]] : [[1.02, 0.29, 0.36], [-1.02, 0.29, 0.36], [0.36, 0.19, 0.25], [-0.36, 0.19, 0.25]]) for (const s of [-1, 1]) parts.push(rod(r, 0.2, 0x2a2e32, s * 0.17, y, z, 0, Math.PI / 2), rod(r * 0.7, 0.22, RIM, s * 0.17, y, z, 0, Math.PI / 2), rod(r * 0.2, 0.26, STEEL, s * 0.17, y, z, 0, Math.PI / 2));
+    parts.push(long ? side([[-0.1, 0.62], [-0.1, 0.86], [0.5, 0.8], [2.86, 0.68], [2.86, 0.46], [2.4, 0.36], [0.5, 0.36]], 0.12, 0x343a40, 0.03, out * 0.24) : side([[-1.05, 0.3], [-1.05, 0.44], [-0.2, 0.62], [-0.12, 1.1], [0.12, 1.1], [0.2, 0.62], [1.05, 0.44], [1.05, 0.3]], 0.14, 0x343a40, 0.02, out * 0.3)); this.root.add(mesh(one(parts, dull)));
     const gear: Part[] = [rod(0.37, 0.4, 0x343a40, 0, 0, 0, 0, Math.PI / 2), rod(0.24, 0.5, RIM, 0, 0, 0, 0, Math.PI / 2), rod(0.1, 0.68, STEEL, 0, 0, 0, 0, Math.PI / 2)]; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; gear.push(solid(new THREE.BoxGeometry(0.42, 0.08, 0.09).rotateX(a), STEEL, 0, Math.cos(a) * 0.37, -Math.sin(a) * 0.37)); } for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; gear.push(rod(0.03, 0.56, 0x343a40, 0, Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0, Math.PI / 2)); }
-    this.drive.add(mesh(one(gear, dull))); this.drive.position.y = 1.16; this.root.add(this.drive);
+    this.drive.add(mesh(one(gear, dull))); this.drive.position.set(0, C[0][1], C[0][0]); if (long) this.drive.scale.set(0.95, 1.32, 1.32); this.root.add(this.drive);
     outer.forEach((a, i) => { const b = outer[(i + 1) % outer.length]; this.path.push([a[0], a[1], this.len]); this.len += Math.hypot(b[0] - a[0], b[1] - a[1]); }); this.path.push([outer[0][0], outer[0][1], this.len]);
-    const pad = mergeGeometries([-1, 1].map(s => new THREE.BoxGeometry(0.31, 0.075, 0.07).rotateY(s * 0.3).translate(s * 0.155, 0.03, 0))); this.pads = new THREE.InstancedMesh(pad, new THREE.MeshLambertMaterial({ color: 0x2a2e32 }), 36); this.pads.castShadow = true; this.pads.frustumCulled = false; this.root.add(this.pads); this.roll(0);
+    const pad = mergeGeometries([-1, 1].map(s => new THREE.BoxGeometry(wide / 2, 0.075, 0.07).rotateY(s * 0.3).translate(s * wide / 4, 0.03, 0))); this.pads = new THREE.InstancedMesh(pad, new THREE.MeshLambertMaterial({ color: 0x2a2e32 }), this.n = long ? 52 : 36); this.pads.castShadow = true; this.pads.frustumCulled = false; this.root.add(this.pads); this.roll(0);
   }
   roll(d: number) {
-    this.at = ((this.at + d) % this.len + this.len) % this.len; this.drive.rotation.x += d / 0.44; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), one1 = new THREE.Vector3(1, 1, 1);
-    for (let i = 0; i < 36; i++) { const t = (((i / 36) * this.len - this.at) % this.len + this.len) % this.len; let k = 1; while (k < this.path.length - 1 && this.path[k][2] < t) k++; const [az, ay, al] = this.path[k - 1], [bz, by, bl] = this.path[k], u = (t - al) / (bl - al || 1); this.pads.setMatrixAt(i, m.compose(v.set(0, ay + (by - ay) * u, az + (bz - az) * u), q.setFromAxisAngle(X, Math.atan2(by - ay, -(bz - az))), one1)); }
+    this.at = ((this.at + d) % this.len + this.len) % this.len; this.drive.rotation.x += d / (this.long ? 0.58 : 0.44); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), one1 = new THREE.Vector3(1, 1, 1);
+    for (let i = 0; i < this.n; i++) { const t = (((i / this.n) * this.len - this.at) % this.len + this.len) % this.len; let k = 1; while (k < this.path.length - 1 && this.path[k][2] < t) k++; const [az, ay, al] = this.path[k - 1], [bz, by, bl] = this.path[k], u = (t - al) / (bl - al || 1); this.pads.setMatrixAt(i, m.compose(v.set(0, ay + (by - ay) * u, az + (bz - az) * u), q.setFromAxisAngle(X, Math.atan2(by - ay, -(bz - az))), one1)); }
     this.pads.instanceMatrix.needsUpdate = true;
   }
 }
@@ -165,25 +174,13 @@ export function tractorBody(kind = 0): Model {
   // Tutun quvuri kabina ustuni yonida
   D.push(rod(0.055, 1.2, 0x3a4047, -0.86, 2.05, 1.16), rod(0.04, 0.42, STEEL, -0.86, 2.8, 1.16), rod(0.045, 0.14, 0x16181a, -0.86, 3.04, 1.13, 0.5));
   if (kind >= 2) D.push(rod(0.065, 1.35, 0x8e989e, 0.86, 2.1, 1.16), rod(0.05, 0.42, STEEL, 0.86, 2.95, 1.16), rod(0.055, 0.14, 0x16181a, 0.86, 3.19, 1.13, 0.5));
-  // Kabina ichi: o'rindiq, old panel, o'ng qo'l tirgagi, richaglar
-  D.push(side([[-0.36, 1.68], [-0.4, 1.82], [0.18, 1.84], [0.22, 1.7]], 0.52, 0x30363c, 0.05), side([[-0.3, 1.8], [-0.42, 2.26], [-0.32, 2.28], [-0.2, 1.84]], 0.46, 0x30363c, 0.05), box(0.24, 0.34, 0.3, DARK, 0, 1.56, -0.08));
-  D.push(side([[0.72, 1.42], [0.7, 1.86], [0.8, 1.98], [1.02, 1.9], [1.06, 1.42]], 0.62, 0x2a2f34, 0.05), rod(0.035, 0.42, 0x15181a, 0, 1.94, 0.66, 0.85));
-  D.push(side([[-0.4, 1.95], [-0.4, 2.02], [0.34, 2.05], [0.4, 1.99], [0.3, 1.94]], 0.2, 0x3a4147, 0.03, -0.42), box(0.16, 0.5, 0.4, 0x2a2f34, -0.46, 1.68, -0.1));
-  D.push(rod(0.014, 0.16, STEEL, -0.42, 2.11, 0.2, 0.2), rod(0.026, 0.07, 0xe23d2c, -0.42, 2.2, 0.22, 0.2), rod(0.012, 0.1, STEEL, -0.36, 2.08, 0.05), rod(0.02, 0.05, 0xffc42e, -0.36, 2.14, 0.05), rod(0.012, 0.1, STEEL, -0.48, 2.08, 0.05), rod(0.02, 0.05, 0x43b04a, -0.48, 2.14, 0.05));
-  D.push(box(0.34, 0.22, 0.03, 0x15181a, -0.42, 2.34, 0.5), rod(0.012, 0.32, 0x15181a, -0.42, 2.17, 0.5)); // ekran ramkasi
-  D.push(box(1.36, 0.05, 1.42, 0x3a4046, 0, 2.83, 0.12));
+  // Kabina ichi salon.ts da
   // Orqa osma
   D.push(box(0.5, 0.1, 0.35, STEEL, 0, 0.72, -0.98), rod(0.05, 0.3, STEEL, 0, 0.78, -1.12)); for (const s of [-1, 1]) D.push(solid(new THREE.BoxGeometry(0.07, 0.07, 0.75).rotateX(0.12), 0x343a40, s * 0.36, 0.78, -0.95), rod(0.035, 0.6, STEEL, s * 0.36, 1.08, -0.86));
   const gl = mergeGeometries(G);
   return [one(P, paint), one(W, trim), one(D, dull), one(L, lamp), { geo: gl, mat: glass, name: 'oyna' }];
 }
 
-/** Rul alohida: buralganda aylanadi */
-export function steeringWheel(): Model {
-  const p = [solid(new THREE.TorusGeometry(0.23, 0.02, 8, 32), 0x191c1f), solid(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 14).rotateX(Math.PI / 2), 0x2a2f34)];
-  for (const a of [0, 2.1, 4.2]) p.push(solid(new THREE.BoxGeometry(0.034, 0.22, 0.014).translate(0, 0.115, 0).rotateZ(a + Math.PI), 0x2a2f34));
-  p.push(solid(new THREE.SphereGeometry(0.024, 10, 8), 0x0d0f10, -0.18, 0.145, -0.035)); return [one(p, dull)];
-}
 /** Haydovchi: kabina ichidan qaralganda yashiriladi */
 export function driver(): Model {
   const p = [box(0.42, 0.52, 0.26, 0xf28a2e, 0, 2.08, -0.12), solid(new THREE.IcosahedronGeometry(0.15, 2), 0xe8b48a, 0, 2.5, -0.08), solid(new THREE.CylinderGeometry(0.155, 0.165, 0.1, 14), 0xf4f1e6, 0, 2.6, -0.09), solid(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 16), 0xf4f1e6, 0, 2.56, -0.07)];

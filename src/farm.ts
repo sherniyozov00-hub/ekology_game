@@ -1,5 +1,5 @@
 // Ferma mantiqi (3D ga bog'liq emas): dala kataklari, press va yashiklar, pul, tabiat.
-import { START as HOME, isYard, BIGGER, PENS, UPS, BIG_CART, CROPS, FIELDS, RULES, TOOLS, TRACTORS, type Beast, type CropId, type FieldCrop, type ToolId, type UpId } from './config';
+import { KITS, START as HOME, isYard, BIGGER, PENS, UPS, BIG_CART, CROPS, FIELDS, RULES, TOOLS, TRACTORS, type Beast, type CropId, type FieldCrop, type ToolId, type UpId } from './config';
 import type { Roller } from './physics';
 import { PARTS, randomPlate, type PartId, type Plate, type Tune } from './tunes';
 
@@ -22,7 +22,7 @@ export interface Farm {
   coins: number; fields: Field[]; bales: Bale[]; cart: CropId[]; store: CropId[]; trees: Tree[]; litter: Litter[];
   part: Partial<Record<CropId, number>>; saplings: number; seed: FieldCrop; tool: ToolId; x: number; z: number; a: number; cleaned: number; water: number; wet: number[]; feed: Record<Beast, number>; wool: number; up: UpId[]; sun: number; seeds: Partial<Record<CropId, number>>; dung: number; log: Log; day: number; wear: number; tractor: number; garage: number[]; paints: number[]; big: ToolId[]; use: ToolId[]; done: Record<string, number>; don: number; dori: Record<Dori, number>; kind: Dori; chem: number;
   /** Har bir traktorning tuningi va nomeri; mods — sotib olingan qismlar, hamma traktorga o'rnatsa bo'ladi */
-  tune: Tune[]; plates: Plate[]; mods: string[];
+  tune: Tune[]; plates: Plate[]; mods: string[]; kits: number[]; rate: number; nick: string;
 }
 export const cw = (k: number) => FIELDS[k].cw ?? 2;
 export const ch = (k: number) => FIELDS[k].ch ?? 2;
@@ -32,7 +32,7 @@ export function newField(k: number): Field {
   return { fert: RULES.fert, sum: 0, time: 0, soft: 0, drip: 0, flow: 0, own: !d.wild, bug: Array(n).fill(0), hit: 9, look: Array(n).fill(crop === 'olma' ? 4 : d.crop ? 2 : live ? 6 : 0), dir: Array(n).fill(31), cols, rows, s: Array(n).fill(live ? 2 : 0), g: Array(n).fill(live ? START[crop] ?? 1 : 0), c: Array(n).fill(crop) };
 }
 const FREE = TRACTORS.flatMap((t, i) => (t.price ? [] : [i]));
-export const newFarm = (): Farm => ({ coins: RULES.coins, fields: FIELDS.map((_, k) => newField(k)), bales: [], cart: [], store: [], trees: [], litter: [], part: {}, saplings: 0, seed: 'bugdoy', tool: 'plow', ...HOME, cleaned: 0, water: RULES.water, wet: FIELDS.map(d => (d.crop ? 0.55 : 0.3)), wear: 0, tractor: 0, garage: FREE.slice(), feed: { sheep: 0.35, horse: 0.35 }, wool: 0.4, up: [], sun: 0, seeds: { ...RULES.seeds }, dung: 2, log: newLog(), day: 1, paints: TRACTORS.map(t => t.paint), big: [], use: [], done: {}, don: 0, dori: { bio: RULES.sprayPack, chem: 0 }, kind: 'bio', chem: 0, tune: TRACTORS.map(() => ({ plate: 1 })), plates: TRACTORS.map(() => ({ text: randomPlate(), at: 3 })), mods: [] });
+export const newFarm = (): Farm => ({ coins: RULES.coins, fields: FIELDS.map((_, k) => newField(k)), bales: [], cart: [], store: [], trees: [], litter: [], part: {}, saplings: 0, seed: 'bugdoy', tool: 'plow', ...HOME, cleaned: 0, water: RULES.water, wet: FIELDS.map(d => (d.crop ? 0.55 : 0.3)), wear: 0, tractor: 0, garage: FREE.slice(), feed: { sheep: 0.35, horse: 0.35 }, wool: 0.4, up: [], sun: 0, seeds: { ...RULES.seeds }, dung: 2, log: newLog(), day: 1, paints: TRACTORS.map(t => t.paint), big: [], use: [], done: {}, don: 0, dori: { bio: RULES.sprayPack, chem: 0 }, kind: 'bio', chem: 0, tune: TRACTORS.map(() => ({ plate: 1 })), plates: TRACTORS.map(() => ({ text: randomPlate(), at: 3 })), mods: [], kits: [], rate: 0, nick: '' });
 /** Saqlash uchun ixcham ko'rinish: faqat olingan yerlar, har katak bitta belgi. Telefonda har safar minglab sonni yozmaslik uchun */
 const CODE = Object.keys(CROPS) as CropId[], pct = (v: number) => String.fromCharCode(48 + Math.round(Math.min(1, v) * 70));
 type Packed = { cols: number; rows: number; prev?: CropId; e?: number[]; z: [string, string, string, string, string, string?] };
@@ -43,7 +43,7 @@ const refit = (o: Field | undefined, f: Field): Field | undefined => { if (!o ||
 /** Eski saqlangan o'yinni yangi yerlar bilan to'ldiradi */
 export function upgrade(old: Partial<Farm> & { paint?: number }): Farm {
   const base = newFarm(), fields = base.fields.map((f, k) => { const o = refit(unpack(old.fields?.[k]), f); return o && o.cols === f.cols && o.rows === f.rows && o.s?.length === f.s.length ? { ...f, ...o, flow: 0, look: o.look ?? o.s.map((s, i) => (FIELDS[k].crop === 'olma' ? 4 : s === 2 ? (FIELDS[k].crop ? 2 : o.c[i] === 'beda' ? 6 : 7) : s === 1 ? 1 : FIELDS[k].crop ? 5 : 0)), dir: o.dir ?? f.dir, bug: o.bug ?? f.bug, hit: o.hit ?? 9 } : f; });
-  return { ...base, ...old, ...HOME, feed: { ...base.feed, ...old.feed }, dori: { ...base.dori, ...old.dori }, fields, part: old.part ?? {}, wet: FIELDS.map((_, k) => (old.seeds ? old.wet?.[k] : undefined) ?? base.wet[k]), seeds: { ...base.seeds, ...old.seeds }, log: { ...base.log, ...old.log }, trees: old.trees ?? [], paints: TRACTORS.map((t, i) => old.paints?.[i] ?? (i ? t.paint : old.paint ?? t.paint)), garage: [...new Set([...FREE, ...(old.garage ?? [])])], tune: TRACTORS.map((_, i) => old.tune?.[i] ?? base.tune[i]), plates: TRACTORS.map((_, i) => old.plates?.[i] ?? base.plates[i]), mods: old.mods ?? [], tool: old.tool && Object.keys(TOOLS).includes(old.tool) ? old.tool : 'plow' };
+  return { ...base, ...old, ...HOME, feed: { ...base.feed, ...old.feed }, dori: { ...base.dori, ...old.dori }, fields, part: old.part ?? {}, wet: FIELDS.map((_, k) => (old.seeds ? old.wet?.[k] : undefined) ?? base.wet[k]), seeds: { ...base.seeds, ...old.seeds }, log: { ...base.log, ...old.log }, trees: old.trees ?? [], paints: TRACTORS.map((t, i) => old.paints?.[i] ?? (i ? t.paint : old.paint ?? t.paint)), garage: [...new Set([...FREE, ...(old.garage ?? [])])], tune: TRACTORS.map((_, i) => old.tune?.[i] ?? base.tune[i]), plates: TRACTORS.map((_, i) => old.plates?.[i] ?? base.plates[i]), mods: old.mods ?? [], kits: old.kits ?? [], rate: old.rate ?? 0, nick: old.nick ?? '', tool: old.tool && Object.keys(TOOLS).includes(old.tool) ? old.tool : 'plow' };
 }
 export const cellPos = (k: number, i: number): [number, number] => { const d = FIELDS[k], c = Math.round(d.w / cw(k)); return [d.x + (i % c + 0.5) * cw(k), d.z + (Math.floor(i / c) + 0.5) * ch(k)]; };
 export const cellAt = (k: number, x: number, z: number) => { const d = FIELDS[k], c = Math.round(d.w / cw(k)), r = Math.round(d.h / ch(k)), q = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(v))); return q((z - d.z) / ch(k), r) * c + q((x - d.x) / cw(k), c); };
@@ -58,6 +58,11 @@ export const hasPart = (fm: Farm, p: PartId, o: number) => !PARTS[p].opts[o].pri
 export function fitPart(fm: Farm, p: PartId, o: number): boolean { if (!hasPart(fm, p, o)) return false; fm.tune[fm.tractor] = { ...fm.tune[fm.tractor], [p]: o }; return true; }
 export function buyPart(fm: Farm, p: PartId, o: number): boolean { const c = PARTS[p].opts[o].price; if (hasPart(fm, p, o) || fm.coins < c) return false; fm.coins -= c; fm.mods.push(p + o); return fitPart(fm, p, o); }
 export function buyUp(fm: Farm, u: UpId): boolean { const p = UPS[u].price; if (fm.up.includes(u) || fm.coins < p) return false; fm.coins -= p; fm.up.push(u); return true; }
+export function buyKit(fm: Farm, i: number): boolean { const p = KITS[i].price; if (fm.kits.includes(i) || fm.coins < p) return false; fm.coins -= p; fm.kits.push(i); return true; }
+/** Eng yaxshi nabor: −1 — hali yo'q */
+export const bestKit = (fm: Farm) => Math.max(-1, ...fm.kits);
+export const fixCost = (fm: Farm) => KITS[bestKit(fm)]?.fix ?? RULES.fixCost;
+export const wearRate = (fm: Farm) => KITS[bestKit(fm)]?.wear ?? 1;
 /** Avto sug'orish: qurib qolgan, o'sayotgan birinchi tomorqani topadi */
 export const thirsty = (fm: Farm): number => (fm.up.includes('auto') ? fm.fields.findIndex((_, k) => isYard(k) && needsWater(fm, k) && fm.water >= waterCost(fm, k, 'drip')) : -1);
 export function buyTool(fm: Farm, t: ToolId): boolean { const p = BIGGER[t].price; if (fm.big.includes(t) || fm.coins < p) return false; fm.coins -= p; fm.big.push(t); useTool(fm, t, true); return true; }
@@ -272,4 +277,4 @@ export function prize(fm: Farm): Prize {
   const sum = rows.reduce((s, o) => s + o.coins, 0), kinds = [l.plow, l.level, l.sow, l.classic + l.drip, l.bales, l.spray].filter(v => v > 0).length, stars = !sum ? 0 : (q >= 0.85 && kinds >= 4 ? 3 : q >= 0.65 || kinds >= 4 ? 2 : 1), bonus = Math.round(sum * [0, 0, 0.25, 0.5][stars]);
   return { rows, stars, bonus, total: sum + bonus };
 }
-export function claim(fm: Farm): number { const p = prize(fm); fm.coins += p.total; fm.log = newLog(); fm.day++; return p.total; }
+export function claim(fm: Farm): number { const p = prize(fm); fm.coins += p.total; fm.rate += p.total; fm.log = newLog(); fm.day++; return p.total; }
