@@ -406,7 +406,7 @@ async function start() {
     inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { inp.blur(); closeSheet(); } }; inp.onfocus = () => $('#sheet').classList.add('typed'); inp.onblur = () => { scrollTo(0, 0); setTimeout(() => dispatchEvent(new Event('resize')), 350); };
     const go = f.querySelector('button')!; go.onpointerdown = e => { e.preventDefault(); f.requestSubmit(); }; go.onmousedown = e => e.preventDefault(); go.onclick = e => { if (!e.detail) f.requestSubmit(); };
     f.onsubmit = e => { e.preventDefault(); if (busy) return; busy = true; wake(); say.className = 'p-say'; say.textContent = 'Tekshirilmoqda...'; void redeem(inp.value).then(r => { busy = false; if (r.ok) { fm.coins += r.coins; inp.value = ''; inp.blur(); $('#sheet').classList.remove('typed'); say.className = 'p-say good'; say.textContent = `+${money(r.coins)} tanga olindi!`; snd.play('coin', { gain: 0.9 }); beep(660, 880, 1100); $('#sheet footer b').textContent = money(fm.coins); shop.fresh(); hud(); save(); } else { say.className = 'p-say bad'; say.textContent = r.why; beep(180, 140); } }); };
-    if (!matchMedia('(pointer: coarse)').matches) inp.focus();
+    if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => inp.focus(), 60);
   }
   function closeSheet() { if (sheet === 'end') return take(); sheet = ''; $('#sheet').hidden = true; hud(); }
   const waterBuy = () => fm.water >= waterMax(fm) - 1 ? `<span>${ICON.drop}Suvingiz: <b>${Math.floor(fm.water)}</b></span><span>Idish to'la</span>` : `<span>${ICON.drop}Suvingiz: <b>${Math.floor(fm.water)}</b></span><button data-do="water" class="${fm.coins < RULES.waterPrice ? 'poor' : ''}">+${RULES.waterPack}${ICON.drop}<i>${ICON.coin}${RULES.waterPrice}</i></button>`;
