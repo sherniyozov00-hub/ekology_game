@@ -8,7 +8,7 @@ import { garageBox, inGarage, roofed } from './garage';
 import { flowDir, jetsOf } from './irrigation';
 import { desktop } from './pc';
 import { redeem } from './promo';
-import { Radio, songs } from './radio';
+import { Radio } from './radio';
 import { LEVELS, board, cleanName, climb, fetchTop, levelOf, live, rivals, score, someName, type Row } from './rating';
 import { box, turnScreen, xy } from './yon';
 import { Weather } from './weather';
@@ -40,6 +40,10 @@ import { Bits, Dust, FieldView, Goods, RIGS, Rain, Tractor, bodies, goodsModel, 
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const svg = (d: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
+/** Menyu tugmalari */
+const UI = (() => { const s = (d: string) => `<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`; return {
+  menu: s('<path d="M4 6.500h16M4 12h16M4 17.500h16"/>'), close: s('<path d="M6 6l12 12M18 6 6 18"/>'), map: s('<path d="M3 6.500 9 4l6 2.500L21 4v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20"/>'), full: s('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
+  cup: s('<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500c0 3.500 1.500 5 3.800 5M17 6h3.500c0 3.500-1.500 5-3.800 5M12 15v4M8 20h8"/>'), caps: s('<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6.500 10h.01M10.200 10h.01M13.900 10h.01M17.600 10h.01M8 14h8"/>') }; })();
 const ICON = {
   bug: svg('<path d="M14 14 8 8M34 14l6-6M10 25H3M45 25h-7M13 35l-6 6M35 35l6 6" stroke="#2a1a12" stroke-width="4" stroke-linecap="round"/><ellipse cx="24" cy="28" rx="13" ry="16" fill="#e04a1e"/><path d="M24 14v30" stroke="#8f2a10" stroke-width="3"/><circle cx="24" cy="12" r="7" fill="#2a1a12"/><g fill="#5c1a0a"><circle cx="18" cy="24" r="2.800"/><circle cx="30" cy="24" r="2.800"/><circle cx="18" cy="34" r="2.800"/><circle cx="30" cy="34" r="2.800"/></g>'),
   bio: svg('<path d="M18 5h12v7l5 7v22a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3V19l5-7Z" fill="#e9f5dc" stroke="#4c8a2f" stroke-width="2.500"/><path d="M13 25h22v13H13Z" fill="#6cc04a"/><path d="M17 35Q17 26 31 26q0 10-14 9Z" fill="#fff"/><path d="M17 36l8-6" stroke="#4c8a2f" stroke-width="2"/>'),
@@ -48,9 +52,9 @@ const ICON = {
   leaf: svg('<path d="M7 41Q3 9 42 6q3 37-27 34" fill="#6cc04a"/><path d="M42 6q3 37-27 34Z" fill="#4fa53c"/><path d="M6 44Q16 26 33 16" stroke="#e4f7cf" stroke-width="3" fill="none" stroke-linecap="round"/>'),
   horn: svg('<path d="M8 19h8L34 9v30L16 29H8Z" fill="currentColor"/><path d="M40 17q4 7 0 14" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/>'),
   spanner: svg('<path d="M30 6a11 11 0 0 0-9 15L6 36a5 5 0 0 0 7 7l15-15A11 11 0 0 0 43 15l-7 7-7-2-2-7Z" fill="#8b98a1" stroke="#4b565e" stroke-width="2.5" stroke-linejoin="round"/>'),
-  view: svg('<path d="M9 15h7l3-5h10l3 5h7a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V18a3 3 0 0 1 3-3Z" fill="#2b5e66"/><circle cx="24" cy="26.5" r="9" fill="#e9f6f7"/><circle cx="24" cy="26.5" r="5.5" fill="#0f9aa0"/><circle cx="22" cy="24.5" r="1.8" fill="#fff"/>'),
+  view: svg('<path d="M9 15h7l3-5h10l3 5h7a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V18a3 3 0 0 1 3-3Z" fill="#fff"/><circle cx="24" cy="26.5" r="9" fill="#2b2116"/><circle cx="24" cy="26.5" r="5.5" fill="#0f9aa0"/><circle cx="22" cy="24.5" r="1.8" fill="#fff"/>'),
   back: svg('<path d="M24 6v8" stroke="#2b5e66" stroke-width="4" stroke-linecap="round"/><rect x="4" y="14" width="40" height="20" rx="9" fill="#cfe8f2" stroke="#2b5e66" stroke-width="4"/><path d="M20 34 22.500 20h3L28 34z" fill="#596069"/><path d="M9 29c3-5 6-5 9-2M30 27c3-4 6-4 9 1" stroke="#4ea63a" stroke-width="3" fill="none"/>'),
-  cab: svg('<circle cx="24" cy="24" r="18" fill="none" stroke="#2b5e66" stroke-width="5"/><circle cx="24" cy="24" r="5" fill="#2b5e66"/><path d="M24 26v14M20 23 7 20M28 23l13-3" stroke="#2b5e66" stroke-width="5"/>'),
+  cab: svg('<circle cx="24" cy="24" r="18" fill="none" stroke="#fff" stroke-width="5"/><circle cx="24" cy="24" r="5" fill="#fff"/><path d="M24 26v14M20 23 7 20M28 23l13-3" stroke="#fff" stroke-width="5"/>'),
   drop: svg('<path d="M24 4Q42 26 38 34a14.500 14.500 0 0 1-28 0Q6 26 24 4Z" fill="#3aa7ea"/><path d="M17 27q-2 9 6 12" stroke="#d3f0ff" stroke-width="4" fill="none" stroke-linecap="round"/>'),
   clock: svg('<circle cx="24" cy="24" r="18" fill="none" stroke="#f0c26a" stroke-width="4.500"/><path d="M24 13v12l8 5" stroke="#f0c26a" stroke-width="4.500" fill="none" stroke-linecap="round"/>'),
   shop: svg('<path d="M5 22 24 7l19 15v20H5Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M14 42V28h20v14M14 35h20" stroke="currentColor" stroke-width="4.500" fill="none"/>'),
@@ -235,14 +239,15 @@ async function start() {
   const dyed = bake ? [...fm.paints] : newFarm().paints, redye = () => TRACTORS.forEach((_, i) => { if (fm.paints[i] !== dyed[i]) { dyed[i] = fm.paints[i]; void snap(`t${i}`); } });
   const pic = out;
   app.insertAdjacentHTML('beforeend', `
-    <div class="hud" id="left"><div id="crop" hidden><div class="c-top"><img alt=""><div><b></b><span class="c-st"></span></div><em class="c-y" title="Hosildorlik">${ICON.star}<i></i></em></div><div class="c-bar"><i></i></div><div class="c-g">${[['wet', ICON.drop, 'Namlik'], ['fert', ICON.soil, 'Tuproq'], ['temp', ICON.temp, 'Havo'], ['wind', ICON.wind, 'Shamol']].map(([k, i, n]) => `<div data-g="${k}">${i}<b></b><small>${n}</small></div>`).join('')}</div><div class="c-note" hidden></div><div class="c-do"><button id="pour">${ICON.drop}<span>Sug'orish</span></button><button id="dung" aria-label="O'g'it solish">${ICON.soil}<span></span></button></div></div><div class="pill" id="load3" hidden></div></div>
-    <div class="hud" id="right"><div id="pills"><button class="pill" id="coins" aria-label="Tanga va promokod">${ICON.coin}<span></span><u>+</u></button><div class="pill" id="eco" aria-label="Tabiat">${ICON.leaf}<div><i></i></div></div><button class="pill" id="water" aria-label="Suv sotib olish">${ICON.drop}<span></span><u>+</u></button></div><div id="mapbox"><canvas id="map" width="256" height="256" aria-label="Karta"></canvas><i id="wx" aria-hidden="true"></i></div><div id="mini"><button class="round" id="mute" aria-label="Tovush"></button>${songs.length ? `<button class="round" id="song" aria-label="Ashula tanlash">${ICON.note}</button>` : ''}<button class="round" id="toshop" aria-label="Do'kon">${ICON.shop}</button></div></div>
+    <div class="hud" id="left"><div id="crop" hidden><div class="c-top"><img alt=""><div><b></b><span class="c-st"></span></div><em class="c-y" title="Hosildorlik">${ICON.star}<i></i></em></div><div class="c-bar"><i></i></div><div class="c-g">${[['wet', ICON.drop, 'Namlik'], ['fert', ICON.soil, 'Tuproq'], ['temp', ICON.temp, 'Havo'], ['wind', ICON.wind, 'Shamol']].map(([k, i, n]) => `<div data-g="${k}">${i}<b></b><small>${n}</small></div>`).join('')}</div><div class="c-note" hidden></div><div class="c-do"><button id="pour">${ICON.drop}<span>Sug'orish</span></button><button id="dung" aria-label="O'g'it solish">${ICON.soil}<span></span></button></div></div></div>
+    <div class="hud" id="right"><div id="pills"><div class="pill" id="eco" aria-label="Tabiat" hidden>${ICON.leaf}<div><i></i></div></div><button class="pill" id="water" aria-label="Suv sotib olish" hidden>${ICON.drop}<span></span><u>+</u></button><button class="pill" id="coins" aria-label="Tanga va promokod">${ICON.coin}<span></span><u>+</u></button></div><div id="maprow"><div id="mini"><button class="round" id="more" aria-label="Menyu" aria-expanded="false">${UI.menu}</button><button class="round" id="view" aria-label="Kabina yoki tashqi ko'rinish">${ICON.cab}</button></div><div id="mapbox"><canvas id="map" width="256" height="256" aria-label="Karta"></canvas><i id="wx" aria-hidden="true"></i></div></div></div>
+    <div class="hud" id="menubox" hidden><div class="mb-top"><div class="mb-eco">${ICON.leaf}<span>Tabiat</span><div><i></i></div></div><button id="mb-water" aria-label="Suv sotib olish">${ICON.drop}<span></span><u>+</u></button></div><div class="mb-grid"><button id="toshop">${ICON.shop}<span>Garaj</span></button><button id="mb-map">${UI.map}<span>Karta</span></button><button id="song">${ICON.note}<span>Ashula</span></button><button id="mb-rate">${UI.cup}<span>Reyting</span></button><button id="back" aria-pressed="false">${ICON.back}<span>Orqa oyna</span></button><button id="mute"></button><button class="full">${UI.full}<span>To'liq ekran</span></button><button id="mb-caps">${UI.caps}<span>Tugmalar</span></button></div></div>
     <div class="hud" id="stages" hidden></div><div class="hud" id="job" hidden><img alt=""><div><span></span><i><b></b></i></div><em></em></div>
     <button class="hud" id="hint"><img alt=""><span></span></button>
     <div class="hud" id="stick" role="slider" aria-label="Rul" tabindex="-1">${WHEEL}</div><div class="hud" id="cabzone"></div>
-    <div class="hud" id="pedals"><button id="lift" aria-label="Vositani tushirish yoki ko'tarish">${LEVER}<span></span></button><button class="pedal" id="brake" aria-label="Tormoz va orqaga">${pedal(false)}</button><button class="pedal" id="gas" aria-label="Gaz">${pedal(true)}</button></div>
-    <button class="hud" id="act"></button><div class="hud" id="paint" aria-label="Traktor rangi">${PAINTS.map((c, i) => `<button data-p="${i}" aria-label="Rang ${i + 1}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>
-    <div class="hud" id="tools"><button class="tool" id="now" aria-label="Vositani almashtirish"><img alt=""><img id="seed" alt="" hidden><small id="kg" hidden></small></button><button class="tool" id="tree" aria-label="Nihol ekish"><img src="${pic.tree}" alt=""><small></small></button><button class="tool" id="back" aria-label="Orqa ko'rinish oynasi" aria-pressed="false">${ICON.back}</button><button class="tool" id="view" aria-label="Kabina yoki tashqi ko'rinish">${ICON.cab}</button></div>
+    <div class="hud" id="pedals"><button id="lift" aria-label="Vositani tushirish yoki ko'tarish">${LEVER}</button><button class="pedal" id="brake" aria-label="Tormoz va orqaga">${pedal(false)}</button><button class="pedal" id="gas" aria-label="Gaz">${pedal(true)}</button></div>
+    <button class="hud" id="act"></button>
+    <div class="hud" id="tools"><button class="tool" id="tree" aria-label="Nihol ekish" hidden><img src="${pic.tree}" alt=""><small></small></button><button class="tool" id="now" aria-label="Vositani almashtirish"><img alt=""><img id="seed" alt="" hidden><small id="kg" hidden></small></button></div>
     <div class="hud" id="rack" hidden>${(Object.keys(TOOLS) as ToolId[]).map(id => `<button class="tool" data-t="${id}" aria-label="${TOOLS[id].name}"><img src="${pic[id]}" alt=""><span>${TOOLS[id].name}</span></button>`).join('')}</div>
     <div class="hud" id="speed"><b>0</b><span>km/soat</span></div>
     <div id="sheet" hidden><div class="s-box" role="dialog"><header><b></b><button class="s-x" aria-label="Yopish">×</button></header><p></p><div class="s-cards"></div><footer></footer></div></div>`);
@@ -292,21 +297,22 @@ async function start() {
   document.querySelectorAll<HTMLElement>('[data-t]').forEach(b => b.addEventListener('pointerdown', () => { wake(); pick(b.dataset.t as ToolId); $('#rack').hidden = true; }));
   $('#now').addEventListener('pointerdown', () => { wake(); $('#rack').hidden = !$('#rack').hidden; beep(440); });
   // Maslahatni bossangiz, kerakli vosita o'zi ulanadi
-  $('#hint').addEventListener('pointerdown', () => { wake(); if (empty()) seedSheet(); else if (noDori()) doriSheet(); else if (task?.kind === 'water') { if (nearK === task.k) waterSheet(nearK); } else if (need) hoist(need === 'down'); else if (task?.tool && task.tool !== fm.tool) { pick(task.tool); const k = fieldAt(task.x, task.z, 1); if (task.tool === 'planter' && k >= 0 && !FIELDS[k].crop) seedSheet(); } });   // katta dalaga nima ekishni o'yinchi tanlaydi
-  const dye = (i: number) => { fm.paints[fm.tractor] = i; paint.color.set(PAINTS[i] ?? PAINTS[0]); redye(); };
-  document.querySelectorAll<HTMLElement>('[data-p]').forEach(b => b.addEventListener('pointerdown', () => { wake(); dye(Number(b.dataset.p)); beep(520, 700); hud(); save(); }));
+  $('#hint').addEventListener('pointerdown', () => { wake(); said = performance.now(); setTimeout(hud, 0); if (empty()) seedSheet(); else if (noDori()) doriSheet(); else if (task?.kind === 'water') { if (nearK === task.k) waterSheet(nearK); } else if (need) hoist(need === 'down'); else if (task?.tool && task.tool !== fm.tool) { pick(task.tool); const k = fieldAt(task.x, task.z, 1); if (task.tool === 'planter' && k >= 0 && !FIELDS[k].crop) seedSheet(); } });   // katta dalaga nima ekishni o'yinchi tanlaydi
   /** Ta'mirlash: domkrat traktorni ko'taradi, g'ildiraklar aylanadi, keyin joyiga tushadi */
   let fixing = 0;
   function fix() { if (fixing > 0 || fm.coins < fixCost(fm)) return beep(180, 140); fm.coins -= fixCost(fm); fixing = 3.4; for (let i = 0; i < 8; i++) setTimeout(() => snd.play('hitch', { gain: 0.5, rate: 1.1 + i % 3 * 0.18 }), 150 + i * 260); setTimeout(() => { fm.wear = 0; grime.value = 0; beep(523, 659, 784); pop(fm.x, 3.5, fm.z, ICON.spanner); hud(); save(); }, 2500); hud(); }
-  function plant() {
-    // Nihol traktorning yonidagi eng yaqin bo'sh joyga ekiladi
-    if (!fm.saplings && fm.coins < RULES.treeCost) { beep(180, 140); return; }
+  /** Nihol traktorning yonidagi eng yaqin bo'sh joyga ekiladi */
+  function spot(): [number, number] | null {
     for (const d of [4.5, 6.5, 9]) for (const s of [-1, 1]) for (const o of [0, 4, -4]) {
       const x = fm.x + Math.cos(fm.a) * d * s + Math.sin(fm.a) * o, z = fm.z - Math.sin(fm.a) * d * s + Math.cos(fm.a) * o;
-      if (!free(x, z, 1.6) || fm.trees.some(t => Math.hypot(t.x - x, t.z - z) < 4)) continue;
-      if (fm.saplings) fm.saplings--; else fm.coins -= RULES.treeCost; fm.trees.push({ x, z, g: 0, kind: fm.trees.length % 3 }); fm.done.tree = 1; fm.log.trees++; addPost(x, z, TRUNK[KIND[fm.trees[fm.trees.length - 1].kind]] * 0.7); showTrees(); pop(x, 2, z, ICON.leaf); beep(520, 660, 830); hud(); return;
+      if (free(x, z, 1.6) && !fm.trees.some(t => Math.hypot(t.x - x, t.z - z) < 4)) return [x, z];
     }
-    beep(180, 140);
+    return null;
+  }
+  function plant() {
+    const at = !fm.saplings && fm.coins < RULES.treeCost ? null : spot(); if (!at) { beep(180, 140); return; } { const [x, z] = at;
+      if (fm.saplings) fm.saplings--; else fm.coins -= RULES.treeCost; fm.trees.push({ x, z, g: 0, kind: fm.trees.length % 3 }); fm.done.tree = 1; fm.log.trees++; addPost(x, z, TRUNK[KIND[fm.trees[fm.trees.length - 1].kind]] * 0.7); showTrees(); pop(x, 2, z, ICON.leaf); beep(520, 660, 830); hud();
+    }
   }
   $('#tree').addEventListener('pointerdown', () => { wake(); plant(); });
   let scare = 0;
@@ -317,8 +323,14 @@ async function start() {
   scene.add(camera); const mirror = new Mirror(tractor.root, camera), shield = new Shield(tractor.root), backless: THREE.Object3D[] = turfs.map(g => g.mesh);
   function nextView() { cab = !cab; look.yaw = look.pitch = 0; tractor.man.visible = !cab; tractor.indoors(cab); app.classList.toggle('cab', cab); rul.id = -1; $('#view').innerHTML = cab ? ICON.view : ICON.cab; camera.near = cab ? 0.08 : 0.5; resize(); beep(440, 550); }
   $('#view').addEventListener('pointerdown', () => { wake(); nextView(); });
-  $('#back').addEventListener('pointerdown', () => { wake(); rear = !rear; $('#back').classList.toggle('on', rear); $('#back').setAttribute('aria-pressed', String(rear)); beep(rear ? 550 : 440); });
-  const setMute = () => { $('#mute').innerHTML = mute ? ICON.mute : ICON.sound; }; setMute();
+  $('#back').addEventListener('pointerdown', () => { wake(); if (cab) return; rear = !rear; $('#back').classList.toggle('on', rear); $('#back').setAttribute('aria-pressed', String(rear)); beep(rear ? 550 : 440); });
+  const setMute = () => { $('#mute').innerHTML = `${mute ? ICON.mute : ICON.sound}<span>${mute ? "Ovoz o'chiq" : 'Ovoz'}</span>`; $('#mute').classList.toggle('off', mute); }; setMute();
+  /* Kam ishlatiladigan tugmalar bitta menyuda: ☰ bosilganda ochiladi, boshqa joyga tegilsa yopiladi */
+  const menu = (on: boolean) => { $('#menubox').hidden = !on; $('#more').setAttribute('aria-expanded', String(on)); $('#more').innerHTML = on ? UI.close : UI.menu; }, item = (q: string, f: () => void) => $(q).addEventListener('pointerdown', () => { wake(); menu(false); f(); });
+  $('#more').addEventListener('pointerdown', () => { wake(); beep(440); $('#rack').hidden = true; menu(!!$('#menubox').hidden); });
+  app.addEventListener('pointerdown', e => { if (!$('#menubox').hidden && !(e.target as Element).closest('#menubox, #more')) menu(false); }, true);
+  for (const q of ['#toshop', '#back', '#song']) $(q).addEventListener('pointerdown', () => menu(false));
+  item('#mb-map', () => { $('#atlas').hidden = false; atlas(); }); item('#mb-rate', () => { beep(440); topSheet(); }); item('#mb-water', () => { beep(440); waterSheet(-1); });
   $('#mute').onclick = () => { mute = !mute; setMute(); radio.hush(mute); save(); };
 
   /* ---------- Belgilar ---------- */
@@ -328,22 +340,22 @@ async function start() {
     const e = document.createElement('div'); e.className = 'pop'; e.innerHTML = html; e.style.left = `${(proj.x + 1) / 2 * app.clientWidth - 20}px`; e.style.top = `${(1 - proj.y) / 2 * app.clientHeight}px`; app.append(e); setTimeout(() => e.remove(), 1100);
   }
   let need: '' | 'up' | 'down' = '', act: (() => void) | null = null, task: Task | null = null;
+  /** Ekranda faqat hozir kerak narsa turadi: green — oxirgi ko'rsatilgan tabiat holati, said — maslahat qachon o'zgargani */
+  let green = -1, greenOff = 0, said = 0;
   function hud() {
-    $('#coins span').textContent = fm.coins < 1e5 ? money(fm.coins) : `${money(Math.floor(fm.coins / 1000))}k`; $('#water span').textContent = `${Math.floor(fm.water)}`; $('#water').classList.toggle('low', fm.water < 15); panel(); $('#speed b').textContent = `${Math.round(car.speed * 3.6)}`;
-    const n = nature(fm); Object.assign($('#eco i').style, { width: `${n * 100}%`, background: n > 0.6 ? '#7ddb4f' : n > 0.35 ? '#ffc42e' : '#ff5a3c' });
-    const load = $('#load3'); load.hidden = fm.tool !== 'cart'; load.style.display = load.hidden ? 'none' : ''; load.innerHTML = Array.from({ length: loadMax(fm) }, (_, i) => `<span${fm.cart[i] ? ` style="background:#${CROPS[fm.cart[i]].tint.toString(16).padStart(6, '0')}"` : ''}></span>`).join('');
-    { const l = $('#lift'), k = fieldAt(...tractor.toolPos(fm), 2), own = k >= 0 && (fm.fields[k].own || fm.tool === 'plow'), down1 = sunk; l.classList.toggle('off', fm.tool === 'cart'); l.classList.toggle('low', down1); need = fm.tool === 'cart' ? '' : sunk && !own && !turf ? 'up' : !sunk && own && task?.kind === 'work' && task.tool === fm.tool ? 'down' : ''; l.classList.toggle('next', !!need); $('#lift span').textContent = sunk ? 'Yerda' : 'Yuqorida'; }
+    $('#coins span').textContent = fm.coins < 1e5 ? money(fm.coins) : `${money(Math.floor(fm.coins / 1000))}k`; $('#water span').textContent = $('#mb-water span').textContent = `${Math.floor(fm.water)}`; $('#water').classList.toggle('low', fm.water < 15); panel(); { const v = Math.round(car.speed * 3.6), e = $('#speed'); $('#speed b').textContent = `${v}`; e.classList.toggle('still', v < 1); }
+    const n = nature(fm); for (const q of ['#eco i', '.mb-eco i']) Object.assign($(q).style, { width: `${n * 100}%`, background: n > 0.6 ? '#7ddb4f' : n > 0.35 ? '#ffc42e' : '#ff5a3c' }); if (Math.abs(n - green) > 0.008) { const first = green < 0; green = n; if (!first) { $('#eco').hidden = false; clearTimeout(greenOff); greenOff = window.setTimeout(() => { $('#eco').hidden = true; }, 4000); } }   // tabiat ko'rsatkichi faqat o'zgarganda chiqadi
+    { const l = $('#lift'), k = fieldAt(...tractor.toolPos(fm), 2), own = k >= 0 && (fm.fields[k].own || fm.tool === 'plow'), down1 = sunk; l.classList.toggle('off', fm.tool === 'cart'); l.classList.toggle('low', down1); need = fm.tool === 'cart' ? '' : sunk && !own && !turf ? 'up' : !sunk && own && task?.kind === 'work' && task.tool === fm.tool ? 'down' : ''; l.classList.toggle('next', !!need); $('#lift').setAttribute('aria-pressed', String(sunk)); }
     const other = !!task?.tool && task.tool !== fm.tool; document.querySelectorAll<HTMLElement>('[data-t]').forEach(b => { b.classList.toggle('on', b.dataset.t === fm.tool); b.classList.toggle('next', other && b.dataset.t === task!.tool); });
-    { const i = $<HTMLImageElement>('#now img'); if (i.dataset.k !== fm.tool) { i.dataset.k = fm.tool; i.src = pic[fm.tool]; } } $('#now').classList.toggle('next', other); $('#hint').classList.toggle('next', other || !!need || task?.kind === 'water' || empty());
+    { const i = $<HTMLImageElement>('#now img'); if (i.dataset.k !== fm.tool) { i.dataset.k = fm.tool; i.src = pic[fm.tool]; } } $('#now').classList.toggle('next', other); 
     { const t = fm.saplings ? ICON.leaf + fm.saplings : ICON.coin + RULES.treeCost, o = $('#tree small'); if (o.innerHTML !== t) o.innerHTML = t; }
-    { const o = $<HTMLImageElement>('#seed'), g = $('#kg'), c = sowing(); o.hidden = fm.tool !== 'planter'; g.hidden = !['planter', 'sprayer', 'mower'].includes(fm.tool); if (fm.tool === 'sprayer') { g.textContent = `${Math.floor(fm.dori[fm.kind])} l`; g.classList.toggle('none', fm.dori[fm.kind] < 1); } else if (fm.tool === 'mower') { g.textContent = fm.don < 1000 ? `Don ${Math.round(fm.don)} kg` : `Don ${(fm.don / 1000).toFixed(1)} t`; g.classList.remove('none'); } if (!o.hidden) { if (o.dataset.k !== c) { o.dataset.k = c; o.src = crops[c] ??= cropPic(c); } g.textContent = `${Math.floor(fm.seeds[c] ?? 0)} kg`; g.classList.toggle('none', (fm.seeds[c] ?? 0) < 1); } }
+    { const o = $<HTMLImageElement>('#seed'), g = $('#kg'), c = sowing(); o.hidden = fm.tool !== 'planter'; g.hidden = !['planter', 'sprayer', 'mower'].includes(fm.tool) && !(fm.tool === 'cart' && fm.cart.length); if (fm.tool === 'cart') { g.textContent = `${fm.cart.length}/${loadMax(fm)}`; g.classList.remove('none'); } else if (fm.tool === 'sprayer') { g.textContent = `${Math.floor(fm.dori[fm.kind])} l`; g.classList.toggle('none', fm.dori[fm.kind] < 1); } else if (fm.tool === 'mower') { g.textContent = fm.don < 1000 ? `Don ${Math.round(fm.don)} kg` : `Don ${(fm.don / 1000).toFixed(1)} t`; g.classList.remove('none'); } if (!o.hidden) { if (o.dataset.k !== c) { o.dataset.k = c; o.src = crops[c] ??= cropPic(c); } g.textContent = `${Math.floor(fm.seeds[c] ?? 0)} kg`; g.classList.toggle('none', (fm.seeds[c] ?? 0) < 1); } }
     { // Ish paytida: shu yerning qancha qismi tayyor bo'ldi
       const e = $('#job'), k = deep && inSoil && fm.tool !== 'cart' ? fieldAt(...tractor.toolPos(fm), 2) : -1; e.hidden = k < 0 || cab; if (k >= 0) { const f = fm.fields[k], n = f.s.length, t = fm.tool, v = f.s.filter((q, i) => (t === 'plow' ? q === 3 || q === 4 || q === 1 : t === 'harrow' ? q === 4 || q === 1 : t === 'leveler' ? q === 1 : t === 'planter' ? q === 2 : t === 'sprayer' ? f.bug[i] < 0 : t === 'baler' ? q !== 5 : q !== 2 || f.g[i] < 1)).length / n; const o = $<HTMLImageElement>('#job img'); if (o.dataset.k !== t) { o.dataset.k = t; o.src = pic[t]; } $('#job span').textContent = JOB[t]; $('#job em').textContent = `${Math.round(v * 100)}%`; $<HTMLElement>('#job i b').style.width = `${v * 100}%`; }
     }
-    $('#tree').classList.toggle('poor', !fm.saplings && fm.coins < RULES.treeCost); $('#tree').classList.toggle('next', !fm.done.tree && fm.coins >= 45);
+    $('#tree').classList.toggle('poor', !fm.saplings && fm.coins < RULES.treeCost); { const e = $('#tree'), on = fm.tool !== 'cart' && inSoil ? false : Math.abs(car.v) < 1.6 && (!!fm.saplings || fm.coins >= RULES.treeCost) && !roofed(fm.x, fm.z, 0) && !!spot(); e.hidden = !on; e.classList.toggle('next', !fm.done.tree && fm.coins >= 45); }   // nihol tugmasi traktor to'xtaganda, yonida bo'sh joy bo'lsa chiqadi
     // Joyga qarab bitta katta tugma chiqadi: sotish, urug' olish yoki ta'mirlash
     const b = $('#act'), home = inGarage(fm.x, fm.z) && Math.abs(car.v) < 0.4;
-    $('#paint').style.display = home ? 'flex' : 'none'; if (home) document.querySelectorAll<HTMLElement>('[data-p]').forEach(p => p.classList.toggle('on', Number(p.dataset.p) === fm.paints[fm.tractor]));
     act = null; let html = '', poor = false;
     if (home) { if (fm.wear > 0.04 && fixing <= 0) { poor = fm.coins < fixCost(fm); html = fixCost(fm) ? `${ICON.spanner}${ICON.coin}${fixCost(fm)}` : `${ICON.spanner}Bepul`; b.setAttribute('aria-label', "Ta'mirlash"); act = fix; } }
     else if ((atStore(fm.x, fm.z) || Math.hypot(fm.x - STORAGE.x, fm.z - STORAGE.z) < STORAGE.r + 4) && fm.store.length && !fm.cart.length && !landing) {
@@ -364,6 +376,9 @@ async function start() {
     if (empty()) { img = crops[sowing()] ??= cropPic(sowing()); text = "Urug' tugadi"; }
     if (fm.wear > 0.6 && !home) { img = ''; text = 'Garajda ta\'mirlang'; }
     if (Math.abs(pinned) > 1.6) { img = ''; text = pinned > 0 ? 'Orqaga yuring' : 'Oldinga yuring'; }
+    // Maslahat bir necha soniyadan keyin rasmga aylanadi, ish ketayotganda esa yo'qoladi. Darrov qilinishi kerak gap esa turaveradi
+    const now = performance.now(), must = !!need || !img || empty() || noDori() || text.startsWith('Avval') || text.startsWith('Hali'); if (h.dataset.k !== text) said = now; const short = !must && now - said > 9000;
+    h.classList.toggle('mini', short); h.classList.toggle('gone', !must && !$('#job').hidden); h.classList.toggle('next', !short && (other || !!need || t?.kind === 'water' || empty()));
     if (h.dataset.k !== text) { h.dataset.k = text; { const o = $<HTMLImageElement>('#hint img'); o.style.display = img ? '' : 'none'; if (img) o.src = img; } $('#hint span').textContent = text; }
   }
   /** Gaz bosilgan-u, traktor joyidan jilmayapti: necha soniya (minus — orqaga) */
@@ -378,15 +393,15 @@ async function start() {
   const penNear = (): Beast | null => { for (const k of ['sheep', 'horse'] as Beast[]) { const p = PENS[k], x = Math.max(p.x0 - fm.x, 0, fm.x - p.x1), z = Math.max(p.z0 - fm.z, 0, fm.z - p.z1); if (Math.hypot(x, z) < 12 && (Math.hypot(fm.x - p.drop.x, fm.z - p.drop.z) < 9 || Math.hypot(x, z) < 6)) return k; } return null; };
   function panel() {
     const beast = penNear(); if (beast) {
-      nearK = -1; $('#crop').hidden = false; $('#stages').hidden = true; if (wasPanel !== beast) { wasPanel = beast; $<HTMLImageElement>('#crop img').src = pic[beast]; $('#crop b').textContent = PENS[beast].name; } const v = fm.feed[beast], jun = fm.bales.filter(b => b.c === 'jun').length;
+      nearK = -1; app.classList.remove('unfold'); $('#crop').hidden = false; $('#stages').hidden = true; $('#water').hidden = true; if (wasPanel !== beast) { wasPanel = beast; $<HTMLImageElement>('#crop img').src = pic[beast]; $('#crop b').textContent = PENS[beast].name; } const v = fm.feed[beast], jun = fm.bales.filter(b => b.c === 'jun').length;
       $('#crop').classList.add('pen'); $('.c-st').textContent = `Ozuqa: ${v > 0.02 ? `${Math.round(v * 100)}%` : "yo'q"}`; const bar = $('.c-bar i'); bar.style.width = `${v * 100}%`; bar.classList.toggle('ripe', v < 0.3);
-      note(beast === 'horse' ? (v > 0 ? `Go'ng tayyor: ${Math.floor(fm.dung)} ta. Tuproqqa solinadi` : 'Pichan olib keling') : jun ? `Tayyor jun: ${jun} ta` : v > 0 ? `Jun: ${Math.round(fm.wool * 100)}%` : 'Pichan olib keling', v <= 0); return;
+      note(beast === 'horse' ? (v > 0 ? `Go'ng tayyor: ${Math.floor(fm.dung)} ta. Tuproqqa solinadi` : 'Pichan olib keling') : jun ? `Tayyor jun: ${jun} ta` : v > 0 ? `Jun: ${Math.round(fm.wool * 100)}%` : 'Pichan olib keling', v <= 0, v > 0 && !jun); return;
     }
-    const k = nearK = near(), el = $('#crop'), st = $('#stages'); el.hidden = k < 0; st.hidden = k < 0 || cab; if (k < 0) { wasPanel = ''; return; }
+    const k = nearK = near(), el = $('#crop'), st = $('#stages'); el.hidden = k < 0 || (deep && inSoil && !unfold); app.classList.toggle('unfold', unfold && !el.hidden); st.hidden = k < 0 || cab || !unfold; $('#water').hidden = true; if (k < 0) { wasPanel = ''; return; }
     $('#crop').classList.remove('pen'); if (deep && inSoil) st.hidden = true;
     const f = fm.fields[k], o = info(fm, k), m = fm.wet[k], pct = Math.round(o.grown * 100), dry = needsWater(fm, k), cut = o.state === 'cut', crop = o.crop, reap = cut || (o.state === 'ripe' && CROPS[crop].by === 'baler'), bugs = pest(f), prep = o.stage === -1, step = o.state === 'tilled' ? 2 : o.state === 'plowed' ? 1 : o.state === 'empty' ? 0 : 3, key = `${o.crop}${o.state}${o.stage}${prep ? step : dry && o.stage === 0}`, row = (list: string[], at: number) => list.map((p, i) => `<div class="${i < at ? 'done' : ''}${i === at ? ' now' : ''}"><img src="${p}" alt=""><i></i></div>`).join('<u></u>');
     if (key !== wasPanel) {
-      wasPanel = key; crops[o.crop] ??= cropPic(o.crop); $<HTMLImageElement>('#crop img').src = prep && !FIELDS[k].crop ? pic[(['plow', 'leveler', 'planter'] as ToolId[])[step]] : crops[o.crop]; $('#crop b').textContent = prep && !FIELDS[k].crop ? 'Katta dala' : CROPS[o.crop].name;
+      wasPanel = key; crops[o.crop] ??= cropPic(o.crop); $<HTMLImageElement>('#crop img').src = prep && !FIELDS[k].crop ? pic[(['plow', 'leveler', 'planter'] as ToolId[])[step]] : o.state === 'grow' ? stages[o.crop + o.stage] ??= stagePic(o.crop, o.stage) : crops[o.crop]; $('#crop b').textContent = prep && !FIELDS[k].crop ? 'Katta dala' : CROPS[o.crop].name;
       // Yer tayyorlanayotganda ish tartibi ko'rinadi: plug, dlinnabaza, selka, suv
       if (prep || (dry && o.stage === 0)) st.innerHTML = row([pic.plow, pic.leveler, pic.planter, pic.drop], step); else if (reap) st.innerHTML = row([pic.mower, pic.baler, pic.cart], cut ? 1 : 0);   // hosil: o'rish, press, tashish
       else st.innerHTML = [0, 1, 2, 3, 4].map(i => { const id = o.crop + i; stages[id] ??= stagePic(o.crop, i); const done = i < o.stage || o.stage === 4; return `<div class="${done ? 'done' : ''}${i === o.stage ? ' now' : ''}"><img src="${stages[id]}" alt=""><i></i></div>`; }).join('<u></u>');
@@ -397,10 +412,13 @@ async function start() {
     // Datchik ko'rsatkichlari
     { const a = weather.air, g = (n: string, v: string, c: string) => { const e = $(`[data-g="${n}"] b`); if (e.textContent !== v) e.textContent = v; e.style.color = c; }; g('wet', `${Math.round(m * 100)}%`, wetTone(m)); g('fert', `${Math.round(f.fert * 100)}%`, tone(f.fert)); g('temp', `${Math.round(a.temp)}°`, a.temp > 31 ? '#ff8a5c' : a.temp < 13 ? '#8fc7ff' : '#fff'); g('wind', a.wind.toFixed(1), a.wind > 8 ? '#ff8a5c' : '#fff'); }
     const drip = f.drip > 0, flow = f.flow > 0, tired = f.fert < 0.42; const over = m > 0.9 && o.state === 'grow'; note(bugs > 0 && o.state === 'grow' ? `Zararkunanda ${Math.max(1, Math.round(bugs * 100))}%: dori seping` : dry ? (prep ? "Ekib bo'lgach, darrov sug'oring" : "Yer qurigan: ekin o'smayapti") : over ? "Suv ortiqcha: hosil kamayadi" : tired ? "Tuproq kuchsiz: o'g'it soling yoki beda eking" : drip ? `Tomchilatish: yana ${span(Math.ceil(f.drip))}` : f.soft > f.s.length * 0.5 && prep ? "Boronalangan: hosil ko'proq bo'ladi" : '', dry || tired || over || bugs > 0);
-    const b = $('#pour'); b.style.display = o.state === 'grow' || dry || drip || flow ? '' : 'none'; b.className = drip || flow || m > 0.85 ? 'wet' : dry ? 'next' : ''; b.querySelector('span')!.textContent = flow ? 'Suv oqyapti' : drip ? 'Tomchilayapti' : m > 0.85 ? "Sug'orilgan" : "Sug'orish";
-    const u = $('#dung'), free = fm.dung >= 1; u.style.display = f.fert < 0.75 && o.state !== 'ripe' ? '' : 'none'; u.className = !free && fm.coins < RULES.manurePrice ? 'poor' : ''; { const t = free ? `${Math.floor(fm.dung)}` : `${ICON.coin}${RULES.manurePrice}`, e = u.querySelector('span')!; if (e.innerHTML !== t) e.innerHTML = t; } $('.c-do').style.display = b.style.display && u.style.display ? 'none' : '';
+    const b = $('#pour'); b.style.display = o.state === 'grow' || dry || drip || flow ? '' : 'none'; $('#water').hidden = !(dry || flow); b.className = (drip || flow || m > 0.85 ? 'wet' : dry ? 'next' : '') + (dry ? '' : ' calm'); b.querySelector('span')!.textContent = flow ? 'Suv oqyapti' : drip ? 'Tomchilayapti' : m > 0.85 ? "Sug'orilgan" : "Sug'orish";
+    const u = $('#dung'), free = fm.dung >= 1; u.style.display = f.fert < 0.75 && o.state !== 'ripe' ? '' : 'none'; u.className = (!free && fm.coins < RULES.manurePrice ? 'poor' : '') + (tired ? '' : ' calm'); { const t = free ? `${Math.floor(fm.dung)}` : `${ICON.coin}${RULES.manurePrice}`, e = u.querySelector('span')!; if (e.innerHTML !== t) e.innerHTML = t; } $('.c-do').style.display = b.style.display && u.style.display ? 'none' : ''; $('.c-do').classList.toggle('calm', !(dry || (tired && !u.style.display)));
   }
-  const note = (t: string, bad = false) => { const e = $('.c-note'); e.hidden = !t; if (e.textContent !== t) e.textContent = t; e.classList.toggle('bad', bad); };
+  /** Panel yig'iq turadi: nomi, holati va muammosi. Bosilsa datchiklar va o'sish bosqichlari ochiladi */
+  let unfold = false; try { unfold = localStorage.getItem('toza-ferma-panel') === '1'; } catch { /* xotira yopiq */ } $('#crop').classList.toggle('open', unfold);
+  $('#crop').addEventListener('pointerdown', e => { if ((e.target as Element).closest('button')) return; wake(); beep(440); unfold = !unfold; $('#crop').classList.toggle('open', unfold); try { localStorage.setItem('toza-ferma-panel', unfold ? '1' : '0'); } catch { /* xotira yopiq */ } hud(); });
+  const note = (t: string, bad = false, soft = !bad) => { const e = $('.c-note'); e.hidden = !t; e.classList.toggle('calm', soft); if (e.textContent !== t) e.textContent = t; e.classList.toggle('bad', bad); };
   /* ---------- Urug' va suv oynalari ---------- */
   /** Selka shu yerga nima ekadi: tomorqada o'z ekini, katta dalada tanlangani */
   const sowing = (): CropId => { const [x, z] = tractor.toolPos(fm), a = fieldAt(x, z, 4), k = a >= 0 && fm.fields[a].own ? a : nearK; return (k >= 0 && FIELDS[k].crop) || fm.seed; };
@@ -429,7 +447,15 @@ async function start() {
     if (url && ask) void fetchTop(url, me).then(r => { if (r) topRows = r; if (sheet !== 'top') return; if (document.activeElement === $('#sheet input')) return; if (r) topSheet(false); else $('#sheet footer span').textContent = "Internet yo'q, keyinroq yangilanadi"; });
   }
   const radio = new Radio();
-  function songSheet() { openSheet('song', 'Ashula tanlang', '', songs.map((o, i) => `<button class="m-row${radio.now === i ? ' on' : ''}" data-song="${i}">${ICON.note}<span>${o.name.replace(/[<>&]/g, '')}</span>${radio.now === i ? '<i class="eq"><b></b><b></b><b></b></i>' : ''}</button>`).join(''), `<button data-song="-1"${radio.now < 0 ? ' class="poor"' : ''}>O'chirish</button>`); }
+  /** Ashulalar: o'yindagilari va o'yinchi o'z telefonidan qo'shganlari. Tanlangan fayl shu qurilmada qoladi */
+  let songSay = ''; const clean = (t: string) => t.replace(/[<>&"]/g, '');
+  function songSheet() {
+    const own = radio.list.length > 0; openSheet('song', 'Ashulalar', own ? '' : "O'zingizdagi ashula faylini (mp3) tanlang, haydaganda chalinadi. U faqat shu qurilmada turadi.", radio.list.map(o => `<div class="m-line"><button class="m-row${radio.now === o.id ? ' on' : ''}" data-song="${o.id}">${ICON.note}<span>${clean(o.name)}</span>${radio.now === o.id ? '<i class="eq"><b></b><b></b><b></b></i>' : radio.bad === o.id ? '<small>ochilmadi</small>' : ''}</button>${o.own ? `<button class="m-x" data-unsong="${o.id}" aria-label="${clean(o.name)}: ro'yxatdan olish">×</button>` : ''}</div>`).join(''),
+      `<label class="m-add"><input type="file" accept="audio/*,.mp3,.m4a,.ogg" multiple>${ICON.note}<span>Ashula qo'shish</span></label>${radio.now ? `<button data-song="">To'xtatish</button>` : ''}<span class="m-say" role="status">${songSay}</span>`); songSay = '';
+    const inp = $<HTMLInputElement>('#sheet input'); inp.onchange = () => { const f = [...inp.files ?? []]; if (!f.length) return; $('.m-say').textContent = "Qo'shilmoqda..."; wake(); void radio.add(f).then(t => { songSay = t; if (sheet === 'song') songSheet(); }); };
+  }
+  radio.hush(mute); addEventListener('pointerdown', () => radio.go(), true); addEventListener('keydown', () => radio.go(), true);   // oxirgi safar tanlangan ashula birinchi tegishda davom etadi
+  radio.onchange = () => { if (sheet === 'song') songSheet(); };
   function closeSheet() { if (sheet === 'end') return take(); sheet = ''; $('#sheet').hidden = true; hud(); }
   const waterBuy = () => fm.water >= waterMax(fm) - 1 ? `<span>${ICON.drop}Suvingiz: <b>${Math.floor(fm.water)}</b></span><span>Idish to'la</span>` : `<span>${ICON.drop}Suvingiz: <b>${Math.floor(fm.water)}</b></span><button data-do="water" class="${fm.coins < RULES.waterPrice ? 'poor' : ''}">+${RULES.waterPack}${ICON.drop}<i>${ICON.coin}${RULES.waterPrice}</i></button>`;
   let waterK = -1;
@@ -458,7 +484,7 @@ async function start() {
   function take() { const n = claim(fm), f = after; after = null; sheet = ''; $('#sheet').hidden = true; pop(fm.x, 4, fm.z, `+${n}`); snd.play('coin', { gain: 0.9 }); beep(660, 880, 1100); hud(); save(); f?.(); }
   $('#sheet').addEventListener('pointerdown', e => {
     e.stopPropagation(); wake(); const t = e.target as Element, buy = t.closest<HTMLElement>('[data-buy]'), crop = t.closest<HTMLElement>('[data-crop]'), mode = t.closest<HTMLElement>('[data-mode]'), hd = t.closest<HTMLElement>('[data-hd]'), go = t.closest<HTMLElement>('[data-do]');
-    { const s = t.closest<HTMLElement>('[data-song]'); if (s) { const i = Number(s.dataset.song); if (i >= 0 || radio.now >= 0) radio.pick(i < 0 ? radio.now : i); beep(520, 700); if (i < 0) closeSheet(); else songSheet(); return; } if (sheet === 'top' && t.closest('input, label')) return; }
+    { const s = t.closest<HTMLElement>('[data-song]'), x = t.closest<HTMLElement>('[data-unsong]'); if (x) { beep(330, 260); void radio.remove(x.dataset.unsong!); return; } if (s) { const id = s.dataset.song!; if (id || radio.now) radio.pick(id || radio.now); beep(520, 700); return; } if (sheet === 'song' && t.closest('label')) return; if (sheet === 'top' && t.closest('input, label')) return; }
     const bd = t.closest<HTMLElement>('[data-buydori]'), dk = t.closest<HTMLElement>('[data-dori]');
     if (bd) { if (buyDori(fm, bd.dataset.buydori as Dori)) { fm.kind = bd.dataset.buydori as Dori; snd.play('coin', { gain: 0.6 }); beep(520, 700); doriSheet(); hud(); save(); } else beep(180, 140); }
     else if (dk) { fm.kind = dk.dataset.dori as Dori; beep(520, 700); if (fm.dori[fm.kind] >= 1) closeSheet(); else doriSheet(); }
@@ -695,7 +721,7 @@ async function start() {
     sound(ok, buy) { wake(); if (buy) { snd.play('coin', { gain: 0.8 }); beep(523, 659, 784, 1047); } else if (ok) snd.play('hitch', { gain: 0.3, rate: 1.5 }); else beep(180, 140); },
   });
   /** Do'konga kirish: traktor har doim garajdagi o'z joyiga qaytadi */
-  function openShop() { if (fixing > 0) return; if (endDay(openShop)) return; grime.value = 0; if (cab) nextView(); Object.assign(fm, START); sunk = false; was = null; app.classList.add('shopping'); $('#rack').hidden = true; keys.clear(); press.gas = press.brake = false; rul.a = 0; rul.id = -1; look.yaw = look.pitch = 0; tractor.cartLoad.show(false); save(); shop.start(); }
+  function openShop() { if (fixing > 0) return; if (endDay(openShop)) return; grime.value = 0; if (cab) nextView(); menu(false); Object.assign(fm, START); sunk = false; was = null; app.classList.add('shopping'); $('#rack').hidden = true; keys.clear(); press.gas = press.brake = false; rul.a = 0; rul.id = -1; look.yaw = look.pitch = 0; tractor.cartLoad.show(false); save(); shop.start(); }
   $('#toshop').addEventListener('pointerdown', () => { wake(); openShop(); });
   $('#sh-hd').addEventListener('pointerdown', () => { wake(); beep(440); const card = (k: typeof crisp, n: string, a: string, b: string, lines: number) => `<div class="s-card${crisp === k ? ' on' : ''}" data-hd="${k}" role="button"><svg viewBox="0 0 72 48" class="hd">${Array.from({ length: lines }, (_, i) => Array.from({ length: Math.round(lines * 1.5) }, (_, j) => { const w = 72 / Math.round(lines * 1.5), h = 48 / lines, x = (j + 0.5) * w, y = (i + 0.5) * h, up = y > 40 - 26 * Math.max(0, 1 - Math.abs(x - 40) / 30); return `<rect x="${j * w}" y="${i * h}" width="${w + 0.3}" height="${h + 0.3}" fill="${up ? (y < 25 ? '#f4f8ff' : '#6b8f4a') : '#6db7ea'}"/>`; }).join('')).join('')}</svg><b>${n}</b><span>${a}</span><span>${b}</span></div>`; openSheet('look', 'Tasvir tiniqligi', '', card('fast', 'Tejamkor', 'Eski telefon uchun', 'Batareya kam ketadi', 6) + card('auto', 'Avto', "O'zi moslashadi", 'Tavsiya qilinadi', 14) + card('max', 'Eng tiniq', 'Kuchli telefon va', 'kompyuter uchun', 30), ''); });
   $('#sh-new').addEventListener('pointerdown', () => { wake(); beep(440); openSheet('ask', 'Yangidan boshlaysizmi?', "Tangalar, traktorlar, yerlar va ekinlar o'chib ketadi.", '', '<button data-do="close">Yo\'q, davom etaman</button><button data-do="wipe" class="bad">Ha, boshidan</button>'); });
@@ -722,7 +748,7 @@ async function start() {
     snd.listen(camera.position.x, camera.position.z, 0); snd.step(dt, { on: false, rpm: 0, gas: 0, speed: 0, soft: false, cab: false, pitch: 1, wear: 0, dig: 0 }); renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
   }
   /** reach — tashqi kamera uzoqligi, sight1 — kabinada ko'rish kengligi: kompyuterda sichqoncha g'ildiragi bilan o'zgaradi */
-  $('#sh-top').addEventListener('pointerdown', () => { wake(); beep(440); topSheet(); }); document.querySelector('#song')?.addEventListener('pointerdown', () => { wake(); beep(440); songSheet(); });
+  $('#sh-top').addEventListener('pointerdown', () => { wake(); beep(440); topSheet(); }); $('#song').addEventListener('pointerdown', () => { wake(); beep(440); songSheet(); });
   $('#sh-coins').addEventListener('pointerdown', () => { wake(); beep(440); coinSheet(); });
   desktop({ app, keys, wake, shopping: () => app.classList.contains('shopping'), sheet: () => sheet, closeSheet, shopKey: c => shop.key(c), horn: () => horn(), mute: () => $('#mute').click(), pause: on => { away = on; snd.rest(on); radio.hush(on || mute); if (on) save(); else last = 0; },
     map: () => { const o = $('#atlas'); o.hidden = !o.hidden; if (!o.hidden) atlas(); }, zoom: k => { if (cab) { sight1 = Math.max(0.5, Math.min(1.2, sight1 * k)); resize(); } else reach = Math.max(0.55, Math.min(2.1, reach * k)); } });
@@ -758,6 +784,6 @@ async function start() {
   // Ilova orqaga o'tsa: saqlanadi va ovoz to'xtaydi
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); last = 0; keys.clear(); press.gas = press.brake = false; } snd.rest(document.hidden); radio.hush(document.hidden || mute); if (ac) void (document.hidden ? ac.suspend() : ac.resume()); });
   // Android'dagi "orqaga" tugmasi: ochiq oyna bo'lsa yopadi, bo'lmasa false qaytaradi va ilova chiqishni so'raydi
-  Object.assign(window, { ortga: () => { if (sheet) { closeSheet(); return true; } if (!$('#rack').hidden) { $('#rack').hidden = true; return true; } save(); return false; } });
+  Object.assign(window, { ortga: () => { if (sheet) { closeSheet(); return true; } if (!$('#menubox').hidden) { menu(false); return true; } if (!$('#atlas').hidden) { $('#atlas').hidden = true; return true; } if (!$('#rack').hidden) { $('#rack').hidden = true; return true; } save(); return false; } });
 }
 start().catch(e => { console.error(e); $('#load').innerHTML = "<b>Ochilmadi</b><span>Sahifani yangilab ko'ring</span>"; });

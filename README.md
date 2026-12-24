@@ -19,14 +19,15 @@ npm run build    # dist papkasi: index.html va models.glb
 | Gaz, tormoz va orqaga | o'ngdagi pedallar | W, S yoki strelkalar |
 | Vositani tushirish va ko'tarish | tormoz yonidagi qizil richag | F |
 | Signal | rul o'rtasi | H |
-| Kabina yoki tashqi ko'rinish | rul tugmasi | C |
-| Orqa ko'rinish oynasi | oyna tugmasi (kabinada doim ishlaydi, orqaga yurganda o'zi ochiladi) | B |
+| Kabina yoki tashqi ko'rinish | xarita yonidagi rul tugmasi | C |
+| Menyu: garaj, karta, ashula, reyting, orqa oyna, ovoz | ☰ tugmasi | Esc yopadi |
+| Orqa ko'rinish oynasi | menyudagi "Orqa oyna" (kabinada doim ishlaydi, orqaga yurganda o'zi ochiladi) | B |
 | Kamera | ekranni surish | sichqoncha bilan surish, g'ildirakda yaqinlashtirish |
 | Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–9 va 0, ro'yxati Q, maslahat Enter |
 | Urug' tanlash va olish | selka ulanganda vosita tugmasini yana bosish | 4 (ikki marta) |
 | Sug'orish | chap paneldagi ko'k tugma, keyin tomchilatib yoki oddiy | G, keyin 1 yoki 2 |
 | Suv sotib olish | tepadagi suv belgisi | sichqoncha |
-| Nihol ekish | daraxt tugmasi | T |
+| Nihol ekish | daraxt tugmasi: traktor to'xtaganda, yonida bo'sh joy bo'lsa chiqadi | T |
 | Sotish, urug' olish, ta'mirlash | sariq katta tugma | Probel |
 | Garaj | barmoq | strelkalar, Enter — olish, probel — o'ynash |
 | Oynani yopish | × | Esc |
@@ -34,7 +35,7 @@ npm run build    # dist papkasi: index.html va models.glb
 
 ## Do'kon
 
-O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
+O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida ☰ menyusidagi "Garaj" do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
 
 "Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300, o'zi sekin to'ladi), aqlli tomchilatish (ekin sekinlashmaydi), avto sug'orish va quyosh paneli.
 
@@ -66,7 +67,11 @@ To'rt xil (`KITS`, `src/config.ts`): ta'mir arzonlashadi, traktor sekinroq eskir
 
 ## Ashulalar
 
-mp3 fayllar `public/music` ga qo'yiladi, ro'yxati `src/songs.json` da: `[{ "file": "1.mp3", "name": "Ashula nomi" }]`. Ro'yxat bo'sh bo'lsa, tugma ko'rinmaydi.
+mp3 fayllar `public/music` ga qo'yiladi, ro'yxati `src/songs.json` da: `[{ "file": "1.mp3", "name": "Ashula nomi" }]`. Bu yerga faqat egasidan ruxsat olingan ashulalar qo'yiladi. O'yinchi esa menyudagi "Ashula" orqali o'z qurilmasidagi faylni qo'shadi: u IndexedDB da, faqat shu qurilmada turadi (`src/radio.ts`).
+
+## Ekran
+
+Haydash paytida faqat rul, pedallar, vosita, xarita va tanga ko'rinadi. Qolgani kerak bo'lganda chiqadi: suv — ekin suv so'raganda, tabiat ko'rsatkichi — o'zgarganda, tezlik — yurganda, nihol — to'xtaganda. Dala paneli yig'iq turadi, bosilsa datchiklar va o'sish bosqichlari ochiladi. Maslahat 9 soniyadan keyin rasmga aylanadi. Kompyuterda tugma harflari birinchi 40 soniya ko'rinadi, keyin menyudagi "Tugmalar" bilan yoqiladi.
 
 ## Reyting
 

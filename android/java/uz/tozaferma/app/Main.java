@@ -1,7 +1,11 @@
 package uz.tozaferma.app;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -31,6 +35,9 @@ public class Main extends Activity {
   private WebView web;
   private long backAt;
   private int left, right;
+  /** Ashula tanlash oynasi javobini kutayotgan sahifa */
+  private ValueCallback<Uri[]> picked;
+  private static final int SONG = 71;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
@@ -65,9 +72,18 @@ public class Main extends Activity {
     s.setSupportZoom(false);
     s.setTextZoom(100);
     s.setAllowFileAccess(false);
-    s.setAllowContentAccess(false);
+    s.setAllowContentAccess(true);   // o'yinchi tanlagan ashula fayli content:// orqali o'qiladi
     s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-    web.setWebChromeClient(new WebChromeClient());
+    web.setWebChromeClient(new WebChromeClient() {
+      /** "Ashula qo'shish": telefonning o'z fayl tanlash oynasi ochiladi. Ruxsat so'ralmaydi, faqat tanlangan fayl beriladi */
+      @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> back, FileChooserParams p) {
+        if (picked != null) picked.onReceiveValue(null);
+        picked = back;
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(i, SONG); } catch (ActivityNotFoundException e) { picked = null; back.onReceiveValue(null); }
+        return true;
+      }
+    });
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return file(r); }
       @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !url.startsWith(HOME); }
@@ -85,6 +101,18 @@ public class Main extends Activity {
     setContentView(web);
     web.loadUrl(HOME);
     web.requestFocus();
+  }
+
+  @Override protected void onActivityResult(int code, int ok, Intent data) {
+    super.onActivityResult(code, ok, data);
+    if (code != SONG || picked == null) return;
+    Uri[] out = null;
+    if (ok == RESULT_OK && data != null) {
+      ClipData many = data.getClipData();
+      if (many != null && many.getItemCount() > 0) { out = new Uri[many.getItemCount()]; for (int i = 0; i < out.length; i++) out[i] = many.getItemAt(i).getUri(); }
+      else if (data.getData() != null) out = new Uri[] { data.getData() };
+    }
+    picked.onReceiveValue(out); picked = null;
   }
 
   /** Faqat ilova ichidagi fayllar beriladi, qolgan har qanday so'rov 404 */

@@ -11,12 +11,17 @@ interface Host { app: HTMLElement; shopping(): boolean; sheet(): string; closeSh
 
 export function desktop(h: Host) {
   const { app, keys } = h, $ = (q: string) => app.querySelector<HTMLElement>(q), seen = (e: Element | null): e is HTMLElement => !!e && (e as HTMLElement).getClientRects().length > 0;
-  const tap = (e: Element | null) => { if (!seen(e)) return false; e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return true; };
+  const tap = (e: Element | null) => { if (!seen(e) && e?.id !== 'back') return false; e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return true; };
   let pc = false, away = false;
   const mode = (on: boolean) => { if (on === pc) return; pc = on; app.classList.toggle('pc', on); if (!on) rest(false); };
   for (const [q, c] of CAPS) $(q)?.setAttribute('data-cap', c);
   app.querySelectorAll('#rack [data-t]').forEach((b, i) => b.setAttribute('data-cap', String((i + 1) % 10)));
   $('#stick')!.insertAdjacentHTML('beforeend', '<kbd>A</kbd><kbd>D</kbd>');
+  /* Harflar birinchi marta 40 soniya ko'rinadi, keyin ekranni band qilmaydi. Menyudagi "Tugmalar" ularni qayta yoqadi */
+  let caps = ''; try { caps = localStorage.getItem('toza-ferma-harflar') ?? ''; } catch { /* xotira yopiq */ }
+  const letters = (on: boolean, keep = true) => { app.classList.toggle('caps', on); if (keep) { caps = on ? 'bor' : "yo'q"; try { localStorage.setItem('toza-ferma-harflar', caps); } catch { /* xotira yopiq */ } } };
+  letters(caps !== "yo'q", false); let seenOnce = caps !== ''; const learn = () => { if (seenOnce || h.shopping()) return; seenOnce = true; setTimeout(() => { if (caps === '') letters(false); }, 40000); };
+  $('#mb-caps')!.addEventListener('pointerdown', () => letters(!app.classList.contains('caps')));
 
   /* Boshqa oynaga o'tilsa o'yin to'xtab turadi, bosilsa davom etadi */
   app.insertAdjacentHTML('beforeend', '<button id="away" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M16 9v30l24-15z" fill="currentColor"/></svg><span>Davom etish uchun bosing</span></button>');
@@ -28,11 +33,10 @@ export function desktop(h: Host) {
 
   /* To'liq ekran */
   if (document.fullscreenEnabled) {
-    const icon = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const flip = () => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => app.querySelectorAll('.full').forEach(b => b.remove())); };
-    $('#mini')!.insertAdjacentHTML('afterbegin', `<button class="round full" aria-label="To'liq ekran" title="To'liq ekran">${icon}</button>`); $('#sh-hd')!.insertAdjacentHTML('beforebegin', `<button class="full" aria-label="To'liq ekran" title="To'liq ekran">${icon}</button>`);
+    const icon = $('#menubox .full svg')!.outerHTML, flip = () => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => app.querySelectorAll('.full').forEach(b => b.remove())); };
+    $('#sh-hd')!.insertAdjacentHTML('beforebegin', `<button class="full" aria-label="To'liq ekran" title="To'liq ekran">${icon}</button>`);
     app.querySelectorAll<HTMLElement>('.full').forEach(b => { b.onclick = flip; });
-  }
+  } else app.querySelectorAll('.full').forEach(b => b.remove());
 
   /* G'ildirak: o'yinda kamera uzoqligi, garajda ro'yxat */
   addEventListener('wheel', e => {
@@ -51,9 +55,9 @@ export function desktop(h: Host) {
     if (DRIVE.has(code) || TAPS[code] || code === 'Escape') { mode(true); e.preventDefault(); } rest(false); h.wake();
     if (h.sheet()) { if (!e.repeat) sheetKey(code, n); return; }
     if (h.shopping()) { h.shopKey(code); return; }
-    keys.add(code); if (e.repeat) return;
+    keys.add(code); learn(); if (e.repeat) return;
     const atlas = $('#atlas')!, rack = $('#rack')!;
-    if (code === 'KeyM' || (code === 'Escape' && !atlas.hidden)) return h.map(); if (code === 'Escape') { rack.hidden = true; return; }
+    if (code === 'KeyM' || (code === 'Escape' && !atlas.hidden)) return h.map(); if (code === 'Escape') { rack.hidden = true; if (!$('#menubox')!.hidden) tap($('#more')); return; }
     if (code === 'KeyH') h.horn(); else if (code === 'KeyN') h.mute(); else if (code === 'Equal' || code === 'NumpadAdd') h.zoom(0.85); else if (code === 'Minus' || code === 'NumpadSubtract') h.zoom(1.18);
     else if (n >= 0) { const b = rack.querySelectorAll('[data-t]')[(n + 9) % 10]; b?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }
     else if (TAPS[code]) tap($(TAPS[code]));
