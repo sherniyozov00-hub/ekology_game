@@ -370,7 +370,7 @@ async function start() {
       if (prep || (dry && o.stage === 0)) st.innerHTML = row([pic.plow, pic.leveler, pic.planter, pic.drop], step); else if (reap) st.innerHTML = row([pic.mower, pic.baler, pic.cart], cut ? 1 : 0);   // hosil: o'rish, press, tashish
       else st.innerHTML = [0, 1, 2, 3, 4].map(i => { const id = o.crop + i; stages[id] ??= stagePic(o.crop, i); const done = i < o.stage || o.stage === 4; return `<div class="${done ? 'done' : ''}${i === o.stage ? ' now' : ''}"><img src="${stages[id]}" alt=""><i></i></div>`; }).join('<u></u>');
     }
-    $('.c-st').textContent = o.state === 'grow' ? (o.left < 0 ? `${pct}% · suv kerak` : `${pct}% · ${span(o.left)}`) : o.state === 'ripe' ? 'Hosil pishdi' : cut ? 'Pressga tayyor' : o.state === 'tilled' ? 'Tekis, ekishga tayyor' : o.state === 'plowed' ? 'Shudgor' : 'Haydash kerak'; $('.c-st').classList.toggle('bad', o.state === 'grow' && dry);
+    $('.c-st').textContent = o.state === 'grow' ? (f.flow > 0 ? `${pct}% · suv oqyapti` : o.left < 0 ? `${pct}% · suv kerak` : `${pct}% · ${span(o.left)}`) : o.state === 'ripe' ? 'Hosil pishdi' : cut ? 'Pressga tayyor' : o.state === 'tilled' ? 'Tekis, ekishga tayyor' : o.state === 'plowed' ? 'Shudgor' : 'Haydash kerak'; $('.c-st').classList.toggle('bad', o.state === 'grow' && dry);
     const bar = $('.c-bar i'); bar.style.width = `${prep ? [3, 33, 66][step] : pct}%`; bar.classList.toggle('ripe', o.state === 'ripe' || cut);
     { const y = yieldOf(f), e = $('.c-y'); e.hidden = o.state !== 'grow' && o.state !== 'ripe' && !cut; $('.c-y i').textContent = `${Math.round(y * 100)}%`; e.style.color = tone(y); }
     // Datchik ko'rsatkichlari

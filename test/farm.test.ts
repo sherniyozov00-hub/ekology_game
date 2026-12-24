@@ -204,3 +204,11 @@ describe('plug va ekin', () => {
     expect(useful(fm, k, 'plow')).toBe(false); expect(plowHere(fm, k, d.x + 5, z, 0, 2.5)).toBe(1); expect(plowHere(fm, k, d.x + d.w - 5, z, 0, 2.5)).toBe(-1); f.s.fill(3); expect(plowHere(fm, k, d.x + 5, z, 0, 2.5)).toBe(0);
   });
 });
+
+describe('maslahat', () => {
+  it("haydab bo'lgach yerda o'ram yotsa ham avval tekislash, keyin ekish aytiladi", () => {
+    const fm = newFarm(), k = 0, d = FIELDS[k]; fm.fields[k].own = true; fm.bales.push({ x: d.x - 4, z: d.z, a: 0, crop: 'bugdoy' } as never); fm.x = d.x + 10; fm.z = d.z + 10; fm.wet.fill(0.8);
+    fm.fields[k].s.fill(3); fm.tool = 'plow'; expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'leveler', kind: 'work' });
+    fm.fields[k].s.fill(1); fm.tool = 'leveler'; expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'planter', kind: 'work' });
+  });
+});

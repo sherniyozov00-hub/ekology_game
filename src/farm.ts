@@ -250,9 +250,10 @@ export function nextTask(fm: Farm, store: { x: number; z: number }): Task | null
       if (!canWork(f, i, tool) || (tool === 'plow' && f.s[i] !== 0) || (tool === 'leveler' && f.s[i] !== 3) || (tool === 'baler' && !f.g[i])) continue;
       n += cw(k) * ch(k) / 4 * (tool === 'baler' ? 3 : isYard(k) ? 1.6 : 1); const [cx, cz] = cellPos(k, i), d = far(cx, cz); if (d < best) { best = d; x = cx; z = cz; }
     } else if (tool === 'plow' && fm.tool === 'plow' && FIELDS[k].wild) { const d = FIELDS[k], cx = Math.max(d.x + 1, Math.min(d.x + d.w - 1, fm.x)), cz = Math.max(d.z + 1, Math.min(d.z + d.h - 1, fm.z)), q = far(cx, cz); if (q < 14 && q < best) { best = q; x = cx; z = cz; n += 99; } } });   // ro'parasida turgan bo'sh yer ham haydaladi
-    return { tool, n, x, z };
+    return { tool, n, x, z, best };
   });
-  const now = jobs.find(j => j.tool === fm.tool && j.n > 20), job = now ?? (bale ? undefined : jobs.find(j => j.n > 20));
+  // Haydab bo'lgach tekislash, tekislagach ekish, o'rgach press: shu yerdagi ish oxirigacha yetkaziladi, yerda yotgan o'ram kutib turadi
+  const now = jobs.find(j => j.tool === fm.tool && j.n > 20), next = ['plow', 'harrow', 'leveler', 'mower'].includes(fm.tool) ? jobs.find(j => j.n > 20 && j.best < 60) : undefined, job = now ?? next ?? (bale ? undefined : jobs.find(j => j.n > 20));
   if (job) return { tool: job.tool, x: job.x, z: job.z, kind: 'work' };
   if (bale) return { tool: 'cart', x: bale.x, z: bale.z, kind: 'bale' };
   if (fm.litter.length) { const l = fm.litter.reduce((m, b) => (far(b.x, b.z) < far(m.x, m.z) ? b : m)); return { x: l.x, z: l.z, kind: 'litter' }; }
