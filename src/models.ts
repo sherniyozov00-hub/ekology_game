@@ -21,6 +21,8 @@ function material(src: THREE.MeshStandardMaterial): THREE.Material {
 }
 
 export async function loadModels(url: string, progress: (f: number) => void) {
+  // Kompyuter uchun bitta faylli nusxada modellar sahifaning o'zida turadi: internet ham, server ham kerak emas
+  const own = (window as { __GLB?: string }).__GLB; if (own) url = `data:model/gltf-binary;base64,${own}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`models ${res.status}`);
   const total = Number(res.headers.get('content-length')) || 4.2e6, chunks: Uint8Array[] = [];

@@ -28,6 +28,16 @@ export class Shop {
     q('.sh-paint').onclick = e => { const b = (e.target as Element).closest<HTMLElement>('[data-c]'); if (b) { const f = this.fm(); f.paints[this.look.tractor] = Number(b.dataset.c); on.sound(true); on.change(); this.draw(); } };
     q('.sh-do').onclick = () => this.act(); q('.sh-play').onclick = () => { this.open = false; this.el.hidden = true; on.play(); };
   }
+  /** Klaviatura: chap-o'ng — karta, tepa-past — bo'lim, Enter — olish yoki ochish, probel — o'ynash */
+  key(code: string): boolean {
+    const L = this.items(), side = code === 'ArrowRight' || code === 'KeyD' ? 1 : code === 'ArrowLeft' || code === 'KeyA' ? -1 : 0, up = code === 'ArrowDown' || code === 'KeyS' || code === 'Tab' ? 1 : code === 'ArrowUp' || code === 'KeyW' ? -1 : 0, q = (s: string) => this.el.querySelector<HTMLElement>(s)!;
+    if (side) { const same = JSON.stringify(this.item), i = L.findIndex(o => JSON.stringify(o) === same), it = L[(Math.max(0, i) + (i < 0 ? 0 : side) + L.length) % L.length]; if (it.kind === 'slot') { this.on.sound(true); this.show(it); } else this.pick(it); }
+    else if (up) { const T = [...this.el.querySelectorAll<HTMLElement>('[data-tab]')], i = T.findIndex(b => b.dataset.tab === this.tab); T[(i + up + T.length) % T.length].click(); }
+    else if (code === 'Escape') { if (!this.slot) return false; q('[data-n="back"]').click(); }
+    else if (code === 'Enter' || code === 'NumpadEnter') { if (this.item.kind === 'slot') this.pick(this.item); else if (q('.sh-do').style.display !== 'none') q('.sh-do').click(); else return false; }
+    else if (code === 'Space') q('.sh-play').click(); else return false;
+    return true;
+  }
   start() { this.open = true; this.el.hidden = false; this.tab = 'tractor'; this.slot = null; this.show({ kind: 'tractor', i: this.fm().tractor }); }
   private items(): Item[] { const p = this.slot; return this.tab === 'part' ? (p ? PARTS[p].opts.map((_, o): Item => ({ kind: 'part', p, o })) : PART_IDS.map((q): Item => ({ kind: 'slot', p: q }))) : this.tab === 'up' ? (Object.keys(UPS) as UpId[]).map((u): Item => ({ kind: 'up', u })) : this.tab === 'tractor' ? ORDER.map((i): Item => ({ kind: 'tractor', i })) : IDS.flatMap((t): Item[] => [{ kind: 'tool', t, big: false }, { kind: 'tool', t, big: true }]); }
   private has(it: Item) { const f = this.fm(); return it.kind === 'slot' ? true : it.kind === 'part' ? hasPart(f, it.p, it.o) : it.kind === 'up' ? f.up.includes(it.u) : it.kind === 'tractor' ? f.garage.includes(it.i) : !it.big || f.big.includes(it.t); }

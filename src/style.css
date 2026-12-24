@@ -117,3 +117,18 @@ svg { display: block; width: 100%; height: 100%; }
 @media (max-height: 440px) and (max-width: 800px) { .rear #hint { top: 132px; } }
 @media (max-height: 440px) and (max-width: 640px) { .pill { height: 38px; font-size: 16px; } #hint { right: calc(max(12px, env(safe-area-inset-right)) + 150px); } .sh-tabs { gap: 5px; } .sh-tabs button { padding: 0 8px; font-size: 14px; } .sh-plate input { font-size: 18px; letter-spacing: 0; } .rear #hint { visibility: hidden; } #map { width: 80px; height: 80px; } #mini { right: 88px; } #tools { gap: 6px; bottom: 118px; } #tools > * { width: 56px; height: 56px; } .sh-play { padding: 0 18px; font-size: 21px; } .sh-info { width: 214px; } }
 @media (max-width: 379px) { #stick { width: 124px; height: 124px; } #lift { width: 50px; } #gas { width: 64px; } #brake { width: 56px; } }
+
+/* ---------- Kompyuter: tugma harflari, katta ekran ---------- */
+#stick kbd, .pc [data-cap]::after, .pc #sheet .s-card::before { font: 700 13px/1 Rubik, sans-serif; color: #2b2318; background: linear-gradient(#fffaf0, #e8dcc2); border: 1px solid #b7a37f; border-bottom-width: 3px; border-radius: 6px; padding: 3px 6px 2px; min-width: 21px; text-align: center; pointer-events: none; white-space: nowrap; text-shadow: none; }
+#stick kbd, .full { display: none; }
+.pc #stick kbd { display: block; position: absolute; top: 50%; margin-top: -13px; font-size: 16px; } .pc #stick kbd:first-of-type { left: 24px; } .pc #stick kbd:last-of-type { right: 24px; }
+.pc [data-cap]::after { content: attr(data-cap); position: absolute; } .pc .pedal, .pc #lift, .pc #pour, .pc #dung { position: relative; }
+.pc .pedal::after { left: 50%; bottom: -7px; transform: translateX(-50%); font-size: 15px; } .pc #lift::after { left: 50%; top: 40px; transform: translateX(-50%); }
+.pc .tool::after { left: -5px; top: -8px; } .pc #tree small { top: auto; bottom: -7px; } .pc #hint::after { right: -14px; top: -9px; } .pc #act::after { left: 50%; bottom: -17px; transform: translateX(-50%); } .pc #mapbox::after { left: 6px; bottom: 7px; } .pc #pour::after { left: -5px; top: -9px; } .pc #dung::after { right: -5px; top: -9px; }
+.pc .sh-play { position: relative; } .pc .sh-play::after { right: 12px; top: -12px; }
+.pc #sheet .s-cards { counter-reset: karta; } .pc #sheet .s-card { counter-increment: karta; position: relative; } .pc #sheet .s-card::before { content: counter(karta); position: absolute; left: 7px; top: 7px; }
+.pc .full { display: grid; place-items: center; } .sh-r .full { width: 44px; height: 44px; border-radius: 13px; background: var(--dark); border: 1.5px solid var(--edge); color: #d9c9ae; } .sh-r .full svg { width: 24px; height: 24px; }
+.pc button { transition: filter .12s; } .pc button:hover { filter: brightness(1.14); } #app.pc > canvas { cursor: grab; }
+#away { position: absolute; inset: 0; z-index: 8; background: #120c0688; display: grid; place-content: center; justify-items: center; gap: 10px; color: #fff; font-size: 24px; } #away[hidden] { display: none; } #away svg { width: 92px; height: 92px; }
+@media (min-width: 1280px) and (min-height: 860px) { .pc .hud, .pc #shop, .pc .s-box, .pc .at-side { zoom: 1.2; } }
+@media (min-width: 1900px) and (min-height: 1200px) { .pc .hud, .pc #shop, .pc .s-box, .pc .at-side { zoom: 1.5; } }

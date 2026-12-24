@@ -20,14 +20,16 @@ npm run build    # dist papkasi: index.html va models.glb
 | Vositani tushirish va ko'tarish | tormoz yonidagi qizil richag | F |
 | Signal | rul o'rtasi | H |
 | Kabina yoki tashqi ko'rinish | rul tugmasi | C |
-| Orqa ko'rinish oynasi | oyna tugmasi (kabinada doim ishlaydi, orqaga yurganda o'zi ochiladi) | oyna tugmasi |
-| Kamera | ekranni surish | sichqoncha bilan surish |
-| Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–7 |
+| Orqa ko'rinish oynasi | oyna tugmasi (kabinada doim ishlaydi, orqaga yurganda o'zi ochiladi) | B |
+| Kamera | ekranni surish | sichqoncha bilan surish, g'ildirakda yaqinlashtirish |
+| Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–9 va 0, ro'yxati Q, maslahat Enter |
 | Urug' tanlash va olish | selka ulanganda vosita tugmasini yana bosish | 4 (ikki marta) |
-| Sug'orish | chap paneldagi ko'k tugma, keyin tomchilatib yoki oddiy | sichqoncha |
+| Sug'orish | chap paneldagi ko'k tugma, keyin tomchilatib yoki oddiy | G, keyin 1 yoki 2 |
 | Suv sotib olish | tepadagi suv belgisi | sichqoncha |
 | Nihol ekish | daraxt tugmasi | T |
-| Sotish, urug' olish, ta'mirlash | sariq katta tugma | Space |
+| Sotish, urug' olish, ta'mirlash | sariq katta tugma | Probel |
+| Garaj | barmoq | strelkalar, Enter — olish, probel — o'ynash |
+| Oynani yopish | × | Esc |
 | Katta karta va manzil qo'yish | kichik kartani bosish | M yoki kichik kartani bosish |
 
 ## Do'kon
@@ -35,6 +37,10 @@ npm run build    # dist papkasi: index.html va models.glb
 O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida uychali tugma do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
 
 "Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300, o'zi sekin to'ladi), aqlli tomchilatish (ekin sekinlashmaydi), avto sug'orish va quyosh paneli.
+
+## Kompyuterda
+
+O'yin havolasi kompyuter brauzerida ham ochiladi: tugmalar ustida harflari ko'rinadi (`src/pc.ts`), boshqa oynaga o'tilsa o'yin to'xtab turadi. Internetsiz nusxasi: `npx vite build && node tools/kompyuter.mjs`, natija `build/Toza-ferma-kompyuter.html`, ikki marta bosib ochiladi.
 
 ## Tuning
 
