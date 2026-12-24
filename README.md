@@ -42,6 +42,10 @@ O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. 
 
 O'yin havolasi kompyuter brauzerida ham ochiladi: tugmalar ustida harflari ko'rinadi (`src/pc.ts`), boshqa oynaga o'tilsa o'yin to'xtab turadi. Internetsiz nusxasi: `npx vite build && node tools/kompyuter.mjs`, natija `build/Toza-ferma-kompyuter.html`, ikki marta bosib ochiladi.
 
+## iPhone
+
+O'yin havola orqali ochiladi: https://sherniyozov00-hub.github.io/ekology_game/. Safari'da "Ulashish", keyin "Bosh ekranga qo'shish" bosilsa, ilovadek to'liq ekranda va internetsiz ishlaydi. Sahifani yangilash: `npx vite build && node tools/sahifa.mjs`, keyin `build/sahifa` ichidagilar `gh-pages` shoxiga qo'yiladi.
+
 ## Tuning
 
 Do'kondagi "Tuning" bo'limi hamma traktorga ishlaydi. 13 xil qism bor: nomer (matni o'zgaradi, oldi, orqasi, yoni va tomiga taqiladi), tonirovka, faralar, tom chirog'i, mayoq, old himoya, tutun quvuri, disklar, naqsh, bayroq, ostki nur, taqinchoq va signal. Olingan qism hamma traktorga taqiladi, "Zavod" tanlansa asl holiga qaytadi. Ro'yxat va narxlar `src/tunes.ts` da, qismlarning o'zi `src/tuning.ts` da.
