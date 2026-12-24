@@ -12,7 +12,9 @@ const U = {
 };
 let main: THREE.WebGLRenderer | null = null;
 /** Quyuqroq va tiniqroq rang: ozgina kontrast, to'yinganlik, eng yorug' joylar kuyib ketmaydi */
-export const GRADE = `vec3 grade(vec3 c){ c = max(c, 0.) * (1. + .16 * smoothstep(0., .45, c)); float l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(l), c, 1.05)); vec3 h = max(c - .7, 0.); return min(c, .7) + h / (1. + h * 1.9); }`;
+export const GRADE = `vec3 grade(vec3 c){ c = max(c, 0.) * (1. + .16 * smoothstep(0., .45, c)); float l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(l), c, .97)); c *= mix(vec3(.95, .985, 1.07), vec3(1.025, 1.005, .965), smoothstep(.03, .5, l)); c = mix(c, c * c * (3. - 2. * min(c, 1.)), .16); vec3 h = max(c - .7, 0.); return min(c, .7) + h / (1. + h * 1.9); }`;
+/** h — balandlik metrda: qo'shni nuqtalar bilan farqidan nishab chiqadi, qo'shimcha rasm kerak emas */
+export const EMBOSS = `vec3 emboss(vec3 n, vec3 p, float h, float k){ vec3 a = dFdx(p), b = dFdy(p); float hx = dFdx(h), hy = dFdy(h); vec3 r1 = cross(b, n), r2 = cross(n, a); float d = dot(a, r1); return normalize(abs(d) * n + sign(d) * k * (hx * r1 + hy * r2) + n * 1e-9); }`;
 /** Yoritiladigan har bir materialga umumiy qiymatlarni ulaydi. O'z shaderi bor materiallar buni o'zi chaqiradi */
 export function wire(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, r: THREE.WebGLRenderer) {
   if (r !== main || !s.fragmentShader.includes('#include <lights_pars_begin>')) return; Object.assign(s.uniforms, U); s.fragmentShader = '#define CRISP\n' + s.fragmentShader;
@@ -30,6 +32,7 @@ float farSun(vec3 p, vec2 near) {
   return mix(1., s, k * (1. - smoothstep(.42, .495, m)));
 }
 ${GRADE}
+${EMBOSS}
 #endif`;
   swap('lights_fragment_begin', 'vDirectionalShadowCoord[ i ] ) : 1.0;', 'vDirectionalShadowCoord[ i ] ) : 1.0;\n#ifdef CRISP\ndirectLight.color *= receiveShadow ? farSun( geometryPosition, vDirectionalShadowCoord[ i ].xy ) : 1.0;\n#endif');
   // Daraxt tagi, devor yoni va traktor osti osmon nurini kamroq oladi
@@ -47,20 +50,25 @@ ${GRADE}
 #if defined(CRISP) && (defined(GRIT) || defined(HOUSE))
 { vec3 gw = (camW * vec4(-vViewPosition, 1.)).xyz; float gd = length(vViewPosition);
 #ifdef GRIT
-  float g1 = dot(texture2D(gritMap, gw.xz * GRIT.w).rgb, GRIT.xyz), g2 = dot(texture2D(gritMap, gw.zx * GRIT.w * .23 + .37).rgb, GRIT.xyz);
-  diffuseColor.rgb *= mix(1., g1 * 2., .8 * (1. - smoothstep(14., 60., gd))) * mix(1., g2 * 2., .42);
+  float g1 = dot(texture2D(gritMap, gw.xz * GRIT.w).rgb, GRIT.xyz), g0 = dot(texture2D(gritMap, gw.xz * GRIT.w * 2.7 + .19).rgb, GRIT.xyz), g2 = dot(texture2D(gritMap, gw.zx * GRIT.w * .23 + .37).rgb, GRIT.xyz);
+  diffuseColor.rgb *= mix(1., g1 * 2., .85 * (1. - smoothstep(14., 60., gd))) * mix(1., g0 * 2., .5 * (1. - smoothstep(4., 14., gd))) * mix(1., g2 * 2., .5); gritH = (g1 * .7 + g0 * .22 + g2 * .5) * mix(.007, .02, GRIT.y);
 #else
   vec3 gn = normalize((camW * vec4(vNormal, 0.)).xyz), ga = abs(gn); vec2 gu = ga.y > .6 ? gw.xz : ga.x > ga.z ? gw.zy : gw.xy; float gf = 1. - smoothstep(30., 95., gd), hue = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
-  diffuseColor.rgb *= mix(1., (texture2D(gritMap, gu * .9).b * .65 + texture2D(gritMap, gu * .19 + .3).b * .35) * 2., .5 * gf + .12);
+  float gb = texture2D(gritMap, gu * .9).b * .65 + texture2D(gritMap, gu * .19 + .3).b * .35; diffuseColor.rgb *= mix(1., gb * 2., .55 * gf + .12); gritH = gb * .012;
   if (ga.y > .3 && gw.y < 3. && diffuseColor.g > diffuseColor.r * 1.25 && diffuseColor.g > diffuseColor.b * 1.8) diffuseColor.rgb *= mix(1., texture2D(gritMap, gw.xz * .42).a * 2., .75 * gf + .15); // ko'tarma o'ti
   if (gn.y > .3 && gn.y < .985 && gw.y > 2. && hue > .1) { // tom: qator-qator cherepitsa
     vec2 dir = normalize(gn.xz); float run = dot(gw.xz, vec2(-dir.y, dir.x)) / .42, row = gw.y / max(.25, sqrt(1. - gn.y * gn.y)) / .44, line = fract(row), n = floor(row), col = fract(run + mod(n, 2.) * .5), fw = max(fwidth(row), fwidth(run)), k = 1. - smoothstep(.22, .6, fw);
     float tile = fract(sin(dot(vec2(floor(run + mod(n, 2.) * .5), n), vec2(12.98, 78.2))) * 43758.5); float edge = smoothstep(0., .16, line) * (1. - .35 * smoothstep(.72, 1., line)), rib = .8 + .2 * sin(col * 3.1416);
-    diffuseColor.rgb *= mix(.93, (.62 + .46 * edge) * rib * (.92 + .16 * tile) * 1.08, k); }
+    diffuseColor.rgb *= mix(.93, (.62 + .46 * edge) * rib * (.86 + .28 * tile) * 1.08, k); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.12, .98, .88), .16 + .14 * gb); gritH += (edge * .035 + rib * .05 + tile * .006) * k; }
 #endif
 }
 #endif`;
-  swap('color_pars_fragment', THREE.ShaderChunk.color_pars_fragment, THREE.ShaderChunk.color_pars_fragment + '\n#if defined(CRISP) && (defined(GRIT) || defined(HOUSE))\nuniform sampler2D gritMap; uniform highp mat4 camW;\n#endif');
+  swap('color_pars_fragment', THREE.ShaderChunk.color_pars_fragment, THREE.ShaderChunk.color_pars_fragment + '\n#if defined(CRISP) && (defined(GRIT) || defined(HOUSE))\nuniform sampler2D gritMap; uniform highp mat4 camW; float gritH = 0.;\n#endif');
+  // Shu donadorlikning o'zi yuzaga bo'rtma ham beradi: toshcha va cherepitsaning quyosh tomoni yorug', narigi yoni soya
+  THREE.ShaderChunk.normal_fragment_maps += `
+#if defined(CRISP) && (defined(GRIT) || defined(HOUSE))
+normal = emboss(normal, vViewPosition, gritH, 1. - smoothstep(12., 42., length(vViewPosition)));
+#endif`;
   swap('lights_pars_begin', 'uniform highp mat4 farM, camW;', 'uniform highp mat4 farM;\n#if !defined(GRIT) && !defined(HOUSE)\nuniform highp mat4 camW;\n#endif\n');
   U.gritMap.value = grit();
 }
@@ -79,7 +87,8 @@ function grit(): THREE.DataTexture {
   const stone = (a: Float32Array, x: number, y: number, R: number, v: number, k: number) => { const e = Math.ceil(R + 1); for (let j = -e; j <= e; j++) for (let i = -e; i <= e; i++) { const d = Math.hypot(i, j * 1.15) / R; if (d > 1.25) continue; const o = ((y + j + N) % N) * N + (x + i + N) % N; if (d > 1) a[o] += (0.32 - a[o]) * k * 0.5; else a[o] += (v + (-i - j) / R * 0.11 - a[o]) * k * Math.min(1, (1.15 - d) * 3); } };
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = y * N + x, u = x / N, v = y / N, h = hash(x, y, 9); ch[0][o] = 0.47 + (h - 0.5) * 0.2; ch[1][o] = 0.48 + (h - 0.5) * 0.13 + (ripple(u, v, 24, 3) - 0.5) * 0.16; ch[3][o] = 0.36 + ripple(u, v, 16, 8) * 0.1; ch[2][o] = 0.5 + (h - 0.5) * 0.09 + (ripple(u, v, 40, 5) - 0.5) * 0.16 + (ripple(u, v, 12, 6) - 0.5) * 0.14; }
   for (let i = 0; i < 9000; i++) stone(ch[0], Math.floor(r() * N), Math.floor(r() * N), 1.4 + r() * r() * 3.4, 0.4 + r() * 0.3, 0.75);
-  for (let i = 0; i < 2600; i++) stone(ch[1], Math.floor(r() * N), Math.floor(r() * N), 1.2 + r() * r() * r() * 8, 0.42 + r() * 0.26, 0.8);
+  for (let i = 0; i < 5200; i++) stone(ch[1], Math.floor(r() * N), Math.floor(r() * N), 0.9 + r() * r() * 2.6, 0.38 + r() * 0.3, 0.8);
+  for (let i = 0; i < 620; i++) stone(ch[1], Math.floor(r() * N), Math.floor(r() * N), 2.2 + r() * r() * 7.5, 0.44 + r() * 0.3, 0.9);
   for (let i = 0; i < 15000; i++) { let x = r() * N, y = r() * N; const a = r() * 6.283, L = 7 + r() * 15, v = 0.32 + i / 15000 * 0.3 + r() * 0.22; for (let t = 0; t < L; t++) { ch[3][((Math.floor(y) + N) % N) * N + (Math.floor(x) + N) % N] = v; x += Math.cos(a); y += Math.sin(a); } }
   const px = new Uint8Array(N * N * 4); for (let k = 0; k < 4; k++) { let m = 0; for (const v of ch[k]) m += v; m /= N * N; for (let o = 0; o < N * N; o++) px[o * 4 + k] = Math.max(0, Math.min(255, ch[k][o] / m * 127.5)); }
   return finish(new THREE.DataTexture(px, N, N));
@@ -130,7 +139,7 @@ export function skyDome(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial
       float dens(vec2 q){ vec2 a = texture2D(puff, q).rg, b = texture2D(puff, q * 3.1 + vec2(k.x * .0011, .3)).rg; return a.r * .72 + b.r * .2 + a.g * .13 + b.g * .1; }
       void main(){ vec3 d = normalize(p); float y = max(d.y, 0.); vec3 c = mix(low, top, smoothstep(0., .5, y)); c = mix(c, top * .8, smoothstep(.35, 1., y));
         float s = max(dot(d, sun), 0.); c += glow * (pow(s, 900.) * 6. + pow(s, 60.) * .34 + pow(s, 7.) * .12) * (1. - k.y * .85);
-        if (y > .015) { vec2 q = d.xz / (y + .16) * .17 + vec2(k.x * .00042, k.x * .00016); float cut = mix(.6, .36, k.y), n = dens(q), a = smoothstep(cut, cut + .13, n) * smoothstep(.02, .16, y);
+        if (y > .015) { vec2 q = d.xz / (y + .16) * .17 + vec2(k.x * .00042, k.x * .00016); float cut = mix(.555, .36, k.y), n = dens(q), a = smoothstep(cut, cut + .11, n) * smoothstep(.02, .16, y);
           float lit = clamp(.62 + (n - dens(q + sun.xz * .018)) * 5.2, 0., 1.); vec3 w = mix(mix(top, low, .55) * .82, vec3(1.) + glow * .12, lit) * k.w; c = mix(c, w, a * .94); }
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
@@ -146,8 +155,23 @@ export function reflection(r: THREE.WebGLRenderer): THREE.Texture {
   c.fillStyle = '#ffffff'; for (const [x, y, R] of [[150, 58, 26], [186, 66, 20], [330, 44, 30], [372, 56, 22], [20, 40, 20]]) { c.globalAlpha = 0.75; c.beginPath(); c.ellipse(x, y, R * 1.7, R * 0.55, 0, 0, 7); c.fill(); } c.globalAlpha = 1;
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(r), out = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose(); return out;
 }
+/** Texnikaga o'tirgan chang: 0 — yuvilgan, 1 — dalada kun bo'yi ishlagan. Yomg'ir yuvadi, garajda tozalanadi */
+export const grime = { value: 0 };
+const DUSTV = (s: string) => s.replace('#include <common>', '#include <common>\nvarying vec3 vO, vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position; vON = normal;');
+/** Taxta rangidagi qismlarda yog'och tolasi: uzunasiga cho'zilgan chiziqlar */
+const TIMBER = `#ifdef USE_COLOR
+{ vec2 w = vColor.gb / max(vColor.r, .01); if (w.x > .36 && w.x < .53 && w.y > .07 && w.y < .24 && vColor.r < .52) { vec2 u = e.y > .6 ? vec2(vO.x, vO.z) : vec2(vO.y, vO.x + vO.z); float f = texture2D(dustMap, vec2(u.x * 2.6 + sin(u.y * 1.3) * .012, u.y * .11)).g, h = texture2D(dustMap, vec2(u.x * .9 + .4, u.y * .035)).b; diffuseColor.rgb *= vec3(.52) + vec3(.62, .60, .56) * f + .34 * h; } }
+#endif`;
+const DUSTF = (s: string, tyre: boolean) => s.replace('#include <common>', '#include <common>\nuniform sampler2D dustMap; uniform float grime; varying vec3 vO, vON; float dusty = 0.;').replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 e = abs(normalize(vON + 1e-5)); vec2 q = e.y > .6 ? vO.xz : e.x > e.z ? vO.zy : vO.xy; vec4 a = texture2D(dustMap, q * .37), b = texture2D(dustMap, q * 1.9 + .3); float n = clamp((a.b * .7 + b.g * .3 - .5) * 3.2 + .5, 0., 1.); diffuseColor.rgb *= ${tyre ? '.86 + .28 * b.r' : '.965 + .07 * b.b'};
+${tyre ? '' : TIMBER}
+${tyre ? 'dusty = clamp((.08 + grime * .85) * (.35 + n * .9) * smoothstep(.0, .5, length(vO.yz) - .3), 0., .85);' : 'dusty = clamp(grime * (smoothstep(1.75, .35, vO.y) * (.3 + n) + smoothstep(.55, .95, vON.y) * .32 * n + .05) + smoothstep(.95, .3, vO.y) * .1 * n, 0., .88);'}
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .245, .15) * (.75 + .5 * b.g), dusty); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .95, dusty);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1. - dusty;\n#endif');
+const dusted = (s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, tyre: boolean) => { s.uniforms.dustMap = U.gritMap; s.uniforms.grime = grime; s.vertexShader = DUSTV(s.vertexShader); s.fragmentShader = DUSTF(s.fragmentShader, tyre); };
+/** Yaltiramaydigan texnika qismlari (rama, shina) uchun chang */
+export function earthy<T extends THREE.Material>(m: T, tyre = false): T { m.onBeforeCompile = (s, r) => { wire(s as never, r); dusted(s as never, tyre); }; m.customProgramCacheKey = () => (tyre ? 'shina' : 'chang'); return m; }
 /** Bo'yalgan metall, xrom, plastmassa: rangi avvalgidek, ustida haqiqiy yaltirash */
 export function shiny(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-  m.onBeforeCompile = (s, r) => { wire(s as never, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')); }; m.customProgramCacheKey = () => 'yaltiroq' + (r188(m) ? 'c' : ''); return m;
+  m.onBeforeCompile = (s, r) => { wire(s as never, r); if (m.userData.grime) dusted(s as never, false); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')); }; m.customProgramCacheKey = () => 'yaltiroq' + (r188(m) ? 'c' : '') + (m.userData.grime ? 'g' : ''); return m;
 }
 const r188 = (m: THREE.Material) => (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial === true;

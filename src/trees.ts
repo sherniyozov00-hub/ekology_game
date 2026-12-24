@@ -1,7 +1,7 @@
 // Daraxtlar: tana va shoxlar egri quvur bo'lib o'sadi, barglar shox uchlaridagi novdachalarga taqiladi.
 // Yaqindagi daraxt to'liq model, uzoqdagisi — o'sha modeldan olingan rasm (telefon uchun yengil).
 import * as THREE from 'three';
-import { GRADE, wire } from './look';
+import { ANI, GRADE, wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type Species = 'terak' | 'chinor' | 'tol' | 'orik' | 'archa' | 'buta';
@@ -58,7 +58,7 @@ function needles() {
 }
 function strands() {
   const cv = canvas(256, 1024), c = cv.getContext('2d')!, r = rng(9); c.scale(2, 2);
-  for (let i = 0; i < 7; i++) { const x = 14 + i * 17, end = 330 + r() * 170; c.strokeStyle = '#8a8a45'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + (r() - 0.5) * 26, end / 2, x + (r() - 0.5) * 14, end); c.stroke(); for (let y = 4; y < end; y += 7) for (const s of [-1, 1]) leaf(c, x + (r() - 0.5) * 7, y, Math.PI / 2 - s * (0.35 + r() * 0.4), 24 + r() * 12, 3.6, 76 + r() * 14, 42, 38 + r() * 14); }
+  for (let i = 0; i < 7; i++) { const x = 14 + i * 17, end = 300 + r() * 200, top = (i * 37 % 7) * 11 + r() * 24; c.strokeStyle = '#8a8a45'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, top); c.quadraticCurveTo(x + (r() - 0.5) * 26, end / 2, x + (r() - 0.5) * 14, end); c.stroke(); for (let y = top; y < end; y += 7) for (const s of [-1, 1]) leaf(c, x + (r() - 0.5) * 7, y, Math.PI / 2 - s * (0.35 + r() * 0.4), 24 + r() * 12, 3.6, 76 + r() * 14, 42, 38 + r() * 14); }
   return leafTexture(cv, [112, 128, 56]);
 }
 function barkTexture(a: string, b: string, birch = false) {
@@ -129,9 +129,10 @@ const GROW: Record<Species, (seed: number) => { bark: THREE.BufferGeometry | nul
     const g = new Grower(seed, V(0, 5, 0)), trunk = g.limb(V(0, -0.2, 0), V(g.rnd(-0.2, 0.2), 1, g.rnd(-0.2, 0.2)), 3.8, 0, 0.08, 5); g.tube(trunk, 0.34, 0.2, 8, 0.16);
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4, out = V(Math.cos(a), g.rnd(1, 1.7), Math.sin(a)), limb = g.limb(trunk[5], out, g.rnd(3.6, 4.8), -1.35, 0.08, 6); g.tube(limb, 0.11, 0.02, 5); g.tuft(limb[2], 2, 1.6, 0.4);
-      for (let k = 2; k <= 6; k++) for (let q = 0; q < 3; q++) { const p = limb[k].clone().add(V(g.rnd(-0.5, 0.5), 0.15, g.rnd(-0.5, 0.5))), L = Math.min(p.y - 0.35, g.rnd(2.2, 4)), b = g.rnd(0, 6.28); g.card(p.clone().add(V(0, -L / 2 + 0.2, 0)), V(Math.cos(b), 0, Math.sin(b)), V(0, 1, 0), 1.15, L, g.rnd(0.85, 1.15)); }
+      for (let k = 2; k <= 6; k++) for (let q = 0; q < 3; q++) { const p = limb[k].clone().add(V(g.rnd(-0.5, 0.5), g.rnd(-0.7, 0.35), g.rnd(-0.5, 0.5))), L = Math.min(p.y - 0.35, g.rnd(2.2, 4)), b = g.rnd(0, 6.28); g.card(p.clone().add(V(0, -L / 2 + 0.2, 0)), V(Math.cos(b), 0, Math.sin(b)), V(0, 1, 0), 1.15, L, g.rnd(0.85, 1.15)); }
     }
-    for (let i = 0; i < 12; i++) { const b = g.rnd(0, 6.28); g.card(V(Math.cos(b) * 0.9, 5.2, Math.sin(b) * 0.9), V(-Math.sin(b), 0, Math.cos(b)), V(Math.cos(b) * -0.3, 1, Math.sin(b) * -0.3).normalize(), 1.8, 3.6); }
+    // Toj gumbazi: novdalar tepadan pastga gumbaz bo'ylab oqib tushadi
+    for (const [e, n, R, w, h] of [[1.25, 5, 2.5, 1.7, 2.6], [0.82, 9, 3, 1.7, 3], [0.42, 11, 3.5, 1.6, 3.2]]) for (let i = 0; i < n; i++) { const b = (i + g.rnd(-0.3, 0.3)) / n * 6.28 + e * 3, q = e + g.rnd(-0.16, 0.16), k = R * g.rnd(0.86, 1.1); g.card(V(Math.cos(q) * Math.cos(b) * k, 4.1 + Math.sin(q) * k * 0.94, Math.cos(q) * Math.sin(b) * k), V(-Math.sin(b), 0, Math.cos(b)), V(-Math.sin(q) * Math.cos(b), Math.cos(q) + 0.25, -Math.sin(q) * Math.sin(b)).normalize(), w, h, g.rnd(0.88, 1.18)); }
     return g.done();
   },
   archa(seed) { // tog' archasi, ~12 m
@@ -279,11 +280,12 @@ export class Grass {
     const r = rng(blooms ? 77 + blooms.length : 31); let g: THREE.BufferGeometry, m: THREE.Material;
     if (blooms) { g = bloomTuft(blooms, r); m = leafMaterial(null, 1.2, false); } else {
       const cv = canvas(384, 384), c = cv.getContext('2d')!; c.scale(3, 3);
-      for (let i = 0; i < 74; i++) { const x = 8 + r() * 112, h = 40 + r() * 82, b = (r() - 0.5) * 50, w = 0.9 + r() * 1.3; c.fillStyle = `hsl(${78 + r() * 24} ${40 + r() * 14}% ${31 + r() * 27}%)`; c.beginPath(); c.moveTo(x - w, 128); c.quadraticCurveTo(x + b * 0.2 - w, 128 - h * 0.6, x + b, 128 - h); c.quadraticCurveTo(x + b * 0.2 + w, 128 - h * 0.6, x + w, 128); c.fill(); }
-      m = leafMaterial(leafTexture(cv, [86, 124, 48]), 1.4, false); g = mergeGeometries([0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.15, 0.62).translate(0, 0.27, 0).rotateY(a))); const nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(k * 3).fill(1), 3));
+      // Chap yarmi — sershira o't, o'ng yarmi — baland, boshoqli va biroz qurigan
+      for (const half of [0, 1]) { c.save(); c.beginPath(); c.rect(half * 64, 0, 64, 128); c.clip(); for (let i = 0; i < 58; i++) { const x = half * 64 + 5 + r() * 54, dry = half && r() < 0.24, h = (half ? 52 : 34) + r() * (half ? 68 : 62), b = Math.max(3 - (x - half * 64), Math.min(half * 64 + 61 - x, (r() - 0.5) * 34)), w = 0.55 + r() * 0.75, g = c.createLinearGradient(0, 128, 0, 128 - h), H = dry ? 48 + r() * 12 : 74 + r() * 24, S = dry ? 36 : 34 + r() * 14, L = dry ? 52 + r() * 14 : 33 + r() * 22; g.addColorStop(0, `hsl(${H} ${S}% ${L * 0.52}%)`); g.addColorStop(0.55, `hsl(${H} ${S}% ${L * 0.94}%)`); g.addColorStop(1, `hsl(${H - 6} ${S}% ${L * 1.14}%)`); c.fillStyle = g; c.beginPath(); c.moveTo(x - w, 128); c.quadraticCurveTo(x + b * 0.2 - w, 128 - h * 0.6, x + b, 128 - h); c.quadraticCurveTo(x + b * 0.2 + w, 128 - h * 0.6, x + w, 128); c.fill(); if (dry) for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(x + b * (1 - k * 0.045) + (k % 2 ? 0.8 : -0.8), 128 - h + k * 2, 0.7, 1.6, k % 2 ? 0.4 : -0.4, 0, 7); c.fill(); } } c.restore(); }
+      m = leafMaterial(leafTexture(cv, [86, 124, 48]), 1.4, false); g = mergeGeometries([0, 1.05, 2.1].map((a, i) => { const q = new THREE.PlaneGeometry(i === 1 ? 0.62 : 0.85, i === 1 ? 0.74 : 0.52), u = q.attributes.uv; for (let k = 0; k < u.count; k++) u.setX(k, u.getX(k) * 0.5 + (i === 1 ? 0.5 : 0)); return q.translate(i === 1 ? 0.12 : 0, i === 1 ? 0.33 : 0.22, 0).rotateY(a); })); const nn = g.attributes.normal, k = nn.count; for (let i = 0; i < k; i++) nn.setXYZ(i, 0, 1, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(k * 3).fill(1), 3));
     }
-    this.pack = !!blooms; const N = blooms ? 300 : 2600; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
-    for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: 0.55 + r() * 0.75, r: r() * 6 }); this.mesh.setColorAt(i, blooms ? new THREE.Color(0xffffff) : new THREE.Color().setHSL(0.24 + r() * 0.04, 0.32, 0.78 + r() * 0.2)); }
+    this.pack = !!blooms; const N = blooms ? 300 : ANI > 6 ? 4300 : 2700; this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh);
+    for (let i = 0; i < N; i++) { this.seat.push({ x: r() * this.span, z: r() * this.span, ix: 1e9, iz: 1e9, s: blooms ? 0.55 + r() * 0.75 : 0.42 + r() ** 1.7 * 0.95, r: r() * 6 }); this.mesh.setColorAt(i, blooms ? new THREE.Color(0xffffff) : new THREE.Color().setHSL(0.2 + r() * 0.08, 0.26, 0.66 + r() * 0.2)); }
   }
   /** Vosita o'tgan joydagi o't yo'qoladi */
   mow(x: number, z: number, r: number) { const m = new THREE.Matrix4().makeScale(0, 0, 0), L = this.span; let any = false; this.seat.forEach((e, i) => { if (Math.hypot(e.x + e.ix * L - x, e.z + e.iz * L - z) > r) return; if (this.pack) { if (e.on && !this.ok(e.x + e.ix * L, e.z + e.iz * L)) { e.ix = 1e9; any = true; } } else if (!this.ok(e.x + e.ix * L, e.z + e.iz * L)) { this.mesh.setMatrixAt(i, m); any = true; } }); if (any && !this.pack) this.mesh.instanceMatrix.needsUpdate = true; }

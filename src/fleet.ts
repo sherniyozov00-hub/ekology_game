@@ -1,12 +1,11 @@
-// Yangi traktorlar: Zahmat (eski maktab), Paxtakor (uch g'ildirakli, soyabonli), Tulpor (zamonaviy), Bo'ron (gigant), Temirtan (zanjirli).
+// Traktorlar (Klass Arion'dan tashqari hammasi). Karvon, Chaqmoq, Polvon, Alpomish, Zahmat (eski maktab), Paxtakor (uch g'ildirakli, soyabonli), Tulpor (zamonaviy), Bo'ron (gigant), Temirtan (zanjirli).
 // Shakllar o'zimizniki, lekin tuzilishi haqiqiy traktorlardek: dvigatel, ramalar, gidravlika, osma — hammasi joyida. Orqa o'q z = 0, old tomoni +z.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { solid, type Model, type Part } from './models';
-import { WHEELS, box, dull, glass, lamp, one, paint, rod, side, trim } from './tractorModel';
+import { box, dull, glass, lamp, one, paint, rod, side, trim } from './tractorModel';
 import { glossy } from './tractorModel';
 
-export const FLEET = 5;
 const PAINT = 0xffffff, SHADE = 0xb2b9ba, DARK = 0x24282c, BLACK = 0x15181b, IRON = 0x4a5259, STEEL = 0x7b858c, LIGHT = 0xeceee8, AMBER = 0xff9a1f, LAMP = 0xfdfbe8, WARM = 0xfff3c4, RED = 0xe8301f;
 const chrome = glossy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.6, color: 0xf2f4fa }), 1);
 
@@ -79,7 +78,8 @@ function cab(k: Kit, a: Cab) {
 }
 const arc = (r: number, a: number, b: number, z: number, y: number, n = 20): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [z + Math.cos(t) * r, y + Math.sin(t) * r]; });
 /** Yumaloq qanot: g'ildirak ustida aylanib turadi */
-const wing = (k: Kit, R: number, z: number, y: number, x: number, w: number, a = 0.3, b = 2.65, lip = true) => { for (const s of [-1, 1]) { k.P.push(side([...arc(R + 0.1, a, b, z, y), ...arc(R + 0.045, b, a, z, y)], w, PAINT, 0.022, s * x)); if (lip) k.D.push(side([...arc(R + 0.115, a, b, z, y), ...arc(R + 0.04, b, a, z, y)], 0.045, BLACK, 0.01, s * (x + w / 2))); } };
+const smooth = (p: Part, a = 0.7): Part => { p.geo.deleteAttribute('uv'); p.geo = toCreasedNormals(p.geo, a); return p; };
+const wing = (k: Kit, R: number, z: number, y: number, x: number, w: number, a = 0.3, b = 2.65, lip = true) => { for (const s of [-1, 1]) { k.P.push(smooth(side([...arc(R + 0.1, a, b, z, y), ...arc(R + 0.045, b, a, z, y)], w, PAINT, 0.022, s * x), 1.1)); if (lip) k.D.push(smooth(side([...arc(R + 0.115, a, b, z, y), ...arc(R + 0.04, b, a, z, y)], 0.045, BLACK, 0.01, s * (x + w / 2)))); } };
 const tail = (k: Kit, x: number, y: number, z: number) => { for (const s of [-1, 1]) { k.D.push(box(0.34, 0.15, 0.06, BLACK, s * x, y, z)); k.L.push(box(0.14, 0.1, 0.03, RED, s * (x - 0.07), y, z - 0.03), box(0.1, 0.1, 0.03, AMBER, s * (x + 0.07), y, z - 0.03)); } };
 
 /* ---------- Zahmat: oddiy, ishonchli, ekipaji ochiq dvigatelli traktor ---------- */
@@ -171,6 +171,54 @@ function temirtan(): Model {
   // Orqada og'ir osma ramasi
   for (const s of [-1, 1]) { D.push(side([[-0.8, 0.6], [-0.8, 1.44], [-1.0, 1.5], [-1.14, 1.3], [-1.08, 0.6]], 0.12, 0x33393f, 0.02, s * 0.44), rod(0.045, 0.62, 0xc7ced2, s * 0.44, 1.12, -1.12, 0.3)); } tail(k, 0.98, 1.42, -0.95); k.steps(0.92, 1.02, 1, 1.72); k.mirrors(1.2, 2.44, 1.1, 0.4); k.hitch(0.8, 1.1); return k.model();
 }
-const MAKE = [zahmat, paxtakor, tulpor, boron, temirtan];
-export const fleetBody = (kind: number): Model => MAKE[kind - FLEET]();
-void WHEELS;
+/* ---------- Karvon: o'rtacha, hamma ishga yaraydigan birinchi traktor ---------- */
+/** Karvon va Alpomish oilasining umumiy ostki qismi: rama, uzatma qutisi, bak, ko'priklar, pol */
+function base(k: Kit, w = 0.56, y = 0.7, x = 0.8) {
+  const D = k.D; D.push(side([[-0.72, 0.64], [-0.72, 1.26], [0.92, 1.3], [3.25, 1.14], [3.4, 0.78], [2.2, 0.62]], w, DARK, 0.05), rod(0.18, 1.6, IRON, 0, 0.98, 0, 0, FACE)); for (const s of [-1, 1]) D.push(rod(0.32, 0.18, IRON, s * 0.54, 0.98, 0, 0, FACE)); k.axle(y, x, 0.2);
+  for (const s of [-1, 1]) { const b = loft([[1.0, 0.15, 0.6, 1.16, 0.07], [1.4, 0.17, 0.56, 1.2, 0.08], [1.92, 0.14, 0.6, 1.14, 0.07]], s > 0 ? 0x1f2327 : 0x2d343a), a = b.geo.attributes.position.array as Float32Array; for (let i = 0; i < a.length; i += 3) a[i] += s * 0.5; D.push(b); for (const z of [1.2, 1.72]) D.push(box(0.012, 0.56, 0.05, STEEL, s * 0.676, 0.88, z)); D.push(rod(0.05, 0.04, s > 0 ? 0x2f9e4f : BLACK, s * 0.5, 1.21, 1.62)); }
+  D.push(side([[-0.58, 1.2], [-0.56, 1.42], [1.14, 1.42], [1.16, 1.25]], 1.5, BLACK, 0.045)); k.engine(0.98, 2.25, 0.4);
+}
+/** Standart kabina: egik oyna, qora ustun, qalin oq tom va bo'yalgan qopqoq */
+function hut(k: Kit, roof = LIGHT, lights = true) {
+  const { P, W, D, L } = k; cab(k, { y0: 1.42, y1: 2.86, x0: 0.76, x1: 0.68, fz: 1.12, fzt: 0.84, bz: -0.55, bzt: -0.62, t: 0.075, c: BLACK, mid: 0.12, bow: 0.04 }); P.push(box(1.5, 0.36, 0.04, SHADE, 0, 1.61, -0.565));
+  (roof === PAINT ? P : W).push(loft([[-0.94, 0.62, 2.87, 2.96, 0.05], [-0.84, 0.79, 2.85, 3.05, 0.08], [0.3, 0.81, 2.85, 3.09, 0.09], [0.92, 0.8, 2.86, 3.05, 0.08], [1.1, 0.72, 2.89, 2.98, 0.05]], roof)); D.push(loft([[-0.92, 0.7, 2.84, 2.875, 0.015], [1.08, 0.7, 2.84, 2.875, 0.015]], BLACK));
+  if (lights) for (const s of [-1, 1]) for (const x of [0.36, 0.58]) { D.push(box(0.19, 0.095, 0.05, BLACK, s * x, 2.94, 1.1), box(0.19, 0.095, 0.05, BLACK, s * x, 2.94, -0.945)); L.push(box(0.155, 0.065, 0.02, LAMP, s * x, 2.94, 1.128), box(0.155, 0.065, 0.02, LAMP, s * x, 2.94, -0.973)); }
+  D.push(rod(0.07, 0.045, BLACK, -0.58, 3.09, -0.45)); L.push(solid(new THREE.CapsuleGeometry(0.052, 0.06, 5, 14), AMBER, -0.58, 3.17, -0.45));
+}
+/** Kabina ustuni yonidagi tutun quvuri: issiqlik to'sig'i, egik uchi */
+const stack = (k: Kit, x = -0.86, r = 0.055) => { k.D.push(rod(r * 1.35, 0.8, 0x3a4147, x, 1.95, 1.16, 0, 0, 18), rod(r, 0.75, 0x565f65, x, 2.62, 1.16), solid(new THREE.CylinderGeometry(r, r, 0.16, 14).rotateX(0.6), 0x1b1e20, x, 3.04, 1.12)); for (let i = 0; i < 5; i++) k.D.push(box(r * 2.9, 0.02, 0.02, BLACK, x, 1.68 + i * 0.13, 1.16 + r * 1.3)); k.D.push(box(0.12, 0.03, 0.04, BLACK, x * 0.93, 2.4, 1.14)); };
+const arch = (k: Kit, z: number, y: number, x: number) => { for (const s of [-1, 1]) k.P.push(side([[-0.55, 1.42], [-0.78, 1.72], [-0.44, 2.04], [0.28, 2.06], [0.78, 1.72], [0.96, 1.42]].map(([a, b]) => [a + z, b + y] as [number, number]), 0.07, SHADE, 0.025, s * x)); };
+function karvon(): Model {
+  const k = new Kit(), { P, W, D, L, X } = k, H: Cut[] = [[1.1, 0.45, 1.3, 2.03, 0.15, 0.94], [1.7, 0.455, 1.27, 2.03, 0.15, 0.92], [2.5, 0.45, 1.2, 1.95, 0.16, 0.9], [3.05, 0.435, 1.12, 1.82, 0.17, 0.9], [3.36, 0.41, 1.08, 1.67, 0.17, 0.92], [3.48, 0.375, 1.08, 1.55, 0.14, 0.95], [3.52, 0.34, 1.11, 1.47, 0.1, 0.97]]; base(k);
+  P.push(loft(H, PAINT), crest(H, [[1.2, 0.17], [2.6, 0.16], [3.3, 0.1]], SHADE, 0.012)); D.push(patch(H, [[1.5, 1.36, 1.4], [1.62, 1.34, 1.76], [2.5, 1.3, 1.7], [2.86, 1.26, 1.5], [2.98, 1.25, 1.34]], 0x0f1214, 0.006, 5)); for (let i = 0; i < 8; i++) { const z = 1.68 + i * 0.13; D.push(patch(H, [[z, 1.4, 1.68 - Math.max(0, i - 5) * 0.06], [z + 0.04, 1.4, 1.68 - Math.max(0, i - 5) * 0.06]], 0x4a5359, 0.015, 3)); } W.push(patch(H, [[1.16, 1.8, 1.835], [2.6, 1.73, 1.765], [3.1, 1.6, 1.64]], LIGHT, 0.008, 2));
+  D.push(patch(H, [[3.12, 1.5, 1.62], [3.36, 1.4, 1.56], [3.5, 1.38, 1.46]], 0x0f1214, 0.009, 4)); for (const [z, y] of [[3.24, 1.53], [3.38, 1.48]]) L.push(patch(H, [[z - 0.055, y - 0.045, y + 0.045], [z + 0.055, y - 0.05, y + 0.04]], LAMP, 0.016, 2)); D.push(box(0.58, 0.32, 0.05, 0x0f1214, 0, 1.31, 3.505)); for (let i = 0; i < 6; i++) D.push(box(0.56, 0.014, 0.03, 0x59636a, 0, 1.19 + i * 0.048, 3.535)); for (const s of [-1, 1]) { D.push(box(0.2, 0.13, 0.05, 0x0f1214, s * 0.36, 1.47, 3.47)); L.push(box(0.16, 0.09, 0.02, LAMP, s * 0.365, 1.47, 3.5)); } X.push(box(0.6, 0.016, 0.02, 0xdfe5e8, 0, 1.485, 3.525));
+  D.push(loft([[3.38, 0.46, 0.6, 1.0, 0.07], [3.8, 0.5, 0.58, 1.02, 0.09], [3.95, 0.44, 0.63, 0.96, 0.08]], 0x33393f)); for (const s of [-1, 1]) L.push(box(0.1, 0.04, 0.02, AMBER, s * 0.4, 0.94, 3.93)); hut(k); stack(k); wing(k, 0.98, 0, 0.98, 1.02, 0.6, 0.3, 2.65); arch(k, 0, 0, 0.765); wing(k, 0.7, 2.78, 0.7, 0.96, 0.44, 0.75, 2.8); for (const s of [-1, 1]) D.push(box(0.32, 0.045, 0.05, DARK, s * 0.6, 1.1, 2.78)); tail(k, 1.1, 1.62, -1.03); k.steps(0.88, 0.98, 3, 1.24); k.mirrors(1.22, 2.42, 0.997, 0.42); k.hitch(0.78); return k.model();
+}
+/* ---------- Chaqmoq: past, cho'ziq va tez ---------- */
+function chaqmoq(): Model {
+  const k = new Kit(), { P, W, D, L, X } = k, H: Cut[] = [[1.1, 0.44, 1.26, 1.99, 0.17, 0.92], [1.7, 0.445, 1.22, 1.95, 0.18, 0.9], [2.5, 0.435, 1.12, 1.8, 0.2, 0.88], [3.1, 0.41, 1.04, 1.58, 0.2, 0.88], [3.45, 0.375, 1.02, 1.38, 0.16, 0.9], [3.62, 0.32, 1.04, 1.25, 0.1, 0.94]]; base(k, 0.52, 0.68, 0.8);
+  P.push(loft(H, PAINT)); for (const s of [-1, 1]) { const g = crest(H, [[1.14, 0.055], [2.5, 0.055], [3.5, 0.035]], LIGHT, 0.013), a = g.geo.attributes.position.array as Float32Array; for (let i = 0; i < a.length; i += 3) a[i] += s * (0.13 - 0.03 * Math.max(0, (a[i + 2] - 2.4))); W.push(g); }
+  D.push(loft([[1.75, 0.13, 1.9, 2.04, 0.05], [2.2, 0.14, 1.83, 1.99, 0.05], [2.3, 0.13, 1.82, 1.94, 0.04]], 0x15181b), box(0.22, 0.07, 0.02, 0x2f3539, 0, 1.92, 2.3)); D.push(patch(H, [[1.5, 1.32, 1.38], [1.7, 1.3, 1.7], [2.5, 1.22, 1.58], [3.0, 1.16, 1.28]], 0x0f1214, 0.006, 5)); for (let i = 0; i < 6; i++) { const z = 1.74 + i * 0.17, y = 1.64 - i * 0.045; D.push(patch(H, [[z, 1.34 - i * 0.014, 1.37 - i * 0.014], [z + 0.09, y - 0.02, y]], 0x59636a, 0.016, 2)); }
+  D.push(patch(H, [[3.02, 1.38, 1.5], [3.3, 1.24, 1.42], [3.55, 1.16, 1.26]], 0x0f1214, 0.009, 4)); L.push(patch(H, [[3.04, 1.46, 1.485], [3.3, 1.37, 1.395], [3.54, 1.225, 1.245]], 0xffffff, 0.016, 1)); for (const [z, y] of [[3.28, 1.31], [3.42, 1.25]]) L.push(patch(H, [[z - 0.05, y - 0.035, y + 0.035], [z + 0.05, y - 0.04, y + 0.03]], LAMP, 0.017, 2)); D.push(box(0.62, 0.15, 0.05, 0x0f1214, 0, 1.13, 3.61)); for (let i = 0; i < 9; i++) D.push(solid(new THREE.BoxGeometry(0.012, 0.13, 0.02).rotateZ(i < 4 ? -0.3 : i > 4 ? 0.3 : 0), 0x59636a, -0.26 + i * 0.065, 1.13, 3.64)); for (const s of [-1, 1]) L.push(box(0.17, 0.055, 0.02, LAMP, s * 0.3, 1.225, 3.61));
+  D.push(loft([[3.3, 0.44, 0.62, 0.94, 0.06], [3.74, 0.46, 0.58, 0.92, 0.08], [3.89, 0.4, 0.62, 0.88, 0.07]], 0x23282c)); P.push(loft([[3.42, 0.5, 0.57, 0.62, 0.02], [3.98, 0.5, 0.55, 0.6, 0.02]], PAINT)); hut(k, LIGHT); P.push(side([[-1.0, 3.06], [-1.12, 3.2], [-1.06, 3.23], [-0.62, 3.1]], 1.36, PAINT, 0.012)); for (const s of [-1, 1]) P.push(side([[-1.08, 2.98], [-1.14, 3.24], [-0.94, 3.22], [-0.7, 3.0]], 0.03, PAINT, 0.008, s * 0.7)); P.push(loft([[-0.8, 0.85, 2.92, 2.95, 0.01], [0.9, 0.85, 2.92, 2.95, 0.01]], PAINT));
+  X.push(pipe([[-0.86, 1.3, 1.22], [-0.88, 1.6, 1.18], [-0.87, 2.4, 1.13], [-0.86, 2.92, 1.1], [-0.86, 3.08, 1.03]], 0.05, 0xdfe5e8, 12)); for (let i = 0; i < 6; i++) D.push(box(0.012, 0.05, 0.014, BLACK, -0.925, 1.75 + i * 0.1, 1.17)); wing(k, 0.98, 0, 0.98, 1.0, 0.54, 0.3, 2.7); arch(k, 0, 0, 0.765); wing(k, 0.68, 2.78, 0.68, 0.94, 0.4, 0.8, 2.7); for (const s of [-1, 1]) D.push(box(0.32, 0.045, 0.05, DARK, s * 0.6, 1.08, 2.78)); tail(k, 1.06, 1.62, -1.03); k.steps(0.88, 0.98, 3, 1.24); k.mirrors(1.22, 2.42, 0.997, 0.38); k.hitch(0.78); return k.model();
+}
+/** Polvon va Alpomishning baland, to'rtburchak kapoti */
+function brow(k: Kit, H: Cut[], f: number, t: number, w: number, rows: number) {
+  const { P, W, D, L, X } = k; P.push(loft(H, PAINT)); D.push(loft([[1.6, 0.2, t - 0.03, t + 0.07, 0.04], [2.5, 0.2, t - 0.05, t + 0.05, 0.04]], 0x15181b)); for (let i = 0; i < 7; i++) D.push(box(0.34, 0.012, 0.03, 0x4a5359, 0, t + 0.075 - i * 0.003, 1.7 + i * 0.12));
+  D.push(patch(H, [[1.42, 1.4, t - 0.24], [f - 0.62, 1.38, t - 0.3], [f - 0.4, 1.36, t - 0.5]], 0x0f1214, 0.006)); const n = Math.floor((f - 2.0) / 0.13); for (let i = 0; i < n; i++) D.push(patch(H, [[1.5 + i * 0.13, 1.44, t - 0.31], [1.55 + i * 0.13, 1.44, t - 0.31]], 0x4a5359, 0.016, 2)); W.push(patch(H, [[1.15, t - 0.19, t - 0.155], [f - 0.45, t - 0.25, t - 0.215]], LIGHT, 0.007, 1));
+  D.push(box(w * 2 - 0.5, 0.66, 0.05, 0x0f1214, 0, 1.44, f)); for (let i = 0; i < 9; i++) D.push(box(w * 2 - 0.52, 0.018, 0.03, 0x59636a, 0, 1.16 + i * 0.07, f + 0.03)); P.push(box(0.09, 0.68, 0.045, PAINT, 0, 1.44, f + 0.03)); for (const s of [-1, 1]) { X.push(box(0.016, 0.68, 0.03, 0xdfe5e8, s * (w - 0.245), 1.44, f + 0.03)); D.push(box(0.235, 0.12 + rows * 0.095, 0.06, 0x0f1214, s * (w - 0.13), 1.66 - rows * 0.04, f - 0.005)); L.push(box(0.19, 0.11, 0.03, LAMP, s * (w - 0.13), 1.655, f + 0.025)); for (let i = 1; i < rows; i++) L.push(box(0.19, 0.055, 0.03, WARM, s * (w - 0.13), 1.625 - i * 0.085, f + 0.025)); }
+}
+function polvon(): Model {
+  const k = new Kit(), { D, L } = k, H: Cut[] = [[1.1, 0.52, 1.28, 2.06, 0.11], [2.4, 0.52, 1.24, 2.03, 0.11], [3.3, 0.505, 1.12, 1.93, 0.13], [3.52, 0.49, 1.08, 1.84, 0.14], [3.58, 0.46, 1.1, 1.78, 0.13]]; base(k, 0.6, 0.76, 0.82); brow(k, H, 3.58, 2.06, 0.49, 2);
+  D.push(loft([[3.42, 0.55, 0.56, 1.02, 0.07], [3.9, 0.58, 0.54, 1.04, 0.09], [4.07, 0.5, 0.6, 0.96, 0.1]], 0x33393f)); for (let i = -3; i < 4; i++) D.push(box(0.012, 0.36, 0.5, BLACK, i * 0.155, 0.8, 3.82)); hut(k); D.push(box(1.36, 0.11, 0.09, BLACK, 0, 3.15, 0.9)); for (let i = 0; i < 6; i++) L.push(box(0.17, 0.08, 0.02, LAMP, -0.545 + i * 0.218, 3.15, 0.95)); for (const s of [-1, 1]) { D.push(box(0.04, 0.08, 0.05, BLACK, s * 0.5, 3.09, 0.9)); stack(k, s * 0.86, 0.06); }
+  wing(k, 1.02, 0, 1.02, 1.02, 0.62, 0.3, 2.68); arch(k, 0, 0.04, 0.765); wing(k, 0.76, 2.78, 0.76, 0.97, 0.5, 0.7, 2.8); for (const s of [-1, 1]) D.push(box(0.34, 0.05, 0.06, DARK, s * 0.62, 1.2, 2.78)); tail(k, 1.12, 1.66, -1.08); k.steps(0.88, 0.98, 3, 1.24); k.mirrors(1.22, 2.42, 0.997, 0.44); k.hitch(0.8, 1.1); return k.model();
+}
+/* ---------- Alpomish: orqasi zanjirli kuchli traktor ---------- */
+function alpomish(): Model {
+  const k = new Kit(), { D, L, X } = k, H: Cut[] = [[1.1, 0.57, 1.28, 2.11, 0.12], [2.4, 0.57, 1.25, 2.08, 0.12], [3.4, 0.555, 1.12, 1.99, 0.14], [3.62, 0.54, 1.08, 1.9, 0.15], [3.68, 0.51, 1.1, 1.84, 0.14]]; base(k, 0.62, 0.8, 0.84); brow(k, H, 3.68, 2.11, 0.53, 3);
+  D.push(loft([[3.5, 0.64, 0.56, 1.04, 0.08], [4.0, 0.68, 0.54, 1.06, 0.1], [4.17, 0.58, 0.6, 0.98, 0.11]], 0x33393f)); for (let i = -3; i < 4; i++) D.push(box(0.012, 0.38, 0.54, BLACK, i * 0.18, 0.8, 3.9)); hut(k); D.push(box(1.42, 0.12, 0.1, BLACK, 0, 3.16, 0.92)); for (let i = 0; i < 6; i++) L.push(box(0.18, 0.088, 0.02, LAMP, -0.565 + i * 0.226, 3.16, 0.975)); for (const s of [-1, 1]) { D.push(box(0.04, 0.08, 0.05, BLACK, s * 0.52, 3.09, 0.92)); X.push(rod(0.072, 1.3, 0xdfe5e8, s * 0.88, 2.12, 1.17, 0, 0, 20), rod(0.052, 0.32, 0xdfe5e8, s * 0.88, 2.92, 1.17), solid(new THREE.CylinderGeometry(0.052, 0.052, 0.17, 14).rotateX(0.65), 0xdfe5e8, s * 0.88, 3.12, 1.12)); for (let i = 0; i < 8; i++) D.push(box(0.012, 0.05, 0.012, BLACK, s * 0.955, 1.75 + i * 0.1, 1.17)); }
+  wing(k, 0.98, 0, 0.98, 1.04, 0.66, 0.3, 2.68); arch(k, 0, 0, 0.765); wing(k, 0.8, 2.78, 0.8, 1.0, 0.56, 0.65, 2.8); for (const s of [-1, 1]) D.push(box(0.36, 0.055, 0.06, DARK, s * 0.66, 1.26, 2.78)); tail(k, 1.14, 1.64, -1.05); k.steps(0.88, 0.98, 3, 1.24); k.mirrors(1.22, 2.42, 0.997, 0.46); k.hitch(0.78, 1.1); return k.model();
+}
+const MAKE = [karvon, chaqmoq, polvon, alpomish, , zahmat, paxtakor, tulpor, boron, temirtan];
+export const fleetBody = (kind: number): Model => MAKE[kind]!();

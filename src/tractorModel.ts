@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import label1 from '../assets/klass-label-1.png?inline';
 import label2 from '../assets/klass-label-2.png?inline';
-import { shiny } from './look';
+import { earthy, shiny } from './look';
 import { model, solid, type Model, type Part } from './models';
 
-const PAINT = 0xffffff, PAINT2 = 0xb2b9ba, DARK = 0x24282c, STEEL = 0x596069, LIGHT = 0xeceee8, RIM = 0xf3eee0, AMBER = 0xff9a1f;
+const STEEL = 0x596069, RIM = 0xf3eee0;
 export const paint = shiny(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.09, specularIntensity: 0.25, color: 0x0f9aa0 }));
 export const trim = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }));
-export const dull = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const dull = earthy(new THREE.MeshLambertMaterial({ vertexColors: true })), rubber = earthy(new THREE.MeshLambertMaterial({ vertexColors: true }), true);
+paint.userData.grime = trim.userData.grime = true;
 export const lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const glass = shiny(new THREE.MeshStandardMaterial({ color: 0x2f5a68, roughness: 0.06, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
 
@@ -20,7 +21,7 @@ export function side(pts: [number, number][], width: number, c: number, bevel = 
   const g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 6 });
   return solid(g.translate(0, 0, -(width - bevel * 2) / 2).rotateY(-Math.PI / 2), c, x);
 }
-export const rod = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0) => solid(new THREE.CylinderGeometry(r, r, h, 12).rotateX(rx).rotateZ(rz), c, x, y, z);
+export const rod = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0, n = 12) => solid(new THREE.CylinderGeometry(r, r, h, n).rotateX(rx).rotateZ(rz), c, x, y, z);
 export const one = (p: Part[], mat: THREE.Material): Part => ({ geo: mergeGeometries(p.map(q => q.geo)), mat, name: 'traktor' });
 const lathe = (pts: [number, number][], c: number, seg = 32) => solid(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).rotateZ(Math.PI / 2), c);
 
@@ -37,11 +38,13 @@ export function wheel(R: number, W: number, lugs: number, out: number): Model {
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; rim.push(rod(R * 0.024, 0.05, STEEL, o * 0.17, Math.cos(a) * R * 0.17, Math.sin(a) * R * 0.17, 0, Math.PI / 2)); }
   // Disk teshiklari va qovurg'alari
   for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; tyre.push(solid(new THREE.CylinderGeometry(R * 0.058, R * 0.058, 0.012, 14).scale(1, 1, 1.5).rotateZ(Math.PI / 2).translate(o * 0.0, R * 0.4, 0).rotateX(a), 0x14171a, o * (h > 0.2 ? 0.058 : 0.05))); }
-  const rimMat = RIMMAT; return [one(tyre, dull), one(rim, rimMat)];
+  const rimMat = RIMMAT; return [one(tyre, rubber), one(rim, rimMat)];
 }
 export const RIMMAT = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }));
+RIMMAT.userData.grime = true;
 /** Tirkama vositalarning bo'yalgan metali */
 export const gear = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44 }));
+gear.userData.grime = true;
 /** Atrof aksi: kuch — kunduzi to'liq, tunda deyarli yo'q */
 const GLOSS: [THREE.MeshStandardMaterial, number][] = [[paint, 0.46], [trim, 0.5], [glass, 1.2], [RIMMAT, 0.5], [gear, 0.42]]; let sky: THREE.Texture | null = null;
 /** Yangi yaltiroq materialni ham shu ro'yxatga qo'shadi */
@@ -100,86 +103,6 @@ export class Track {
   }
 }
 const mesh = (p: Part) => { const o = new THREE.Mesh(p.geo, p.mat); o.castShadow = o.receiveShadow = true; return o; };
-
-/** Kapot, fara va old panjara har bir traktorda o'zgacha */
-function nose(kind: number, P: Part[], W: Part[], D: Part[], L: Part[]) {
-  if (kind === 1) { // Chaqmoq: past va cho'ziq
-    P.push(side([[1.12, 1.28], [1.12, 1.98], [1.7, 1.96], [2.55, 1.8], [3.2, 1.56], [3.6, 1.3], [3.62, 1.12], [3.5, 1.02], [2.95, 1.0], [2.2, 1.18]], 0.88, PAINT, 0.15));
-    for (const s of [-1, 1]) { W.push(side([[1.2, 1.99], [1.7, 1.985], [2.56, 1.822], [3.18, 1.585], [3.1, 1.6], [2.5, 1.8], [1.7, 1.95], [1.2, 1.955]], 0.12, LIGHT, 0.004, s * 0.13)); D.push(side([[1.5, 1.36], [1.7, 1.66], [2.5, 1.56], [3.0, 1.26], [2.3, 1.26]], 0.03, 0x1a1d20, 0.005, s * 0.442)); for (let i = 0; i < 4; i++) D.push(side([[1.72 + i * 0.25, 1.34], [1.84 + i * 0.25, 1.56 - i * 0.03], [1.9 + i * 0.25, 1.56 - i * 0.03], [1.78 + i * 0.25, 1.34]], 0.02, STEEL, 0.002, s * 0.462)); L.push(side([[3.05, 1.52], [3.52, 1.3], [3.5, 1.24], [3.02, 1.46]], 0.1, 0xfdfbe8, 0.015, s * 0.38)); }
-    D.push(box(0.6, 0.16, 0.05, 0x16181a, 0, 1.16, 3.615), side([[3.35, 0.6], [3.35, 0.94], [3.72, 0.98], [3.9, 0.84], [3.82, 0.62]], 0.9, 0x343a40, 0.06)); L.push(box(0.5, 0.035, 0.02, 0xfff3c4, 0, 1.25, 3.63)); return;
-  }
-  const big = kind === 3, w = big ? 1.14 : 1.04, e = w / 2, f = big ? 3.66 : 3.56, t = big ? 2.1 : 2.05; // Polvon va Alpomish: baland, to'rtburchak
-  P.push(side([[1.12, 1.28], [1.12, t], [2.7, t - 0.04], [f - 0.16, t - 0.14], [f, t - 0.36], [f, 1.08], [f - 0.1, 1.0], [2.95, 0.98], [2.2, 1.2]], w, PAINT, 0.12));
-  D.push(side([[1.5, t + 0.05], [1.56, t + 0.09], [2.5, t + 0.05], [2.6, t - 0.03], [1.5, t]], 0.5, 0x1a1d20, 0.015));
-  for (const s of [-1, 1]) {
-    D.push(side([[1.5, 1.34], [1.5, t - 0.2], [f - 0.55, t - 0.26], [f - 0.35, 1.28], [2.4, 1.28]], 0.03, 0x1a1d20, 0.005, s * (e + 0.002))); for (let i = 0; i < (big ? 9 : 8); i++) D.push(box(0.03, 0.42, 0.05, STEEL, s * (e + 0.022), 1.56, 1.64 + i * 0.17));
-    W.push(side([[1.18, t - 0.13], [1.18, t - 0.07], [f - 0.4, t - 0.14], [f - 0.38, t - 0.2]], 0.03, LIGHT, 0.004, s * (e + 0.004)));
-    L.push(box(0.2, 0.12, 0.04, 0xfdfbe8, s * (e - 0.17), t - 0.5, f + 0.005), box(0.2, 0.06, 0.04, 0xfff3c4, s * (e - 0.17), t - 0.62, f + 0.005)); if (big) L.push(box(0.2, 0.06, 0.04, 0xfff3c4, s * (e - 0.17), t - 0.71, f + 0.005));
-  }
-  D.push(box(w - 0.62, 0.72, 0.05, 0x16181a, 0, 1.48, f)); for (let i = 0; i < 9; i++) D.push(box(w - 0.64, 0.02, 0.03, STEEL, 0, 1.18 + i * 0.078, f + 0.03)); P.push(box(0.07, 0.72, 0.03, PAINT, 0, 1.48, f + 0.04));
-  D.push(side([[f - 0.12, 0.56], [f - 0.12, 1.0], [f + 0.4, 1.0], [f + 0.5, 0.88], [f + 0.5, 0.62], [f + 0.4, 0.54]], big ? 1.3 : 1.12, 0x343a40, 0.07)); for (let i = -2; i < 3; i++) D.push(box(0.02, 0.34, 0.5, DARK, i * 0.22, 0.79, f + 0.21)); W.push(box(0.5, 0.1, 0.02, LIGHT, 0, 0.8, f + 0.51));
-}
-export function tractorBody(kind = 0): Model {
-  const spec = WHEELS[kind], RR = spec.track ? 0.98 : spec.rear.R, FR = spec.front.R;
-  const P: Part[] = [], W: Part[] = [], D: Part[] = [], L: Part[] = [], G: THREE.BufferGeometry[] = [];
-  // Rama, uzatma qutisi, old o'q
-  D.push(side([[-0.75, 0.62], [-0.75, 1.25], [0.9, 1.3], [3.3, 1.12], [3.42, 0.75], [2.2, 0.62]], 0.62, DARK, 0.04));
-  D.push(rod(0.17, 1.6, STEEL, 0, 0.98, 0, 0, Math.PI / 2), box(1.5, 0.2, 0.26, STEEL, 0, 0.7, 2.78), rod(0.11, 1.7, DARK, 0, 0.7, 2.78, 0, Math.PI / 2));
-  for (const s of [-1, 1]) {
-    D.push(side([[0.95, 0.62], [0.95, 1.18], [1.95, 1.18], [2.02, 0.7], [1.85, 0.58]], 0.3, s > 0 ? DARK : 0x33393f, 0.05, s * 0.5));   // bak va akkumulyator
-    for (let i = 0; i < 3; i++) D.push(box(0.36, 0.045, 0.36, STEEL, s * 0.86, 0.5 + i * 0.29, 0.98 - i * 0.03));                      // zinapoya
-    D.push(box(0.04, 0.75, 0.05, DARK, s * 1.03, 0.8, 1.14));
-  }
-  if (kind) nose(kind, P, W, D, L); else {
-  // Kapot: oldga qarab qiyalagan, burni yumaloq
-  P.push(side([[1.12, 1.28], [1.12, 2.0], [1.6, 2.02], [2.5, 1.94], [3.15, 1.78], [3.42, 1.62], [3.52, 1.36], [3.46, 1.06], [2.95, 1.02], [2.2, 1.2]], 0.92, PAINT, 0.13));
-  P.push(side([[1.3, 2.0], [1.7, 2.055], [2.7, 1.96], [3.05, 1.83], [2.6, 1.86], [1.7, 1.95]], 0.36, PAINT2, 0.03));
-  for (const s of [-1, 1]) {
-    D.push(side([[1.55, 1.36], [1.62, 1.72], [2.55, 1.66], [2.86, 1.3], [2.3, 1.3]], 0.03, 0x1a1d20, 0.005, s * 0.462));                // yon panjara
-    for (let i = 0; i < 6; i++) D.push(box(0.02, 0.24, 0.035, STEEL, s * 0.482, 1.51, 1.76 + i * 0.13));
-    W.push(side([[2.62, 1.66], [2.98, 1.6], [3.3, 1.28], [3.16, 1.25], [2.86, 1.52]], 0.03, LIGHT, 0.006, s * 0.463));                 // bezak chizig'i
-    L.push(side([[3.28, 1.58], [3.44, 1.5], [3.5, 1.36], [3.42, 1.38], [3.3, 1.48]], 0.12, 0xfdfbe8, 0.02, s * 0.385));                 // faralar
-    L.push(box(0.16, 0.06, 0.03, 0xfff3c4, s * 0.24, 1.2, 3.5));
-  }
-  D.push(box(0.56, 0.4, 0.05, 0x16181a, 0, 1.38, 3.505)); for (let i = 0; i < 5; i++) D.push(box(0.54, 0.018, 0.03, STEEL, 0, 1.24 + i * 0.07, 3.535));
-  // Old yuk va tirgak
-  D.push(side([[3.4, 0.62], [3.4, 1.0], [3.86, 1.0], [3.95, 0.9], [3.95, 0.66], [3.85, 0.58]], 1.0, 0x343a40, 0.06), box(0.5, 0.1, 0.02, LIGHT, 0, 0.82, 3.955));
-  }
-  // Kabina: pol, ustunlar, oynalar, tom
-  D.push(side([[-0.55, 1.22], [-0.55, 1.42], [1.12, 1.42], [1.16, 1.25]], 1.5, DARK, 0.04));
-  const A = { fz: 1.12, fzt: 0.84, bz: -0.55, bzt: -0.62, y0: 1.42, y1: 2.86, x0: 0.76, x1: 0.68 };
-  const post = (x0: number, z0: number, x1: number, z1: number, t = 0.075) => { const a = new THREE.Vector3(x0, A.y0, z0), b = new THREE.Vector3(x1, A.y1, z1), d = b.clone().sub(a), g = new THREE.BoxGeometry(t, d.length(), t).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); D.push(solid(g, 0x181b1e, (x0 + x1) / 2, (A.y0 + A.y1) / 2, (z0 + z1) / 2)); };
-  for (const s of [-1, 1]) { post(s * A.x0, A.fz, s * A.x1, A.fzt); post(s * A.x0, A.bz, s * A.x1, A.bzt, 0.1); post(s * A.x0, 0.12, s * A.x1, 0.06, 0.05); }
-  const quad = (...v: number[][]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([v[0], v[1], v[2], v[0], v[2], v[3]].flat(), 3)); g.computeVertexNormals(); G.push(g); };
-  quad([-A.x0, A.y0, A.fz], [A.x0, A.y0, A.fz], [A.x1, A.y1, A.fzt], [-A.x1, A.y1, A.fzt]); quad([A.x0, 1.9, A.bz], [-A.x0, 1.9, A.bz], [-A.x1, A.y1, A.bzt], [A.x1, A.y1, A.bzt]);
-  for (const s of [-1, 1]) quad([s * A.x0, A.y0, A.fz], [s * A.x0, A.y0, A.bz], [s * A.x1, A.y1, A.bzt], [s * A.x1, A.y1, A.fzt]);
-  P.push(side([[-0.55, 1.42], [-0.58, 1.9], [-0.5, 1.9], [-0.45, 1.42]], 1.5, PAINT2, 0.02));
-  W.push(side([[-0.82, 2.86], [-0.84, 2.98], [-0.7, 3.09], [0.7, 3.1], [1.02, 3.0], [1.08, 2.9], [0.98, 2.85]], 1.62, LIGHT, 0.08));
-  P.push(side([[-0.5, 3.09], [-0.4, 3.15], [0.4, 3.15], [0.52, 3.09]], 0.9, PAINT, 0.03));
-  for (const s of [-1, 1]) for (const x of [0.32, 0.6]) { L.push(box(0.17, 0.075, 0.03, 0xfdfbe8, s * x, 2.94, 1.075)); L.push(box(0.17, 0.075, 0.03, 0xfdfbe8, s * x, 2.94, -0.845)); }
-  if (kind === 1) { W.push(side([[-1.05, 3.06], [-1.12, 3.16], [-0.7, 3.2], [-0.5, 3.1]], 1.3, LIGHT, 0.02)); P.push(side([[-0.8, 2.87], [-0.8, 2.92], [1.07, 2.95], [1.06, 2.9]], 1.66, PAINT, 0.012)); }
-  if (kind >= 2) { D.push(box(1.3, 0.1, 0.1, DARK, 0, 3.17, 0.95)); for (let i = 0; i < 6; i++) L.push(box(0.15, 0.08, 0.03, 0xfdfbe8, -0.52 + i * 0.208, 3.17, 1.005)); L.push(rod(0.07, 0.14, AMBER, 0.6, 3.17, -0.45)); }
-  L.push(rod(0.07, 0.14, AMBER, -0.6, 3.17, -0.45)); D.push(rod(0.08, 0.04, DARK, -0.6, 3.1, -0.45));
-  // Orqa qanotlar g'ildirakni yopib turadi
-  for (const s of [-1, 1]) {
-    const arc = (r: number, a: number, b: number, n = 10): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [Math.cos(t) * (r + RR - 0.98), RR + Math.sin(t) * (r + RR - 0.98)]; });
-    P.push(side([...arc(1.16, 0.32, 2.62), ...arc(1.07, 2.62, 0.32)], 0.6, PAINT, 0.03, s * 1.02)); D.push(side([...arc(1.18, 0.34, 2.6), ...arc(1.1, 2.6, 0.34)], 0.05, DARK, 0.01, s * 1.34));
-    P.push(side([[-0.5, 1.4], [-0.75, 1.75], [-0.4, 2.06], [0.25, 2.06], [0.75, 1.7], [0.95, 1.4]], 0.1, PAINT2, 0.03, s * 0.75));
-    L.push(box(0.16, 0.1, 0.04, 0xe8301f, s * 1.1, 1.62, -1.02), box(0.1, 0.1, 0.04, AMBER, s * 1.26, 1.62, -1.0));
-    // Old qanotlar, ko'zgular
-    const f = (r: number, a: number, b: number): [number, number][] => Array.from({ length: 9 }, (_, i) => { const t = a + (b - a) * i / 8; return [2.78 + Math.cos(t) * (r + FR - 0.7), FR + Math.sin(t) * (r + FR - 0.7)]; });
-    P.push(side([...f(0.82, 0.75, 2.75), ...f(0.77, 2.75, 0.75)], 0.44, PAINT, 0.015, s * 0.97)); D.push(box(0.35, 0.05, 0.05, DARK, s * 0.62, 1.1, 2.78));
-    D.push(rod(0.018, 0.5, DARK, s * 0.98, 2.62, 1.0, 0, Math.PI / 2), box(0.27, 0.44, 0.07, DARK, s * 1.22, 2.42, 1.03)); W.push(box(0.22, 0.38, 0.012, 0xa9d3e6, s * 1.22, 2.42, 0.993));
-  }
-  // Tutun quvuri kabina ustuni yonida
-  D.push(rod(0.055, 1.2, 0x3a4047, -0.86, 2.05, 1.16), rod(0.04, 0.42, STEEL, -0.86, 2.8, 1.16), rod(0.045, 0.14, 0x16181a, -0.86, 3.04, 1.13, 0.5));
-  if (kind >= 2) D.push(rod(0.065, 1.35, 0x8e989e, 0.86, 2.1, 1.16), rod(0.05, 0.42, STEEL, 0.86, 2.95, 1.16), rod(0.055, 0.14, 0x16181a, 0.86, 3.19, 1.13, 0.5));
-  // Kabina ichi salon.ts da
-  // Orqa osma
-  D.push(box(0.5, 0.1, 0.35, STEEL, 0, 0.72, -0.98), rod(0.05, 0.3, STEEL, 0, 0.78, -1.12)); for (const s of [-1, 1]) D.push(solid(new THREE.BoxGeometry(0.07, 0.07, 0.75).rotateX(0.12), 0x343a40, s * 0.36, 0.78, -0.95), rod(0.035, 0.6, STEEL, s * 0.36, 1.08, -0.86));
-  const gl = mergeGeometries(G);
-  return [one(P, paint), one(W, trim), one(D, dull), one(L, lamp), { geo: gl, mat: glass, name: 'oyna' }];
-}
 
 /** Haydovchi: kabina ichidan qaralganda yashiriladi */
 export function driver(): Model {

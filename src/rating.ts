@@ -1,7 +1,7 @@
 // Reyting: ball faqat qilingan ish uchun beriladi. Promokod, reklama yoki sotib olingan narsa ball qo'shmaydi.
 import { prize, type Farm } from './farm';
 import online from './online.json';
-export const LEVELS: [string, number][] = [['Shogird', 0], ['Dehqon', 500], ["Bog'bon", 2000], ['Fermer', 6000], ['Usta fermer', 15000], ['Agronom', 40000], ['Yer qahramoni', 100000]];
+export const LEVELS: [string, number][] = [['Shogird', 0], ['Dehqon', 500], ["Bog'bon", 2000], ['Fermer', 6000], ['Usta fermer', 15000], ['Agronom', 40000], ['Bobo dehqon', 100000]];
 export const score = (fm: Farm) => Math.round((fm.rate + prize(fm).total) * 10);
 export const levelOf = (s: number) => { let i = 0; while (i < LEVELS.length - 1 && s >= LEVELS[i + 1][1]) i++; return i; };
 /** Keyingi darajagacha bosib o'tilgan yo'l: 0..1 */

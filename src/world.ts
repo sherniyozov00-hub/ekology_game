@@ -4,12 +4,12 @@ import { PENS, POLES_EW, POLES_NS, FIELDS, BARN, MARKET, STORAGE, VALLEY, riverX
 import { cellPos } from './farm';
 import { buildGarages } from './garage';
 import { buildIrrigation } from './irrigation';
-import { ANI, gritty } from './look';
+import { ANI, gritty, wire } from './look';
 import { buildBarn, buildHomes, buildMarket, plate } from './village';
 import { metres, waterMaterial } from './water';
 import { craggy } from './relief';
 import { BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
-import { box, cut, gather, model, still } from './models';
+import { box, cut, gather, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
 import { buildStreets, type Soft } from './streets';
 import { buildFarmyard } from './farmyard';
@@ -133,6 +133,18 @@ function strip(scene: THREE.Scene, points: [number, number][], width: number, y:
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
   return m;
 }
+let REEDS: Model | undefined;
+/** Barglar ikki tomondan bir xil yoritiladi: orqasi qorayib qolmaydi */
+const reedMat = () => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); }; m.customProgramCacheKey = () => 'qamish'; return m; };
+/** Qamish to'pi: egilgan ingichka barglar va jigarrang boshoqli poyalar */
+function reedClump(): Model {
+  const r = rng(57), pos: number[] = [], col: number[] = [], nor: number[] = [], A = new THREE.Color(0x4b5a26), B = new THREE.Color(0x9aa85a), H = new THREE.Color(0x5a3a22), S = new THREE.Color(0x7d8a45);
+  const tri = (p: number[][], c: THREE.Color[]) => p.forEach((v, i) => { pos.push(v[0], v[1], v[2]); nor.push(0.2, 0.95, 0.2); col.push(c[i].r, c[i].g, c[i].b); });
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, R = 0.06 + r() * 0.34, x = Math.cos(a) * R, z = Math.sin(a) * R, h = 1 + r() * 0.95, o = 0.12 + r() * 0.42, w = 0.022 + r() * 0.014, dx = Math.cos(a + r() - 0.5), dz = Math.sin(a + r() - 0.5), sx = -dz * w, sz = dx * w, m = B.clone().lerp(A, 0.45 + r() * 0.3), t = B.clone().multiplyScalar(0.85 + r() * 0.35);
+    const p0 = [x - sx, 0, z - sz], p1 = [x + sx, 0, z + sz], q0 = [x + dx * o * 0.3 - sx, h * 0.62, z + dz * o * 0.3 - sz], q1 = [x + dx * o * 0.3 + sx, h * 0.62, z + dz * o * 0.3 + sz], e = [x + dx * o, h, z + dz * o]; tri([p0, p1, q1], [A, A, m]); tri([p0, q1, q0], [A, m, m]); tri([q0, q1, e], [m, m, t]); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.6, R = 0.1 + r() * 0.16, x = Math.cos(a) * R, z = Math.sin(a) * R, h = 1.55 + r() * 0.45, tube = (y0: number, y1: number, k: number, c: THREE.Color, d: THREE.Color) => { for (let j = 0; j < 4; j++) { const u = j * Math.PI / 2, v = u + Math.PI / 2, P = (t: number, y: number) => [x + Math.cos(t) * k, y, z + Math.sin(t) * k]; tri([P(u, y0), P(v, y1), P(v, y0)], [c, d, c]); tri([P(u, y0), P(u, y1), P(v, y1)], [c, d, d]); } }; tube(0, h, 0.011, A, S); tube(h, h + 0.24, 0.036, H, H.clone().multiplyScalar(1.25)); tube(h + 0.24, h + 0.36, 0.007, S, S); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return [{ geo: g, mat: reedMat(), name: 'qamish' }];
+}
 /** Eni bo'yicha takrorlanmaydigan rasm: chetidagi shaffof joy narigi chetga o'tib ketmaydi */
 const hug = (t: THREE.Texture) => { t.wrapS = THREE.ClampToEdgeWrapping; return t; };
 function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
@@ -151,7 +163,8 @@ function roads(scene: THREE.Scene) {
   // Dala yo'li: ikki g'ildirak izi, o'rtasida o't, chetlari notekis
   const track = canvasTex(1024, 1024, c => {
     soilTone(c, 1024, 1024); c.scale(4, 4); const q = rng(19); for (const x of [78, 178]) { const g = c.createLinearGradient(x - 24, 0, x + 24, 0); g.addColorStop(0, '#7d653f00'); g.addColorStop(0.5, '#7d653f8c'); g.addColorStop(1, '#7d653f00'); c.fillStyle = g; c.fillRect(x - 24, 0, 48, 256); }
-    for (let i = 0; i < 2600; i++) { c.strokeStyle = `hsl(${76 + q() * 22} ${38 + q() * 14}% ${32 + q() * 18}%)`; c.lineWidth = 0.35 + q() * 0.5; const x = 128 + (q() + q() - 1) * 27, y = q() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (q() - 0.5) * 6, y - 2 - q() * 5); c.stroke(); }
+    for (let i = 0; i < 90; i++) { const x = 128 + (q() + q() - 1) * 12, y = q() * 256, R = 6 + q() * 12; for (const o of [0, -256, 256]) { const g = c.createRadialGradient(x, y + o, 0, x, y + o, R); g.addColorStop(0, 'rgba(86,92,44,.34)'); g.addColorStop(1, 'rgba(86,92,44,0)'); c.fillStyle = g; c.fillRect(x - R, y + o - R, R * 2, R * 2); } }
+    for (let i = 0; i < 5200; i++) { const d = i / 5200, k = q(); c.strokeStyle = k < 0.16 ? `hsl(${46 + q() * 10} 34% ${44 + q() * 16}%)` : `hsl(${70 + q() * 24} ${28 + q() * 14}% ${20 + d * 16 + q() * 10}%)`; c.lineWidth = 0.28 + q() * 0.34; const x = 128 + (q() + q() + q() - 1.5) * 22 * (0.8 + 0.3 * Math.sin(i * 0.013)), y = q() * 256, h = 2 + q() * 4.4, l = (q() - 0.5) * 4; for (const o of [0, 256]) { c.beginPath(); c.moveTo(x, y + o); c.quadraticCurveTo(x + l * 0.2, y + o - h * 0.6, x + l, y + o - h); c.stroke(); } }
     c.globalCompositeOperation = 'destination-out'; for (let y = 0; y < 256; y++) for (const e of [0, 1]) { const w = 13 + Math.sin(y / 256 * 6.283 * 2 + e * 2) * 6 + Math.sin(y / 256 * 6.283 * 9 + e) * 2 + q() * 5; c.fillStyle = '#000'; c.fillRect(e ? 256 - w : 0, y, w, 1); for (let k = 0; k < 14; k++) { c.fillStyle = `rgba(0,0,0,${q()})`; const X = w + q() * q() * 13; c.fillRect(e ? 255 - X : X, y + q(), 0.4 + q() * 1.1, 0.4 + q()); } }
   }), tm = gritty(new THREE.MeshLambertMaterial({ map: track, transparent: true, depthWrite: false, ...opt }), 'dirt', 0.5);
   const lane = (pts: [number, number][], half: number) => { const L: [number, number][] = []; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let k = i > 1 ? 1 : 0; k <= n; k++) L.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } strip(scene, L, half + 0.35, 0.05, tm, 7).renderOrder = 1; };
@@ -197,7 +210,10 @@ function village(scene: THREE.Scene) {
   buildHomes(scene, homes.map(([, x, z, r]) => [x, z, r]), (x, z) => mesh(x, z), addWall); for (const [, x, z] of homes) HOMES.push([x, z]);
   for (const [x, z, r] of [[273, 9, -P / 2], [-264, -20, P / 2]]) { const s = plate("DO'KON", 3.5, 0.84, '#a8261c'); s.position.set(x + Math.sin(r) * 3.24, mesh(x, z) + 3.75, z + Math.cos(r) * 3.24); s.rotation.y = r; scene.add(s); }
   put('rural_school', -270, -82, P / 2); put('roadside_shop', 273, 9, -P / 2); put('roadside_shop', -264, -20, P / 2); put('rural_water_tower', -276, -112); put('rural_water_tower', 290, 60);
-  put('greenhouse', -38, 66, P / 2); put('greenhouse', -38, 78, P / 2); put('windmill_water_pump', 72, -72);
+  { // Issiqxona plyonkasi yarim shaffof: ichidagi ko'chatlar ko'rinib turadi
+    const film = new THREE.MeshPhongMaterial({ color: 0xdfeee9, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, shininess: 70, specular: 0x8a9296 }); film.onBeforeCompile = (s, r) => wire(s as never, r); film.customProgramCacheKey = () => 'plyonka';
+    const glass = model('greenhouse').map(q => q.mat.name === 'lona' ? { ...q, mat: film } : q); for (const z of [66, 78]) put('greenhouse', -38, z, P / 2, true, glass); }
+   put('windmill_water_pump', 72, -72);
   for (const [x, z, a] of [[118, 300, -2.3], [-168, -272, 0.8], [-300, 120, 1.9], [320, -140, -1.2]]) put('mountain_cabin', x, z, a); put('stone_shelter', -330, -60, 1.2); put('stone_shelter', 60, 340, 2.6);
   // Janubiy baza: yoqilg'i shoxobchasi, siloslar, suv minorasi, issiqxonalar
   put('farm_fuel_station', 111, 98, P / 2, false); for (const [u, v, w, d] of [[0, -1.5, 3.8, 2.1], [2, 2.4, 0.9, 0.6], [-2.1, 2, 0.5, 0.4], [-4.4, -4.1, 0.2, 0.2], [4.4, -4.1, 0.2, 0.2], [-4.4, 3.4, 0.2, 0.2], [4.4, 3.4, 0.2, 0.2]]) addWall(111 + v, 98 - u, d, w);   // shiypon tagiga kirsa bo'ladi: faqat sisterna, nasos va ustunlar to'siq put('grain_silos_pair', 124, 80); put('water_tank_tower', 134, 96); put('greenhouse', 110, 74); put('weathered_barn', 40, 74, 0);
@@ -209,7 +225,7 @@ function village(scene: THREE.Scene) {
   for (const r of ROADS) if (r.ew) { const x = riverX(r.at); b.add(model('concrete_bridge'), x, 0, r.at, P / 2); for (const s of [-1, 1]) addWall(x, r.at + s * 5.1, 16, 0.3); }
   b.add(model('wooden_bridge'), BRIDGE.x, 0.1, BRIDGE.z, P / 2); for (const s of [-1, 1]) addWall(BRIDGE.x, BRIDGE.z + s * 4, 12.4, 0.2);
   for (const [x, z, r] of [[0, 2 - END, 0], [0, END - 2, P], [2 - END, 0, P / 2], [END - 2, 0, -P / 2]]) { put('tunnel_portal', x, z, r, false); const u = Math.sign(x) * 2.6, v = Math.sign(z) * 2.6; still.add([box(x ? 0.2 : 11, 7.2, x ? 11 : 0.2, 0x050607, 0, 3.4, 0)], x + u, 0, z + v, 0, 1, false); }
-  { const q = rng(41); for (let z = -300; z < 300; z += 5) for (const s of [-1, 1]) if (q() < 0.55 && roadGap(riverX(z), z) > 18 && !onBridge(riverX(z), z, 8) && Math.abs(z + 150) > 12) for (let k = 0; k < 3; k++) { const Z = z + q() * 3, X = riverX(Z) + s * (10.6 + q() * 1.6); b.add(model('reeds'), X, mesh(X, Z) - 0.1, Z, q() * 6, 0.9 + q() * 0.7, false); } }
+  { const q = rng(41); for (let z = -300; z < 300; z += 5) for (const s of [-1, 1]) if (q() < 0.55 && roadGap(riverX(z), z) > 18 && !onBridge(riverX(z), z, 8) && Math.abs(z + 150) > 12) for (let k = 0; k < 3; k++) { const Z = z + q() * 3, X = riverX(Z) + s * (10.6 + q() * 1.6); b.add(REEDS ??= reedClump(), X, mesh(X, Z) - 0.1, Z, q() * 6, 0.85 + q() * 0.6, false); } }
   // Simyog'ochlar va dala orqasidagi simto'rlar
   for (const p of model('wooden_utility_pole')) seeThrough(p.mat);
   const pole = (x: number, z: number, rot: number) => { put('wooden_utility_pole', x, z, rot, false); addPost(x, z, 0.16); };

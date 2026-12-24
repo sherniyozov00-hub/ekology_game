@@ -32,7 +32,7 @@ import { Forest, Grass, TRUNK, blow, type Species, type Spot } from './trees';
 import { PIPE, WHEELS, gloss, paint } from './tractorModel';
 import { beam } from './tuning';
 import { Mirror, Shield } from './mirror';
-import { FarShade, alone, reflection, sharpen, shiny, skyDome, steady } from './look';
+import { FarShade, alone, grime, reflection, sharpen, shiny, skyDome, steady } from './look';
 import { solar } from './streets';
 import { Bus, LOOP, busGloss } from './bus';
 import { nightWindows, villageGloss } from './village';
@@ -203,8 +203,10 @@ async function start() {
   for (const t of fm.trees) addPost(t.x, t.z, TRUNK[KIND[t.kind]] * 0.7);
 
   /* Nishon ko'rsatkichi */
-  const mark = new THREE.Group(), markMat = new THREE.MeshBasicMaterial({ color: 0xffc42e, fog: false });
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 4).rotateX(Math.PI), markMat), ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.16, 6, 28).rotateX(Math.PI / 2), markMat);
+  const mark = new THREE.Group(), markMat = new THREE.MeshBasicMaterial({ color: 0xffc42e, fog: false, vertexColors: true });
+  const cone = new THREE.Mesh((() => { const g = new THREE.ConeGeometry(0.95, 1.9, 4).rotateX(Math.PI).toNonIndexed(), n = g.attributes.normal, c = new Float32Array(n.count * 3); g.computeVertexNormals(); for (let i = 0; i < n.count; i++) { const v = n.getY(i) > 0.7 ? 1.25 : 0.72 + 0.34 * Math.abs(n.getX(i) * 0.8 + n.getZ(i) * 0.35); c.set([v, v, v], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; })(), markMat);
+  // Yerdagi halqa: yumshoq chetli, uzuq-uzuq, sekin aylanadi
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffc42e, fog: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, map: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d')!; c.translate(128, 128); c.strokeStyle = '#ffffff30'; c.lineWidth = 26; c.beginPath(); c.arc(0, 0, 104, 0, 7); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(0, 0, 110, i * Math.PI / 4 + 0.1, (i + 1) * Math.PI / 4 - 0.1); c.stroke(); } c.strokeStyle = '#ffffffb0'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 92, 0, 7); c.stroke(); const x = new THREE.CanvasTexture(cv); x.anisotropy = 8; return x; })() }), ring = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2), ringMat);
   mark.add(cone, ring); scene.add(mark);
   const padMark = (x: number, z: number, r: number) => { const o = new THREE.Mesh(new THREE.RingGeometry(r - 0.5, r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -4 })); o.position.set(x, 0.09, z); scene.add(o); };
   padMark(BARN.x, BARN.z, 3.4); padMark(PENS.sheep.drop.x, PENS.sheep.drop.z, 2.8); padMark(PENS.horse.drop.x, PENS.horse.drop.z, 2.8); padMark(MARKET.x, MARKET.z, 6);
@@ -295,7 +297,7 @@ async function start() {
   document.querySelectorAll<HTMLElement>('[data-p]').forEach(b => b.addEventListener('pointerdown', () => { wake(); dye(Number(b.dataset.p)); beep(520, 700); hud(); save(); }));
   /** Ta'mirlash: domkrat traktorni ko'taradi, g'ildiraklar aylanadi, keyin joyiga tushadi */
   let fixing = 0;
-  function fix() { if (fixing > 0 || fm.coins < fixCost(fm)) return beep(180, 140); fm.coins -= fixCost(fm); fixing = 3.4; for (let i = 0; i < 8; i++) setTimeout(() => snd.play('hitch', { gain: 0.5, rate: 1.1 + i % 3 * 0.18 }), 150 + i * 260); setTimeout(() => { fm.wear = 0; beep(523, 659, 784); pop(fm.x, 3.5, fm.z, ICON.spanner); hud(); save(); }, 2500); hud(); }
+  function fix() { if (fixing > 0 || fm.coins < fixCost(fm)) return beep(180, 140); fm.coins -= fixCost(fm); fixing = 3.4; for (let i = 0; i < 8; i++) setTimeout(() => snd.play('hitch', { gain: 0.5, rate: 1.1 + i % 3 * 0.18 }), 150 + i * 260); setTimeout(() => { fm.wear = 0; grime.value = 0; beep(523, 659, 784); pop(fm.x, 3.5, fm.z, ICON.spanner); hud(); save(); }, 2500); hud(); }
   function plant() {
     // Nihol traktorning yonidagi eng yaqin bo'sh joyga ekiladi
     if (!fm.saplings && fm.coins < RULES.treeCost) { beep(180, 140); return; }
@@ -622,6 +624,7 @@ async function start() {
       if (moved || near.length) showBales();
     }
     // Tuproqdan chang, quvurdan tutun
+    { const g = car.surface === 'road' ? 0 : (working > 0 ? 1.8 : 1) * Math.abs(car.v) * dt / 520; grime.value = Math.max(0, Math.min(1, grime.value + g - (roofed(fm.x, fm.z, 0) ? 0 : weather.rain * dt / 26))); }   // dalada chang o'tiradi, yomg'ir yuvadi
     const sp = Math.abs(car.v); if (sp > 1.5 && car.surface !== 'road') { if ((dusty -= dt * sp) < 0) { dusty = 1.1; const [x, z] = working > 0 ? tractor.toolPos(fm) : [fm.x, fm.z]; dust.puff(x + (Math.random() - 0.5) * (working > 0 ? 5 : 2), groundY(x, z) + 0.3, z, car.surface === 'grass' ? DUSTY[1] : DUSTY[0], 1.1, 0.7, 1.6, car.surface === 'grass' ? 0.12 : 0.3); } }
     if ((smoky -= dt * (0.6 + Math.abs(car.gas) * 3 + car.spin * 3)) < 0) { smoky = fm.tune[fm.tractor].pipe === 3 ? 0.8 : 0.22; pipe.set(...PIPE(fm.tractor)).applyMatrix4(tractor.root.matrixWorld); dust.puff(pipe.x, pipe.y, pipe.z, DUSTY[2], 0.22 + fm.wear * 0.3, 1.5, 0.9, 0.08 + fm.wear * 0.3 + Math.abs(car.gas) * 0.16 * Math.max(0.3, 1 - sp / 14)); }
     dust.step(dt);
@@ -674,7 +677,7 @@ async function start() {
     if (shake > 0.005) { camera.position.x += Math.sin(clock * 71) * shake * 0.4; camera.position.y += Math.sin(clock * 93) * shake * 0.4; }
     sky.position.copy(camera.position); weather.apply(camera.position, fm.x, fm.z, fm.x + Math.sin(a) * 14, fm.z + Math.cos(a) * 14, eco, roof, dt); flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, weather.rain); life.step(dt, fm.x + Math.sin(a) * 12, gy, fm.z + Math.cos(a) * 12, weather.night, weather.rain, forest.light.value); forest.update(camera.position); grass.update(fm.x + Math.sin(a) * 16, fm.z + Math.cos(a) * 16);
     steady(sun, NEAR, weather.toSun, dt); farShade.step(dt, fm.x, fm.z, weather.toSun); farShade.frame(camera, fm.x, fm.z, fm.a); gloss(null, weather.shine); busGloss(null, weather.shine); villageGloss(null, weather.shine); nightWindows(weather.night); solar.envMapIntensity = weather.shine * 1.1;
-    if (way && Math.hypot(way.x - fm.x, way.z - fm.z) < 9) { way = null; beep(660, 880); } const goal = way ?? task; mark.visible = !!goal; if (goal) { const y = groundY(goal.x, goal.z); markMat.color.set(way ? 0xff6bd6 : 0xffc42e); mark.position.set(goal.x, y, goal.z); { const d = camera.position.distanceTo(mark.position); cone.scale.setScalar(Math.max(0.35, Math.min(1.7, d / 34))); cone.visible = Math.hypot(goal.x - fm.x, goal.z - fm.z) > 6; } cone.position.y = 5.2 + Math.sin(clock * 4) * 0.5; cone.rotation.y = clock * 2; ring.position.y = 0.4; ring.scale.setScalar(1 + Math.sin(clock * 4) * 0.12); }
+    if (way && Math.hypot(way.x - fm.x, way.z - fm.z) < 9) { way = null; beep(660, 880); } const goal = way ?? task; mark.visible = !!goal; if (goal) { const y = groundY(goal.x, goal.z); markMat.color.set(way ? 0xff6bd6 : 0xffc42e); ringMat.color.copy(markMat.color); mark.position.set(goal.x, y, goal.z); { const d = camera.position.distanceTo(mark.position); cone.scale.setScalar(Math.max(0.35, Math.min(1.7, d / 34))); cone.visible = Math.hypot(goal.x - fm.x, goal.z - fm.z) > 6; } cone.position.y = 5.2 + Math.sin(clock * 4) * 0.5; cone.rotation.y = clock * 2; ring.position.y = 0.34; ring.rotation.y = clock * 0.5; ring.scale.setScalar(1 + Math.sin(clock * 4) * 0.06); }
     views.forEach(v => { if (v.sign.visible) v.sign.position.y = Math.abs(Math.sin(clock * 3)) * 0.25; });
     radio.place(cab); snd.listen(cab ? fm.x : camera.position.x, cab ? fm.z : camera.position.z, a); snd.step(dt, { on: true, rpm: car.rpm, gas: car.gas, speed: Math.abs(car.v), soft: car.surface !== 'road', cab, pitch: PITCH[fm.tractor], wear: fm.wear, dig: working > 0 ? 1 : 0, rain: weather.rain, night: weather.night });
     app.classList.toggle('rear', mirror.on && !cab); shield.step(dt, fm.tractor, roof > 0.5 ? 0 : weather.rain, 1 - weather.night * 0.6); mirror.step(dt, renderer, scene, fm.tractor, cab, !cab && (rear || car.v < -0.4), c => farShade.frame(c, fm.x, fm.z, fm.a), backless, app.clientWidth, app.clientHeight, camera.aspect < 0.8 ? 118 : 62); farShade.frame(camera, fm.x, fm.z, fm.a);
@@ -692,7 +695,7 @@ async function start() {
     sound(ok, buy) { wake(); if (buy) { snd.play('coin', { gain: 0.8 }); beep(523, 659, 784, 1047); } else if (ok) snd.play('hitch', { gain: 0.3, rate: 1.5 }); else beep(180, 140); },
   });
   /** Do'konga kirish: traktor har doim garajdagi o'z joyiga qaytadi */
-  function openShop() { if (fixing > 0) return; if (endDay(openShop)) return; if (cab) nextView(); Object.assign(fm, START); sunk = false; was = null; app.classList.add('shopping'); $('#rack').hidden = true; keys.clear(); press.gas = press.brake = false; rul.a = 0; rul.id = -1; look.yaw = look.pitch = 0; tractor.cartLoad.show(false); save(); shop.start(); }
+  function openShop() { if (fixing > 0) return; if (endDay(openShop)) return; grime.value = 0; if (cab) nextView(); Object.assign(fm, START); sunk = false; was = null; app.classList.add('shopping'); $('#rack').hidden = true; keys.clear(); press.gas = press.brake = false; rul.a = 0; rul.id = -1; look.yaw = look.pitch = 0; tractor.cartLoad.show(false); save(); shop.start(); }
   $('#toshop').addEventListener('pointerdown', () => { wake(); openShop(); });
   $('#sh-hd').addEventListener('pointerdown', () => { wake(); beep(440); const card = (k: typeof crisp, n: string, a: string, b: string, lines: number) => `<div class="s-card${crisp === k ? ' on' : ''}" data-hd="${k}" role="button"><svg viewBox="0 0 72 48" class="hd">${Array.from({ length: lines }, (_, i) => Array.from({ length: Math.round(lines * 1.5) }, (_, j) => { const w = 72 / Math.round(lines * 1.5), h = 48 / lines, x = (j + 0.5) * w, y = (i + 0.5) * h, up = y > 40 - 26 * Math.max(0, 1 - Math.abs(x - 40) / 30); return `<rect x="${j * w}" y="${i * h}" width="${w + 0.3}" height="${h + 0.3}" fill="${up ? (y < 25 ? '#f4f8ff' : '#6b8f4a') : '#6db7ea'}"/>`; }).join('')).join('')}</svg><b>${n}</b><span>${a}</span><span>${b}</span></div>`; openSheet('look', 'Tasvir tiniqligi', '', card('fast', 'Tejamkor', 'Eski telefon uchun', 'Batareya kam ketadi', 6) + card('auto', 'Avto', "O'zi moslashadi", 'Tavsiya qilinadi', 14) + card('max', 'Eng tiniq', 'Kuchli telefon va', 'kompyuter uchun', 30), ''); });
   $('#sh-new').addEventListener('pointerdown', () => { wake(); beep(440); openSheet('ask', 'Yangidan boshlaysizmi?', "Tangalar, traktorlar, yerlar va ekinlar o'chib ketadi.", '', '<button data-do="close">Yo\'q, davom etaman</button><button data-do="wipe" class="bad">Ha, boshidan</button>'); });

@@ -13,9 +13,9 @@ import type { Jet } from './irrigation';
 import { BALE_R, Vehicle, type Rig } from './physics';
 import { GLASS, Outfit } from './tuning';
 import { PARTS, type Plate, type Tune } from './tunes';
-import { FLEET, fleetBody } from './fleet';
+import { fleetBody } from './fleet';
 import { Salon, helm, moody } from './salon';
-import { KLASS, RIMMAT, gear, glass, glossy, SEAT, Track, WHEELS, driver, klass, klassLabels, tractorBody, wheel } from './tractorModel';
+import { KLASS, RIMMAT, gear, glass, glossy, SEAT, Track, WHEELS, driver, klass, klassLabels, wheel } from './tractorModel';
 import { SHELTER, addWall, appleTree, groundY, rideY, rng } from './world';
 
 /** Har bir arava: og'irligi, o'qigacha masofa, ish paytidagi qarshilik, to'qnashuv nuqtalari */
@@ -93,7 +93,7 @@ export class Tractor {
   /** Traktor turini almashtiradi: kuzov va g'ildiraklar birinchi ishlatilganda yasaladi */
   body(kind: number) {
     if (!this.bodies[kind]) {
-      const root = new THREE.Group(), spec = WHEELS[kind], b = { root, wheels: [] as Tractor['bodies'][number]['wheels'] }; root.add(kind === KLASS ? group(klass('klass')) : group(kind >= FLEET ? fleetBody(kind) : tractorBody(kind))); if (kind === KLASS) root.add(klassLabels());
+      const root = new THREE.Group(), spec = WHEELS[kind], b = { root, wheels: [] as Tractor['bodies'][number]['wheels'] }; root.add(kind === KLASS ? group(klass('klass')) : group(fleetBody(kind))); if (kind === KLASS) root.add(klassLabels());
       for (const s of [-1, 1]) for (const front of spec.crawler ? [false] : [true, false]) {
         const w = front ? spec.front : spec.rear, hub = new THREE.Group(); hub.position.set(s * w.x, w.R, w.z);
         if (kind === KLASS) { const axis = new THREE.Group(), o = group(klass(front ? 'klass_front' : 'klass_rear')); o.rotation.y = s < 0 ? Math.PI : 0; axis.add(o); hub.add(axis); b.wheels.push({ o: hub, r: w.R, front, right: s < 0 }); }
@@ -416,13 +416,29 @@ export class FieldView {
 }
 
 /* ---------- Axlat ---------- */
+const PLASTIC = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 46, specular: 0x4a4e52, side: THREE.DoubleSide });
+/** Aylana shakl: [radius, balandlik, rang] qatorlari. wrinkle — burma va g'ijim */
+function turned(rows: [number, number, number][], seg: number, wrinkle?: (a: number, k: number) => number): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color();
+  rows.forEach(([r, y, h], k) => { for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, w = wrinkle ? wrinkle(i === seg ? 0 : a, k) : 0; pos.push(Math.cos(a) * r * (1 + w), y + (wrinkle && k > 0 ? w * r * 0.35 : 0), Math.sin(a) * r * (1 + w)); c.set(h).multiplyScalar(1 + w * 1.6); col.push(c.r, c.g, c.b); } });
+  for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i < seg; i++) { const a = k * (seg + 1) + i, b = a + seg + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const n = g.attributes.normal; for (let k = 0; k < rows.length; k++) { const a = k * (seg + 1), b = a + seg, v = [n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)], l = Math.hypot(v[0], v[1], v[2]) || 1; for (const q of [a, b]) n.setXYZ(q, v[0] / l, v[1] / l, v[2] / l); } return g.toNonIndexed();
+}
+/** Yo'l bo'yidagi axlat: og'zi bog'langan qoplar, shishalar, quti, banka va g'ijim qog'oz */
 export function litterModel(): Model {
-  const p: Model = [];
-  p.push(solid(new THREE.IcosahedronGeometry(0.5, 1).scale(1, 0.85, 1), 0x2f3439, 0, 0.4, 0), solid(new THREE.ConeGeometry(0.16, 0.3, 6), 0x2f3439, 0, 0.92, 0));
-  p.push(solid(new THREE.IcosahedronGeometry(0.38, 1).scale(1, 0.8, 1), 0x3d6fb0, 0.75, 0.3, 0.25));
-  const bottle = (x: number, z: number, c: number, r: number) => { const g = new THREE.CylinderGeometry(0.09, 0.09, 0.42, 7).rotateZ(Math.PI / 2).rotateY(r); p.push(solid(g, c, x, 0.1, z)); };
-  bottle(-0.7, 0.4, 0x8fe0f2, 0.4); bottle(0.2, 0.85, 0x58c26c, 1.6); bottle(-0.5, -0.65, 0xf26b4a, 2.4); p.push(box(0.45, 0.03, 0.35, 0xf4f1e6, 0.65, 0.04, -0.55), box(0.3, 0.26, 0.3, 0xe0b04a, -0.95, 0.13, -0.15));
-  return joined(p);
+  const p: THREE.BufferGeometry[] = [], put = (g: THREE.BufferGeometry, x: number, y: number, z: number, rot = 0, s = 1) => { p.push(g.scale(s, s, s).rotateY(rot).translate(x, y, z)); };
+  const bag = (c: number, e: number) => turned([[0.02, 0, c], [0.4, 0.01, c], [0.53, 0.12, c], [0.57, 0.3, c], [0.52, 0.48, c], [0.38, 0.64, c], [0.2, 0.75, c], [0.075, 0.82, c], [0.07, 0.86, c], [0.15, 0.94, c], [0.21, 1.02, c]], 22, (a, k) => { const top = k > 8 ? 0.3 : k > 4 ? 0.13 : 0.045; return Math.sin(a * 9 + e + k * 0.35) * top * (k === 7 || k === 8 ? 0.4 : 1) + Math.sin(a * 3 + e * 2 + k) * 0.06 + Math.sin(a * 2 - k * 1.3 + e) * 0.045; });
+  put(bag(0x2c3136, 0.4), 0, 0, 0, 0.5, 1.02); put(bag(0x2f62a8, 2.1), 0.8, 0, 0.26, 1.7, 0.74);
+  const bottle = (x: number, z: number, c: number, cap: number, label: number, r: number) => put(turned([[0.02, -0.24, c], [0.082, -0.235, c], [0.09, -0.2, c], [0.09, -0.07, c], [0.093, -0.068, label], [0.093, 0.05, label], [0.09, 0.052, c], [0.088, 0.1, c], [0.05, 0.19, c], [0.03, 0.215, c], [0.034, 0.217, cap], [0.034, 0.255, cap], [0.01, 0.256, cap]], 9).rotateZ(Math.PI / 2), x, 0.092, z, r);
+  bottle(-0.72, 0.42, 0xa9dfe8, 0x2f6fd0, 0xe8eef2, 0.4); bottle(0.2, 0.88, 0x4fae5e, 0xf2f2ee, 0xd8433a, 1.6); bottle(-0.5, -0.66, 0xc9e6ee, 0xe06a2a, 0xf0a02e, 2.4);
+  put(turned([[0.01, -0.08, 0xc9ccd0], [0.055, -0.08, 0xc9ccd0], [0.064, -0.066, 0xc23a32], [0.064, 0.062, 0xc23a32], [0.052, 0.08, 0xd6d9dc], [0.045, 0.072, 0x9da1a6], [0.01, 0.072, 0x9da1a6]], 9).rotateZ(Math.PI / 2), 0.66, 0.066, 0.86, 0.9);
+  // Karton quti: qopqoqlari ochilgan
+  const card = (w: number, h: number, d: number, x: number, y: number, z: number, c: number, rx = 0, rz = 0) => solid(new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateZ(rz), c, x, y, z).geo; const cb: THREE.BufferGeometry[] = [card(0.4, 0.02, 0.32, 0, 0.01, 0, 0x8f6b3c)]; for (const s of [-1, 1]) cb.push(card(0.4, 0.26, 0.014, 0, 0.13, s * 0.16, 0xc4975a), card(0.014, 0.26, 0.32, s * 0.2, 0.13, 0, 0xb68a50), card(0.4, 0.014, 0.14, 0, 0.245, s * 0.225, 0xd0a466, s * 0.35), card(0.13, 0.014, 0.32, s * 0.255, 0.235, 0, 0xc99c5e, 0, s * -0.4));
+  for (const g of cb) { g.deleteAttribute('uv'); put(g, 0, 0, 0); } for (const g of cb) g.rotateY(0.5).translate(-0.98, 0, -0.12);
+  // G'ijimlangan qog'oz varaqlar
+  for (const [x, z, c, r] of [[0.66, -0.58, 0xf1efe6, 0.3], [0.3, -0.86, 0xe3dcc4, 1.5], [-0.15, 0.98, 0xf6f4ee, 2.3]]) { const g = new THREE.PlaneGeometry(0.3, 0.4, 4, 5).rotateX(-Math.PI / 2), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const u = a.getX(i), v = a.getZ(i); a.setY(i, 0.03 + Math.abs(Math.sin(u * 17 + x * 5) * Math.sin(v * 13 + z * 7)) * 0.075 + Math.abs(u) * 0.14); } g.computeVertexNormals(); const h = solid(g, c).geo; h.computeVertexNormals(); h.deleteAttribute('uv'); put(h, x, 0, z, r); }
+  return [{ geo: mergeGeometries(p), mat: PLASTIC, name: 'axlat' }];
 }
 
 /* ---------- Chang va tutun ---------- */
