@@ -130,9 +130,11 @@ export class Vehicle {
       const S = Math.sin(p.a), C = Math.cos(p.a), vx = S * this.v + C * this.u, vz = C * this.v - S * this.u, vn = vx * h.nx + vz * h.nz;
       if (vn < 0) {
         const ix = vx - h.nx * vn * 1.12, iz = vz - h.nz * vn * 1.12; this.bump(-vn);
-        this.v = (ix * S + iz * C) * 0.985; this.u = ix * C - iz * S;
+        this.v = ix * S + iz * C; this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), -vn * 0.4); this.u = ix * C - iz * S;
         this.w += (Math.cos(p.a) * h.nx - Math.sin(p.a) * h.nz) * (b.z - 0.9) * -vn * 0.05;   // zarba traktorni burib yuboradi
       }
+      // Panjaraga qiya tegib gaz bosilsa, tumshuq devor bo'ylab o'zi to'g'rilanadi: traktor ishqalanib qolib ketmaydi. To'g'ri urilganda esa to'xtaydi
+      const lat = C * h.nx - S * h.nz, along = S * h.nx + C * h.nz; if (this.gas > 0.3 ? b.z > 0 : this.gas < -0.3 && !b.z) if (Math.abs(lat) > 0.25) p.a += Math.sign(lat) * (b.z ? 1 : -1) * Math.min(1, Math.abs(along) * 4 + 0.15) * 0.8 * dt;
     }
     /* To'qnashuv: arava. Yonidan tegsa buriladi, orqasidan tegsa traktorni to'xtatadi */
     if (rig.body !== this.tool) { this.tool = rig.body; this.ghost = true; } let clear = true;

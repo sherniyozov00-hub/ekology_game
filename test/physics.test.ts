@@ -56,6 +56,10 @@ describe("to'satdan harakat yo'q", () => {
   it("ustida to'siq paydo bo'lsa ham turgan traktor otilib ketmaydi", () => { const { p } = go(wall(2), 0, 0, 3); expect(Math.hypot(p.x, p.z)).toBeLessThan(0.05); });
   it("qiyalikda gazsiz turgan traktor yurib ketmaydi", () => { const { p } = go(world({ kind: 'grass', height: (_x, z) => z * 0.2 }), 0, 0, 5); expect(Math.hypot(p.x, p.z)).toBeLessThan(0.05); });
   it("to'xtagach darrov orqaga ketmaydi, tormoz bosib turilsa keyin yuradi", () => { const v = new Vehicle(), p = { x: 0, z: 0, a: 0 }, e = world({ kind: 'road' }); v.place(p, e); for (let i = 0; i < 180; i++) v.step(p, e, rig, 1, 0, 1 / 60, false); let stop = -1, back = -1; for (let i = 0; i < 300; i++) { v.step(p, e, rig, -1, 0, 1 / 60, false); if (stop < 0 && v.v <= 0) stop = i; if (back < 0 && v.v < -0.02) back = i; } expect(back - stop).toBeGreaterThan(28); });
+  it("panjaraga qiya tegsa, bo'ylab to'g'rilanib ketaveradi; to'g'ri urilsa to'xtaydi", () => {
+    const w = world({ kind: 'dirt', hit: (x, _z, r) => (x + r > 4 ? { nx: -1, nz: 0, depth: x + r - 4 } : null) }), v = new Vehicle(), p = { x: 0, z: 0, a: 0.5 }; v.place(p, w); for (let i = 0; i < 60 * 8; i++) v.step(p, w, rig, 1, 0, 1 / 60, false); expect(Math.abs(p.a)).toBeLessThan(0.12); expect(v.v).toBeGreaterThan(5);
+    const q = { x: 0, z: 0, a: Math.PI / 2 }; v.place(q, w); for (let i = 0; i < 60 * 3; i++) v.step(q, w, rig, 1, 0, 1 / 60, false); expect(Math.abs(q.a - Math.PI / 2)).toBeLessThan(0.05); expect(v.speed).toBeLessThan(0.5);
+  });
   it("vosita ko'tarilganda tezlik asta oshadi", () => { const v = new Vehicle(), p = { x: 0, z: 0, a: 0 }, e = world({ kind: 'grass' }); v.place(p, e); v.cap = 2.5; for (let i = 0; i < 240; i++) v.step(p, e, rig, 1, 0, 1 / 60, true); expect(v.v).toBeLessThan(2.8); v.cap = 99; let top = 0; for (let i = 0; i < 60; i++) { const a = v.v; v.step(p, e, rig, 1, 0, 1 / 60, false); top = Math.max(top, (v.v - a) * 60); } expect(top).toBeLessThan(2.6); expect(v.v).toBeLessThan(5.2); });
 });
 describe('presslar', () => {
