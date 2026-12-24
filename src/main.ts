@@ -7,6 +7,7 @@ import { cellAt, claimLand, fieldAt, grow, flowTime, halfOf, heavy, plowHere, th
 import { garageBox, inGarage, roofed } from './garage';
 import { flowDir, jetsOf } from './irrigation';
 import { desktop } from './pc';
+import { box, turnScreen, xy } from './yon';
 import { Weather } from './weather';
 import { Station, tone, wetTone } from './sensors';
 import { Life } from './life';
@@ -88,6 +89,7 @@ function beep(...n: number[]) {
 const thud = (v: number) => { snd.play('clang', { gain: Math.min(0.9, 0.12 + v * 0.1), rate: 0.95 - Math.min(0.4, v * 0.05) }); snd.play('door', { gain: Math.min(0.9, 0.15 + v * 0.09), rate: 0.6 }); };
 
 async function start() {
+  turnScreen($('#app'));
   // Yuklanish chizig'i: har bosqichdan keyin siljiydi. Videokarta shaderlarni shu orada parallel tayyorlab boradi (warm)
   const bar = (n: number) => { $<HTMLElement>('#load i').style.width = `${n}%`; }, stage = async (n: number, warm = true) => { if (warm) renderer.compile(scene, camera); bar(n); await new Promise(r => setTimeout(r, 16)); };
   // Tugma va uzoqdagi daraxt rasmlari tayyor turadi (src/pics.json). #bake: qaytadan chizib olish uchun
@@ -95,7 +97,7 @@ async function start() {
   const drawn = Promise.all(Object.entries(shots.side).map(async ([k, src]) => { const im = new Image(); im.src = src; try { await im.decode(); sides[k] = im; } catch { /* o'zi chizadi */ } }));
   await loadModels('./models.glb', f => { bar(3 + f * 32); });
   const app = $('#app');
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); sharpen(renderer); renderer.debug.checkShaderErrors = location.hash === '#test';   // o'yinchida tekshiruv shart emas: ochilishni sekinlashtiradi
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); sharpen(renderer); renderer.debug.checkShaderErrors = location.hash.startsWith('#test');   // o'yinchida tekshiruv shart emas: ochilishni sekinlashtiradi
   renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap;
   // Barg chetidagi yarim shaffof nuqtalar sahifa foni bilan aralashib, oqarib ko'rinmasligi uchun qora fon
   renderer.domElement.style.background = '#000'; app.prepend(renderer.domElement);
@@ -235,27 +237,32 @@ async function start() {
   /* ---------- Boshqaruv ---------- */
   const keys = new Set<string>(), press = { gas: false, brake: false }, look = { yaw: 0, pitch: 0, id: -1, x: 0, y: 0, idle: 0 };
   /** Rul burchagi (radian, o'ngga musbat). Barmoq ushlab turganda uni barmoq buradi, qo'yib yuborilsa o'zi to'g'rilanadi */
-  const LOCK = 2.35, rul = { a: 0, id: -1, last: 0, held: 0 };
+  const LOCK = 1.75, rul = { a: 0, id: -1, x: 0, y: 0, mid: false, moved: 0 };
   // Klaviatura va sichqoncha g'ildiragi src/pc.ts da
   addEventListener('blur', () => { keys.clear(); press.gas = press.brake = false; rul.id = -1; });
-  const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), hub = new THREE.Vector3();
+  const hub = new THREE.Vector3();
   /** Rul markazi ekranda: tashqarida chizilgan rul, kabinada traktorning o'z ruli */
   function hubAt(): [number, number, number] {
-    if (!cab) { const q = $('#stick').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.width / 2]; }
+    if (!cab) { const q = box($('#stick')); return [q.left + q.width / 2, q.top + q.height / 2, q.width / 2]; }
     tractor.helm.getWorldPosition(hub).project(camera); const w = app.clientWidth, h = app.clientHeight, far = tractor.helm.getWorldPosition(new THREE.Vector3()).distanceTo(camera.position);
     return [(hub.x + 1) / 2 * w, (1 - hub.y) / 2 * h, 0.25 / far * h / (2 * Math.tan(camera.fov * Math.PI / 360))];
   }
   const grab = (e: PointerEvent) => {
-    wake(); e.preventDefault(); if (rul.id >= 0) return; const [x, y, R] = hubAt(), dx = e.clientX - x, dy = e.clientY - y;
-    if (Math.hypot(dx, dy) < R * 0.36) { horn(); const m = $('#stick .mid'); m.classList.add('on'); setTimeout(() => m.classList.remove('on'), 180); return; }
-    rul.id = e.pointerId; rul.last = Math.atan2(dy, dx); try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* */ }
+    wake(); e.preventDefault(); if (rul.id >= 0) return; const [x, y, R] = hubAt(); [rul.x, rul.y] = xy(e.clientX, e.clientY);
+    rul.id = e.pointerId; rul.moved = 0; rul.mid = Math.hypot(rul.x - x, rul.y - y) < R * 0.42; try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* */ }
   };
-  const spin = (e: PointerEvent) => { if (e.pointerId !== rul.id) return; const [x, y, R] = hubAt(), dx = e.clientX - x, dy = e.clientY - y; if (Math.hypot(dx, dy) < R * 0.2) return; const a = Math.atan2(dy, dx); rul.a = Math.max(-LOCK, Math.min(LOCK, rul.a + wrapA(a - rul.last))); rul.last = a; };
-  for (const z of ['#stick', '#cabzone']) { const o = $(z); o.addEventListener('pointerdown', grab); o.addEventListener('pointermove', spin); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) o.addEventListener(t, e => { if ((e as PointerEvent).pointerId === rul.id) rul.id = -1; }); }
+  /** Chambarak barmoq ortidan aylanadi, o'rtasidan ushlansa chapga-o'ngga surib buriladi. O'rtasi surilmay bosilsa — signal */
+  const spin = (e: PointerEvent) => {
+    if (e.pointerId !== rul.id) return; const [x, y, R0] = hubAt(), R = Math.max(60, R0), [px, py] = xy(e.clientX, e.clientY), dx = px - rul.x, dy = py - rul.y, rx = rul.x - x, ry = rul.y - y, r = Math.max(1, Math.hypot(rx, ry)); rul.x = px; rul.y = py; rul.moved += Math.hypot(dx, dy); if (rul.mid && rul.moved < 7) return;
+    // Barmoq chambarakdan chiqib ketsa ham sezgirlik pasaymaydi: masofa chambarak o'lchamidan oshirilmaydi
+    rul.a = Math.max(-LOCK, Math.min(LOCK, rul.a + (rul.mid ? dx / (R * 0.75) * LOCK : (rx * dy - ry * dx) / (r * Math.max(R * 0.5, Math.min(R * 0.95, r))))));
+  };
+  const loose1 = (e: PointerEvent) => { if (e.pointerId !== rul.id) return; rul.id = -1; if (rul.mid && rul.moved < 7 && e.type === 'pointerup') { horn(); const m = $('#stick .mid'); m.classList.add('on'); setTimeout(() => m.classList.remove('on'), 180); } };
+  for (const z of ['#stick', '#cabzone']) { const o = $(z); o.addEventListener('pointerdown', grab); o.addEventListener('pointermove', spin); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) o.addEventListener(t, e => loose1(e as PointerEvent)); }
   for (const k of ['gas', 'brake'] as const) { const o = $(`#${k}`), set = (on: boolean) => { if (on && !press[k]) navigator.vibrate?.(8); press[k] = on; o.classList.toggle('on', on); }; o.addEventListener('pointerdown', e => { wake(); e.preventDefault(); try { o.setPointerCapture(e.pointerId); } catch { /* */ } set(true); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) o.addEventListener(t, () => set(false)); }
   const cv = renderer.domElement;
-  cv.addEventListener('pointerdown', e => { wake(); $('#rack').hidden = true; look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; if (e.pointerType === 'mouse') try { cv.setPointerCapture(e.pointerId); } catch { /* */ } });
-  addEventListener('pointermove', e => { if (e.pointerId !== look.id) return; look.yaw -= (e.clientX - look.x) * 0.006; look.pitch = Math.max(cab ? -0.7 : -0.25, Math.min(0.9, look.pitch + (e.clientY - look.y) * 0.004)); if (cab) look.yaw = Math.max(-2.9, Math.min(2.9, look.yaw)); look.x = e.clientX; look.y = e.clientY; look.idle = 0; });
+  cv.addEventListener('pointerdown', e => { wake(); $('#rack').hidden = true; look.id = e.pointerId; [look.x, look.y] = xy(e.clientX, e.clientY); if (e.pointerType === 'mouse') try { cv.setPointerCapture(e.pointerId); } catch { /* */ } });
+  addEventListener('pointermove', e => { if (e.pointerId !== look.id) return; const [ex, ey] = xy(e.clientX, e.clientY); look.yaw -= (ex - look.x) * 0.006; look.pitch = Math.max(cab ? -0.7 : -0.25, Math.min(0.9, look.pitch + (ey - look.y) * 0.004)); if (cab) look.yaw = Math.max(-2.9, Math.min(2.9, look.yaw)); look.x = ex; look.y = ey; look.idle = 0; });
   for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, e => { if (e.pointerId === look.id) look.id = -1; });
   document.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -305,7 +312,7 @@ async function start() {
   const proj = new THREE.Vector3();
   function pop(x: number, y: number, z: number, html: string) {
     proj.set(x, groundY(x, z) + y, z).project(camera); if (proj.z > 1) return;
-    const e = document.createElement('div'); e.className = 'pop'; e.innerHTML = html; e.style.left = `${(proj.x + 1) / 2 * innerWidth - 20}px`; e.style.top = `${(1 - proj.y) / 2 * innerHeight}px`; app.append(e); setTimeout(() => e.remove(), 1100);
+    const e = document.createElement('div'); e.className = 'pop'; e.innerHTML = html; e.style.left = `${(proj.x + 1) / 2 * app.clientWidth - 20}px`; e.style.top = `${(1 - proj.y) / 2 * app.clientHeight}px`; app.append(e); setTimeout(() => e.remove(), 1100);
   }
   let need: '' | 'up' | 'down' = '', act: (() => void) | null = null, task: Task | null = null;
   function hud() {
@@ -480,7 +487,7 @@ async function start() {
   }
   $('#map').addEventListener('pointerdown', e => { e.preventDefault(); wake(); $('#atlas').hidden = false; atlas(); });
   $('#at-close').onclick = () => { $('#atlas').hidden = true; }; $('#at-clear').onclick = () => { way = null; atlas(); };
-  ac2.addEventListener('pointerdown', e => { const q = ac2.getBoundingClientRect(), x = (e.clientX - q.left) / q.width * HALF * 2 - HALF, z = (e.clientY - q.top) / q.height * HALF * 2 - HALF; if (Math.hypot(x, z) < VALLEY) { way = { x, z }; beep(520, 700); atlas(); } });
+  ac2.addEventListener('pointerdown', e => { const q = box(ac2), [ex, ey] = xy(e.clientX, e.clientY), x = (ex - q.left) / q.width * HALF * 2 - HALF, z = (ey - q.top) / q.height * HALF * 2 - HALF; if (Math.hypot(x, z) < VALLEY) { way = { x, z }; beep(520, 700); atlas(); } });
 
   /* ---------- Asosiy tsikl ---------- */
   const wheelEl = $<HTMLElement>('#stick svg');
@@ -527,7 +534,7 @@ async function start() {
     if (halted()) return; clock += dt;
     const K = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
     const side = K('KeyD', 'ArrowRight') - K('KeyA', 'ArrowLeft'), busy = fixing > 0, gas = busy ? 0 : (K('KeyW', 'ArrowUp') || press.gas ? 1 : 0) - (K('KeyS', 'ArrowDown') || press.brake ? 1 : 0);
-    if (rul.id < 0) { const to = side * LOCK, sp = side ? 5.5 : 4 + Math.abs(rul.a) * 2; rul.a += Math.max(-sp * dt, Math.min(sp * dt, to - rul.a)); }
+    if (rul.id < 0) { const to = side * LOCK, sp = side ? 4.2 : 3.4 + Math.abs(rul.a) * 2; rul.a += Math.max(-sp * dt, Math.min(sp * dt, to - rul.a)); }
     const turn = rul.a / LOCK; tractor.turned = rul.a; wheelEl.style.transform = `rotate(${(rul.a * 57.3).toFixed(1)}deg)`;
     if (busy) { fixing = Math.max(0, fixing - dt); const t = 3.4 - fixing; tractor.jack = 0.42 * Math.min(1, t / 0.9) * Math.min(1, fixing / 0.7); car.v = 0; }
     else tractor.jack = 0;
@@ -692,7 +699,7 @@ async function start() {
   const load = $('#load'); load.style.opacity = '0'; setTimeout(() => load.remove(), 500);
   const icons = (async () => { for (const [k] of jobs) if (out[k].startsWith('data:image/svg')) { await new Promise(r => setTimeout(r, 24)); await snap(k).catch(() => null); } redye(); })();
   let sum = 0, frames = 0, saved = 0, warm = 0;
-  const test = location.hash === '#test' || bake;
+  const test = location.hash.startsWith('#test') || bake;
   function loop(t: number) {
     requestAnimationFrame(loop);
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016, real = last ? (t - last) / 1000 : 0.016; last = t;

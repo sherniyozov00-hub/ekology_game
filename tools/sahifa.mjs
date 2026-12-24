@@ -9,9 +9,9 @@ put('content="width=device-width,initial-scale=1,user-scalable=no"', 'content="w
 put('</head>', `<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./belgi-180.png"><link rel="icon" href="./belgi-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Toza ferma"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta property="og:title" content="Toza ferma"><meta property="og:description" content="Traktor haydang, yer eking, tabiatni asrang"><meta property="og:image" content="https://sherniyozov00-hub.github.io/ekology_game/belgi-512.png">
-<style>#stick,#pedals,#tools,#rack,#speed{margin-bottom:calc(env(safe-area-inset-bottom)*.6)}
-#uyga{position:absolute;z-index:6;left:max(16px,env(safe-area-inset-left));top:62px;display:none;align-items:center;gap:10px;max-width:min(330px,calc(100vw - 32px));background:#1f1710f2;border:2px solid #ffc42e;border-radius:14px;padding:9px 8px 9px 12px;color:#fff6df;font:600 14px/1.35 Rubik,system-ui,sans-serif}
-@media (max-aspect-ratio:1/1){#uyga{top:auto;bottom:290px}}.shopping #uyga{display:flex}#uyga svg{flex:none;width:28px;height:28px;color:#5db7ff}#uyga b{color:#ffd77a}#uyga button{flex:none;width:40px;height:40px;font-size:24px;color:#d9c9ae}</style>
+<style>#stick,#pedals,#tools,#rack,#speed{margin-bottom:calc(var(--past)*.6)}
+#uyga{position:absolute;z-index:6;left:max(16px,var(--chap));top:62px;display:none;align-items:center;gap:10px;max-width:min(330px,calc(100% - 32px));background:#1f1710f2;border:2px solid #ffc42e;border-radius:14px;padding:9px 8px 9px 12px;color:#fff6df;font:600 14px/1.35 Rubik,system-ui,sans-serif}
+@media (max-aspect-ratio:1/1){:root:not(.yon) #uyga{top:auto;bottom:290px}}.shopping #uyga{display:flex}#uyga svg{flex:none;width:28px;height:28px;color:#5db7ff}#uyga b{color:#ffd77a}#uyga button{flex:none;width:40px;height:40px;font-size:24px;color:#d9c9ae}</style>
 </head>`);
 put('</body>', `<script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});

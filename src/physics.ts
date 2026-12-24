@@ -62,7 +62,7 @@ export class Vehicle {
     this.gas += clamp(gas - this.gas, dt * 4.5);
     // Vosita tuproqda turganda keskin burilib bo'lmaydi: avval ko'tarish kerak
     const lock = 0.78 * (working ? (rig.mount ? 0.62 : 0.8) : 1) * Math.min(1.1, this.agile) / (1 + Math.max(0, Math.abs(this.v) - 2) * 0.11), want = turn * lock;
-    this.steer += clamp(want - this.steer, dt * this.agile * (turn === 0 || Math.sign(want) !== Math.sign(this.steer) ? 2.6 : 1.5));
+    this.steer += clamp(want - this.steer, dt * this.agile * (turn === 0 || Math.sign(want) !== Math.sign(this.steer) ? 3 : 2.3));
 
     this.bite += clamp((working ? 1 : 0) - this.bite, dt * 1.5); const tug = rig.drag * this.bite * (1 + 0.09 * Math.sin(p.x * 1.9 + p.z * 0.7) + 0.07 * Math.sin(p.z * 2.3 - p.x * 0.4));   // tuproq har joyda har xil qattiq
     /* Bo'ylama kuchlar: dvigatel, tormoz, qarshilik, qiyalik */
