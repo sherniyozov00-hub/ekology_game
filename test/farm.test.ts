@@ -1,3 +1,4 @@
+import { cleanCode, redeem } from '../src/promo';
 import { HALTS, LOOP, route } from '../src/bus';
 import { BAY, BAYS, ROAD, fromBay, inBay, onRoad } from '../src/map';
 import { describe, expect, it } from 'vitest';
@@ -211,4 +212,8 @@ describe('maslahat', () => {
     fm.fields[k].s.fill(3); fm.tool = 'plow'; expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'leveler', kind: 'work' });
     fm.fields[k].s.fill(1); fm.tool = 'leveler'; expect(nextTask(fm, STORAGE)).toMatchObject({ tool: 'planter', kind: 'work' });
   });
+});
+describe('promokod', () => {
+  it("yozilishi har xil bo'lsa ham bir xil o'qiladi", () => { for (const s of ['FERMA-AB2C-3DEF', 'ferma ab2c 3def', 'AB2C3DEF', 'ferma–АB2С–3dЕf']) expect(cleanCode(s)).toBe('AB2C3DEF'); });
+  it("noto'g'ri kod tanga bermaydi", async () => { expect((await redeem('')).ok).toBe(false); expect((await redeem('AB2C')).ok).toBe(false); expect((await redeem('22222222')).ok).toBe(false); });
 });

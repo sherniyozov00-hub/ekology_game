@@ -4,6 +4,7 @@ let on = false;
 export function turnScreen(app: HTMLElement) {
   const root = document.documentElement, touch = matchMedia('(pointer: coarse)');
   const fit = () => {
+    if (document.activeElement instanceof HTMLInputElement) return;   // klaviatura ochilganda ekran o'lchami o'zgaradi, o'yin burilib ketmasin
     const w = root.clientWidth, h = window.innerHeight; on = (touch.matches || location.hash.includes('yon')) && w < h && w <= 600; root.classList.toggle('yon', on);
     app.style.cssText = on ? `position:fixed;left:0;top:0;width:${h}px;height:${w}px;transform-origin:0 0;transform:translateX(${w}px) rotate(90deg)` : '';
   };

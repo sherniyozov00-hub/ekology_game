@@ -7,6 +7,7 @@ import { cellAt, claimLand, fieldAt, grow, flowTime, halfOf, heavy, plowHere, th
 import { garageBox, inGarage, roofed } from './garage';
 import { flowDir, jetsOf } from './irrigation';
 import { desktop } from './pc';
+import { redeem } from './promo';
 import { box, turnScreen, xy } from './yon';
 import { Weather } from './weather';
 import { Station, tone, wetTone } from './sensors';
@@ -86,6 +87,8 @@ function beep(...n: number[]) {
   n.forEach((f, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), t = ac!.currentTime + i * 0.08; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g).connect(ac!.destination); o.start(t); o.stop(t + 0.19); });
 }
 
+/** 12500 → 12 500 */
+const money = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u202f');
 const thud = (v: number) => { snd.play('clang', { gain: Math.min(0.9, 0.12 + v * 0.1), rate: 0.95 - Math.min(0.4, v * 0.05) }); snd.play('door', { gain: Math.min(0.9, 0.15 + v * 0.09), rate: 0.6 }); };
 
 async function start() {
@@ -223,7 +226,7 @@ async function start() {
   const pic = out;
   app.insertAdjacentHTML('beforeend', `
     <div class="hud" id="left"><div id="crop" hidden><div class="c-top"><img alt=""><div><b></b><span class="c-st"></span></div><em class="c-y" title="Hosildorlik">${ICON.star}<i></i></em></div><div class="c-bar"><i></i></div><div class="c-g">${[['wet', ICON.drop, 'Namlik'], ['fert', ICON.soil, 'Tuproq'], ['temp', ICON.temp, 'Havo'], ['wind', ICON.wind, 'Shamol']].map(([k, i, n]) => `<div data-g="${k}">${i}<b></b><small>${n}</small></div>`).join('')}</div><div class="c-note" hidden></div><div class="c-do"><button id="pour">${ICON.drop}<span>Sug'orish</span></button><button id="dung" aria-label="O'g'it solish">${ICON.soil}<span></span></button></div></div><div class="pill" id="load3" hidden></div></div>
-    <div class="hud" id="right"><div id="pills"><div class="pill" id="coins">${ICON.coin}<span></span></div><div class="pill" id="eco" aria-label="Tabiat">${ICON.leaf}<div><i></i></div></div><button class="pill" id="water" aria-label="Suv sotib olish">${ICON.drop}<span></span><u>+</u></button></div><div id="mapbox"><canvas id="map" width="256" height="256" aria-label="Karta"></canvas><i id="wx" aria-hidden="true"></i></div><div id="mini"><button class="round" id="mute" aria-label="Tovush"></button><button class="round" id="toshop" aria-label="Do'kon">${ICON.shop}</button></div></div>
+    <div class="hud" id="right"><div id="pills"><button class="pill" id="coins" aria-label="Tanga va promokod">${ICON.coin}<span></span><u>+</u></button><div class="pill" id="eco" aria-label="Tabiat">${ICON.leaf}<div><i></i></div></div><button class="pill" id="water" aria-label="Suv sotib olish">${ICON.drop}<span></span><u>+</u></button></div><div id="mapbox"><canvas id="map" width="256" height="256" aria-label="Karta"></canvas><i id="wx" aria-hidden="true"></i></div><div id="mini"><button class="round" id="mute" aria-label="Tovush"></button><button class="round" id="toshop" aria-label="Do'kon">${ICON.shop}</button></div></div>
     <div class="hud" id="stages" hidden></div><div class="hud" id="job" hidden><img alt=""><div><span></span><i><b></b></i></div><em></em></div>
     <button class="hud" id="hint"><img alt=""><span></span></button>
     <div class="hud" id="stick" role="slider" aria-label="Rul" tabindex="-1">${WHEEL}</div><div class="hud" id="cabzone"></div>
@@ -316,7 +319,7 @@ async function start() {
   }
   let need: '' | 'up' | 'down' = '', act: (() => void) | null = null, task: Task | null = null;
   function hud() {
-    $('#coins span').textContent = `${fm.coins}`; $('#water span').textContent = `${Math.floor(fm.water)}`; $('#water').classList.toggle('low', fm.water < 15); panel(); $('#speed b').textContent = `${Math.round(car.speed * 3.6)}`;
+    $('#coins span').textContent = fm.coins < 1e5 ? money(fm.coins) : `${money(Math.floor(fm.coins / 1000))}k`; $('#water span').textContent = `${Math.floor(fm.water)}`; $('#water').classList.toggle('low', fm.water < 15); panel(); $('#speed b').textContent = `${Math.round(car.speed * 3.6)}`;
     const n = nature(fm); Object.assign($('#eco i').style, { width: `${n * 100}%`, background: n > 0.6 ? '#7ddb4f' : n > 0.35 ? '#ffc42e' : '#ff5a3c' });
     const load = $('#load3'); load.hidden = fm.tool !== 'cart'; load.style.display = load.hidden ? 'none' : ''; load.innerHTML = Array.from({ length: loadMax(fm) }, (_, i) => `<span${fm.cart[i] ? ` style="background:#${CROPS[fm.cart[i]].tint.toString(16).padStart(6, '0')}"` : ''}></span>`).join('');
     { const l = $('#lift'), k = fieldAt(...tractor.toolPos(fm), 2), own = k >= 0 && (fm.fields[k].own || fm.tool === 'plow'), down1 = sunk; l.classList.toggle('off', fm.tool === 'cart'); l.classList.toggle('low', down1); need = fm.tool === 'cart' ? '' : sunk && !own && !turf ? 'up' : !sunk && own && task?.kind === 'work' && task.tool === fm.tool ? 'down' : ''; l.classList.toggle('next', !!need); $('#lift span').textContent = sunk ? 'Yerda' : 'Yuqorida'; }
@@ -394,26 +397,35 @@ async function start() {
   /** Selka ulangan, yer tayyor, lekin urug' yo'q */
   const empty = () => fm.tool === 'planter' && (fm.seeds[sowing()] ?? 0) < 1 && nearK >= 0 && fm.fields[nearK].s.some(v => v === 1);
   const noDori = () => fm.tool === 'sprayer' && fm.dori[fm.kind] < 1;
-  let last = 0, sheet: '' | 'dori' | 'seed' | 'water' | 'end' | 'ask' | 'look' = '', after: (() => void) | null = null; let away = false; const halted = () => sheet !== '' || away;
-  function openSheet(kind: 'dori' | 'seed' | 'water' | 'end' | 'ask' | 'look', title: string, text: string, cards: string, foot: string) { sheet = kind; press.gas = press.brake = false; keys.clear(); rul.id = -1; $('#rack').hidden = true; const e = $('#sheet'); e.className = kind; e.hidden = false; $('#sheet header b').innerHTML = title; $('#sheet p').innerHTML = text; $('#sheet .s-cards').innerHTML = cards; $('#sheet footer').innerHTML = foot; }
+  let last = 0, sheet: '' | 'dori' | 'seed' | 'water' | 'end' | 'ask' | 'look' | 'coin' = '', after: (() => void) | null = null; let away = false; const halted = () => sheet !== '' || away;
+  function openSheet(kind: 'dori' | 'seed' | 'water' | 'end' | 'ask' | 'look' | 'coin', title: string, text: string, cards: string, foot: string) { sheet = kind; press.gas = press.brake = false; keys.clear(); rul.id = -1; $('#rack').hidden = true; const e = $('#sheet'); e.className = kind; e.hidden = false; $('#sheet header b').innerHTML = title; $('#sheet p').innerHTML = text; $('#sheet .s-cards').innerHTML = cards; $('#sheet footer').innerHTML = foot; }
+  /** Tanga oynasi: hozircha promokod, keyin shu yerga reklama ko'rib tanga olish ham qo'shiladi */
+  function coinSheet() {
+    openSheet('coin', 'Promokod', '', '<form class="promo"><input maxlength="24" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="FERMA-0000-0000" aria-label="Promokod"><button type="button">Olish</button></form><div class="p-say" role="status"></div>', `<span>${ICON.coin}<b>${money(fm.coins)}</b></span>`);
+    const f = $<HTMLFormElement>('#sheet form'), inp = f.querySelector('input')!, say = $('#sheet .p-say'); let busy = false;
+    inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { inp.blur(); closeSheet(); } }; inp.onfocus = () => $('#sheet').classList.add('typed'); inp.onblur = () => { scrollTo(0, 0); setTimeout(() => dispatchEvent(new Event('resize')), 350); };
+    const go = f.querySelector('button')!; go.onpointerdown = e => { e.preventDefault(); f.requestSubmit(); }; go.onmousedown = e => e.preventDefault(); go.onclick = e => { if (!e.detail) f.requestSubmit(); };
+    f.onsubmit = e => { e.preventDefault(); if (busy) return; busy = true; wake(); say.className = 'p-say'; say.textContent = 'Tekshirilmoqda...'; void redeem(inp.value).then(r => { busy = false; if (r.ok) { fm.coins += r.coins; inp.value = ''; inp.blur(); $('#sheet').classList.remove('typed'); say.className = 'p-say good'; say.textContent = `+${money(r.coins)} tanga olindi!`; snd.play('coin', { gain: 0.9 }); beep(660, 880, 1100); $('#sheet footer b').textContent = money(fm.coins); shop.fresh(); hud(); save(); } else { say.className = 'p-say bad'; say.textContent = r.why; beep(180, 140); } }); };
+    if (!matchMedia('(pointer: coarse)').matches) inp.focus();
+  }
   function closeSheet() { if (sheet === 'end') return take(); sheet = ''; $('#sheet').hidden = true; hud(); }
   const waterBuy = () => fm.water >= waterMax(fm) - 1 ? `<span>${ICON.drop}Suvingiz: <b>${Math.floor(fm.water)}</b></span><span>Idish to'la</span>` : `<span>${ICON.drop}Suvingiz: <b>${Math.floor(fm.water)}</b></span><button data-do="water" class="${fm.coins < RULES.waterPrice ? 'poor' : ''}">+${RULES.waterPack}${ICON.drop}<i>${ICON.coin}${RULES.waterPrice}</i></button>`;
   let waterK = -1;
   /** Sug'orish turi tanlanadi: tomchilatib yoki oddiy */
   function waterSheet(k: number) {
-    waterK = k; if (k < 0) { openSheet('water', 'Suv sotib olish', "Sug'orish uchun suv kerak. Yomg'ir yog'sa, zaxira o'zi to'ladi.", '', waterBuy()); return; }
+    waterK = k; if (k < 0) { openSheet('water', 'Suv sotib olish', "Sug'orish uchun suv kerak. Yomg'ir yog'sa, zaxira o'zi to'ladi.", '<button class="s-link" data-do="promo">Promokod kiritish</button>', waterBuy()); return; }
     const card = (m: Mode, img: string, n: string, t: string[]) => { const c = waterCost(fm, k, m), off = fm.water < c; return `<button class="s-card${off ? ' off' : ''}" data-mode="${m}"><img src="${img}" alt=""><b>${n}</b>${t.map(q => `<span>${q}</span>`).join('')}<em>${ICON.drop}${c}</em></button>`; };
     openSheet('water', "Qanday sug'oramiz?", '', card('drip', pic['up-drip'], 'Tomchilatib', ['Kam suv ketadi', fm.up.includes('drip') ? "Tez o'sadi" : "Sekinroq o'sadi"]) + card('classic', pic.jet, 'Oddiy', ["Ko'p suv ketadi", "Tez o'sadi"]), waterBuy());
   }
   /** Urug' tanlash va sotib olish */
   function seedSheet() {
     const c0 = sowing(), list: CropId[] = nearK >= 0 && FIELDS[nearK].crop ? [FIELDS[nearK].crop!] : SEEDS, n = (c: CropId) => Math.floor(fm.seeds[c] ?? 0), prev = nearK >= 0 ? fm.fields[nearK].prev : undefined;
-    openSheet('seed', list.length > 1 ? 'Nima ekamiz?' : "Urug' sotib olish", '', list.map(c => `<div class="s-card${c === c0 ? ' on' : ''}${n(c) < 1 ? ' none' : ''}" data-crop="${c}" role="button"><img src="${crops[c] ??= cropPic(c)}" alt=""><b>${CROPS[c].name}</b><span>${n(c) < 1 ? "Urug' yo'q" : `${n(c)} kg bor`}</span>${c === prev && c !== 'beda' ? '<span class="bad">Yer charchaydi</span>' : c === 'beda' ? '<span class="good">Yerni boyitadi</span>' : ''}<button data-buy="${c}" class="${fm.coins < CROPS[c].seed ? 'poor' : ''}">+${RULES.seedPack} kg<i>${ICON.coin}${CROPS[c].seed}</i></button></div>`).join(''), `<span>${ICON.coin}<b>${fm.coins}</b></span><button data-do="close" class="go">Tayyor</button>`);
+    openSheet('seed', list.length > 1 ? 'Nima ekamiz?' : "Urug' sotib olish", '', list.map(c => `<div class="s-card${c === c0 ? ' on' : ''}${n(c) < 1 ? ' none' : ''}" data-crop="${c}" role="button"><img src="${crops[c] ??= cropPic(c)}" alt=""><b>${CROPS[c].name}</b><span>${n(c) < 1 ? "Urug' yo'q" : `${n(c)} kg bor`}</span>${c === prev && c !== 'beda' ? '<span class="bad">Yer charchaydi</span>' : c === 'beda' ? '<span class="good">Yerni boyitadi</span>' : ''}<button data-buy="${c}" class="${fm.coins < CROPS[c].seed ? 'poor' : ''}">+${RULES.seedPack} kg<i>${ICON.coin}${CROPS[c].seed}</i></button></div>`).join(''), `<span>${ICON.coin}<b>${money(fm.coins)}</b></span><button data-do="close" class="go">Tayyor</button>`);
   }
   /** Dori tanlash: tabiiysi tabiatga zarar qilmaydi, kimyoviysi arzon, lekin yer va arilarni kuchsizlantiradi */
   function doriSheet() {
     const card = (d: Dori, n: string, t: string[], good: boolean) => { const c = d === 'bio' ? RULES.bioPrice : RULES.chemPrice, has = Math.floor(fm.dori[d]); return `<div class="s-card${fm.kind === d ? ' on' : ''}" data-dori="${d}" role="button"><span class="big">${ICON[d]}</span><b>${n}</b>${t.map(q => `<span class="${good ? 'good' : 'bad'}">${q}</span>`).join('')}<span>${has < 1 ? "Dori yo'q" : `${has} litr bor`}</span><button data-buydori="${d}" class="${fm.coins < c ? 'poor' : ''}">+${RULES.sprayPack} litr<i>${ICON.coin}${c}</i></button></div>`; };
-    openSheet('dori', 'Qanday dori sepamiz?', '', card('bio', 'Tabiiy dori', ['Sarimsoq va sovun suvi', 'Arilarga zararsiz'], true) + card('chem', 'Kimyoviy dori', ['Yer kuchi kamayadi', 'Tabiat zarar koʻradi'.replace('ʻ', "'")], false), `<span>${ICON.coin}<b>${fm.coins}</b></span><button data-do="close" class="go">Tayyor</button>`);
+    openSheet('dori', 'Qanday dori sepamiz?', '', card('bio', 'Tabiiy dori', ['Sarimsoq va sovun suvi', 'Arilarga zararsiz'], true) + card('chem', 'Kimyoviy dori', ['Yer kuchi kamayadi', 'Tabiat zarar koʻradi'.replace('ʻ', "'")], false), `<span>${ICON.coin}<b>${money(fm.coins)}</b></span><button data-do="close" class="go">Tayyor</button>`);
   }
   /** Kun yakuni: qilingan ish ro'yxati va qo'shimcha tangalar */
   function endDay(then?: () => void): boolean {
@@ -431,9 +443,10 @@ async function start() {
     else if (crop) { const c = crop.dataset.crop as CropId; if (SEEDS.includes(c as FieldCrop)) fm.seed = c as FieldCrop; beep(520, 700); if ((fm.seeds[c] ?? 0) >= 1) closeSheet(); else seedSheet(); }
     else if (mode) { const m = mode.dataset.mode as Mode; if (pour(fm, waterK, m)) { soak(waterK, m); closeSheet(); save(); } else beep(180, 140); }
     else if (hd) { crisp = hd.dataset.hd as typeof crisp; ratio = TOPS[crisp]; stuckAt = 9; resize(); beep(520, 700); closeSheet(); save(); }
-    else if (go) { const a = go.dataset.do; if (a === 'water') { if (buyWater(fm)) { snd.play('coin', { gain: 0.6 }); snd.water(); waterSheet(waterK); hud(); save(); } else beep(180, 140); } else if (a === 'take') take(); else if (a === 'wipe') { wiped = true; try { localStorage.removeItem(KEY); } catch { /* xotira yopiq */ } location.reload(); } else closeSheet(); }
+    else if (go) { const a = go.dataset.do; if (a === 'water') { if (buyWater(fm)) { snd.play('coin', { gain: 0.6 }); snd.water(); waterSheet(waterK); hud(); save(); } else beep(180, 140); } else if (a === 'take') take(); else if (a === 'promo') coinSheet(); else if (a === 'wipe') { wiped = true; try { localStorage.removeItem(KEY); } catch { /* xotira yopiq */ } location.reload(); } else closeSheet(); }
     else if (t.closest('.s-x') || t.id === 'sheet') closeSheet();
   });
+  $('#coins').addEventListener('pointerdown', () => { wake(); beep(440); coinSheet(); });
   $('#water').addEventListener('pointerdown', () => { wake(); beep(440); waterSheet(-1); });
   $('#dung').addEventListener('pointerdown', () => { wake(); if (nearK < 0) return; if (!enrich(fm, nearK)) return beep(180, 140); snd.play('door', { gain: 0.5, rate: 0.7 }); beep(420, 560); const d = FIELDS[nearK]; for (let i = 0; i < 160; i++) bits.throw(d.x + Math.random() * d.w, 1.2 + Math.random() * 1.6, d.z + Math.random() * d.h, Math.random() - 0.5, 0.4, Math.random() - 0.5, Math.random() < 0.5 ? 0x4a3018 : 0x6b4a28, 0.2); hud(); save(); });
   /** Tomizgichlardan tushayotgan tomchilar: yaqindagi bir nechtasi yetadi */
@@ -678,6 +691,7 @@ async function start() {
     snd.listen(camera.position.x, camera.position.z, 0); snd.step(dt, { on: false, rpm: 0, gas: 0, speed: 0, soft: false, cab: false, pitch: 1, wear: 0, dig: 0 }); renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
   }
   /** reach — tashqi kamera uzoqligi, sight1 — kabinada ko'rish kengligi: kompyuterda sichqoncha g'ildiragi bilan o'zgaradi */
+  $('#sh-coins').addEventListener('pointerdown', () => { wake(); beep(440); coinSheet(); });
   desktop({ app, keys, wake, shopping: () => app.classList.contains('shopping'), sheet: () => sheet, closeSheet, shopKey: c => shop.key(c), horn: () => horn(), mute: () => $('#mute').click(), pause: on => { away = on; snd.rest(on); if (on) save(); else last = 0; },
     map: () => { const o = $('#atlas'); o.hidden = !o.hidden; if (!o.hidden) atlas(); }, zoom: k => { if (cab) { sight1 = Math.max(0.5, Math.min(1.2, sight1 * k)); resize(); } else reach = Math.max(0.55, Math.min(2.1, reach * k)); } });
   if (phone) forest.reach = 0.85;

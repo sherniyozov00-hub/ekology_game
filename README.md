@@ -46,6 +46,12 @@ O'yin havolasi kompyuter brauzerida ham ochiladi: tugmalar ustida harflari ko'ri
 
 O'yin havola orqali ochiladi: https://sherniyozov00-hub.github.io/ekology_game/. Safari'da "Ulashish", keyin "Bosh ekranga qo'shish" bosilsa, ilovadek to'liq ekranda va internetsiz ishlaydi. Sahifani yangilash: `npx vite build && node tools/sahifa.mjs`, keyin `build/sahifa` ichidagilar `gh-pages` shoxiga qo'yiladi.
 
+## Promokod
+
+Tanga yonidagi **+** bosiladi (garajda ham, o'yinda ham, suv oynasidan ham kiriladi), kod yoziladi, «Olish» bosiladi. Kod telefonning o'zida tekshiriladi: server ham, internet ham kerak emas. Bitta telefonda har kod bir marta ishlaydi, o'yin yangidan boshlansa ham.
+
+Kodlarning o'zi repozitoriyda yo'q: ular `android/kalit/promokod.txt` da (git'ga tushmaydi), o'yinda esa faqat teskari ochilmaydigan izi turadi (`src/promo.json`). Yangi kodlar: `promokod.txt` ni tahrirlab, `node tools/promokod.mjs`.
+
 ## Tuning
 
 Do'kondagi "Tuning" bo'limi hamma traktorga ishlaydi. 13 xil qism bor: nomer (matni o'zgaradi, oldi, orqasi, yoni va tomiga taqiladi), tonirovka, faralar, tom chirog'i, mayoq, old himoya, tutun quvuri, disklar, naqsh, bayroq, ostki nur, taqinchoq va signal. Olingan qism hamma traktorga taqiladi, "Zavod" tanlansa asl holiga qaytadi. Ro'yxat va narxlar `src/tunes.ts` da, qismlarning o'zi `src/tuning.ts` da.
