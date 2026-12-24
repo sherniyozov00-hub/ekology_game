@@ -38,7 +38,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /* ---------- Traktor ---------- */
 export class Tractor {
   root = new THREE.Group();
-  phys = new Vehicle(); man: THREE.Group; helm = new THREE.Group(); screen: THREE.Mesh; lift = 1; private heads: THREE.Object3D[] = []; folds: { o: THREE.Object3D; k: number }[] = []; private spins: { id: ToolId; o: THREE.Object3D; axis: 'x' | 'y'; k: number }[] = []; private gates: THREE.Object3D[] = []; private gate = 9; private tip = 0; private tilt = 0; private mounds: THREE.Mesh[] = []; private pile = 0;
+  phys = new Vehicle(); man: THREE.Group; helm = new THREE.Group(); screen: THREE.Mesh; private frame = new THREE.Group(); lift = 1; private heads: THREE.Object3D[] = []; folds: { o: THREE.Object3D; k: number }[] = []; private spins: { id: ToolId; o: THREE.Object3D; axis: 'x' | 'y'; k: number }[] = []; private gates: THREE.Object3D[] = []; private gate = 9; private tip = 0; private tilt = 0; private mounds: THREE.Mesh[] = []; private pile = 0;
   private bodies: { root: THREE.Group; wheels: { o: THREE.Object3D; r: number; front: boolean; right: boolean; track?: Track }[] }[] = []; kind = 0;
   /** v — oddiy va katta turi; wing — yo'lda yig'iladigan qanoti */
   tools = {} as Record<ToolId, { pivot: THREE.Group; axle: number; v: [THREE.Group, THREE.Group]; wing?: THREE.Object3D }>;
@@ -48,7 +48,7 @@ export class Tractor {
   constructor(scene: THREE.Scene, goods: GoodsModel) {
     this.man = group(driver()); this.root.add(this.man);
     const column = this.column; column.position.set(0, 2.08, 0.56); column.rotation.x = 0.72 - Math.PI; column.rotation.y = 0; this.helm.add(group(steeringWheel(), false)); column.add(this.helm); this.root.add(column);
-    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.19).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0x223322 })); this.screen.position.set(-0.42, 2.34, 0.483); this.root.add(this.screen);
+    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.19).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0x223322 })); this.screen.position.set(-0.42, 2.34, 0.483); this.root.add(this.screen); { const m = new THREE.MeshLambertMaterial({ color: 0x15181b }), k = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.23, 0.028), m), leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 6), m); k.position.z = 0.017; leg.position.set(0.05, -0.26, 0.12); leg.rotation.x = 0.55; this.frame.add(k, leg); this.screen.add(this.frame); }   // Klass kabinasida xarita ekrani muallaq turmasin
     this.body(0);
     { // Borona va selka butunicha ko'tariladi, pressda faqat old yig'gichi
       const whole = (m: Model) => { const v = new THREE.Group(), wing = new THREE.Group(); wing.add(group(joined(m))); v.add(wing); return { v, wing }; }, press = (W: number, big: boolean) => { const { frame, head, gate } = baler(W, big), v = new THREE.Group(), wing = new THREE.Group(), door = new THREE.Group(); door.position.set(0, ...GATE(big)); door.add(group(joined(gate))); this.gates.push(door); wing.add(group(joined(head))); v.add(group(joined(frame)), wing, door); this.heads.push(wing); return { v, wing }; };
@@ -101,7 +101,7 @@ export class Tractor {
       }
       this.bodies[kind] = b; this.root.add(root);
     }
-    this.kind = kind; this.seat = SEAT[kind] ?? 0; this.man.position.set(0, this.seat, this.seat); this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind], p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip * (this.outfit[kind]?.tune.guard === 3 ? 1.07 : 1);   // old yuk toshlari tishlashni oshiradi
+    this.kind = kind; this.seat = SEAT[kind] ?? 0; this.man.position.set(0, this.seat, this.seat); this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.frame.visible = !!this.seat; this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind], p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip * (this.outfit[kind]?.tune.guard === 3 ? 1.07 : 1);   // old yuk toshlari tishlashni oshiradi
     p.fat = WHEELS[kind].dual ? 0.45 : 0;
   }
   look(kind: number) { return this.bodies[kind].root; }
