@@ -184,3 +184,5 @@ svg { display: block; width: 100%; height: 100%; }
 @media (max-height: 440px) { .day .s-box { padding: 8px 13px 10px; } .day header b { font-size: 20px; } .day .s-x { width: 36px; height: 36px; } .g-box { height: 76px; } .g-box svg { width: 27px; height: 27px; } .d-row { height: 50px; } .d-list { margin-top: 8px; gap: 6px; } .day .s-cards { margin-bottom: 7px; } }
 @media (max-height: 340px) { .g-box { height: 66px; gap: 0; } .g-box svg { width: 23px; height: 23px; } .d-row { height: 46px; } .n-sign { height: 66px; } .n-sign b { font-size: 24px; } .n-form, .n-list { margin-top: 9px; } .promo.n-form input, .promo.n-form button { height: 46px; } .n-list button { height: 40px; } }
 @media (max-width: 700px) { .d-row span { font-size: 13px; } .d-soon span:nth-child(n+5) { display: none; } .sh-top > b { font-size: 21px; } }
+.yon #sheet.name.typed .n-list { display: none; }
+@media (pointer: coarse) and (max-height: 440px) { #sheet.name.typed .n-sign { display: none; } }
