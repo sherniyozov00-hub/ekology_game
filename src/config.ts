@@ -5,25 +5,27 @@ export type FieldCrop = 'bugdoy' | 'beda' | 'paxta' | 'makka' | 'kungaboqar';
 export const SEEDS: FieldCrop[] = ['bugdoy', 'beda', 'paxta', 'makka', 'kungaboqar'];
 export type ToolId = 'plow' | 'harrow' | 'leveler' | 'planter' | 'sprayer' | 'mower' | 'baler' | 'digger' | 'picker' | 'cart';
 
-/** seed — 100 kg urug' narxi (bir katakka 1 kg ketadi); hunger — hosil tuproqdan qancha kuch oladi; feed — hayvonlar yeydi; don — o'rilganda har katakdan necha kg don chiqadi; by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
+/** Haqiqiy vaqt: ekinlar 4–5 soatda pishadi, o'yin yopiq turganda ham o'sadi */
+export const H = 3600;
+/** seed — 100 kg urug' narxi (bir katakka 1 kg ketadi); grow — pishish vaqti, soniya; hunger — hosil tuproqdan qancha kuch oladi; feed — hayvonlar yeydi; don — o'rilganda har katakdan necha kg don chiqadi; by — qaysi vosita yig'adi; per — nechta katakdan bitta press yoki yashik chiqadi; again — yig'ilgach qayta o'sadi */
 export interface CropDef { seed: number; hunger: number; name: string; grow: number; price: number; by: 'baler' | 'digger' | 'picker'; per: number; don?: number; again?: boolean; feed?: boolean; tint: number }
 export const CROPS: Record<CropId, CropDef> = {
-  beda: { seed: 6, hunger: -0.14, name: 'Beda', grow: 40, price: 8, by: 'baler', per: 22, again: true, feed: true, tint: 0x9fd35a },
-  bugdoy: { seed: 8, hunger: 0.13, name: "Bug'doy", grow: 50, price: 12, by: 'baler', per: 22, don: 12, feed: true, tint: 0xffe08a },
-  paxta: { seed: 14, hunger: 0.2, name: 'Paxta', grow: 75, price: 24, by: 'baler', per: 22, tint: 0xf6f4ee },
-  makka: { seed: 10, hunger: 0.16, name: "Makkajo'xori", grow: 60, price: 14, by: 'baler', per: 20, don: 18, feed: true, tint: 0xe9d24a },
-  kungaboqar: { seed: 11, hunger: 0.16, name: 'Kungaboqar', grow: 65, price: 13, by: 'baler', per: 22, don: 22, tint: 0xf5b81e },
-  sabzi: { seed: 8, hunger: 0.1, name: 'Sabzi', grow: 45, price: 10, by: 'digger', per: 10, tint: 0xff8a2a },
-  kartoshka: { seed: 10, hunger: 0.12, name: 'Kartoshka', grow: 55, price: 12, by: 'digger', per: 10, tint: 0xd9b27a },
-  piyoz: { seed: 9, hunger: 0.1, name: 'Piyoz', grow: 50, price: 11, by: 'digger', per: 10, tint: 0xd98a4a },
-  gul: { seed: 12, hunger: 0.06, name: 'Gullar', grow: 45, price: 16, by: 'digger', per: 10, again: true, tint: 0xff6fa0 },
-  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 60, price: 18, by: 'picker', per: 3, again: true, tint: 0xe5342a },
-  pomidor: { seed: 11, hunger: 0.12, name: 'Pomidor', grow: 50, price: 14, by: 'digger', per: 10, tint: 0xe8402f },
-  tarvuz: { seed: 14, hunger: 0.13, name: 'Tarvuz', grow: 70, price: 22, by: 'digger', per: 10, tint: 0x2f7d3a },
-  qovun: { seed: 13, hunger: 0.12, name: 'Qovun', grow: 65, price: 20, by: 'digger', per: 10, tint: 0xf2c53d },
-  karam: { seed: 10, hunger: 0.12, name: 'Karam', grow: 55, price: 12, by: 'digger', per: 10, tint: 0xa9d06a },
-  jun: { seed: 0, hunger: 0, name: 'Jun', grow: 60, price: 26, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
-  nihol: { seed: 6, hunger: 0.06, name: 'Nihollar', grow: 60, price: 0, by: 'digger', per: 7, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
+  beda: { seed: 6, hunger: -0.14, name: 'Beda', grow: 4 * H, price: 8, by: 'baler', per: 22, again: true, feed: true, tint: 0x9fd35a },
+  bugdoy: { seed: 8, hunger: 0.13, name: "Bug'doy", grow: 4.5 * H, price: 12, by: 'baler', per: 22, don: 12, feed: true, tint: 0xffe08a },
+  paxta: { seed: 14, hunger: 0.2, name: 'Paxta', grow: 4.75 * H, price: 24, by: 'baler', per: 22, tint: 0xf6f4ee },
+  makka: { seed: 10, hunger: 0.16, name: "Makkajo'xori", grow: 4.75 * H, price: 14, by: 'baler', per: 20, don: 18, feed: true, tint: 0xe9d24a },
+  kungaboqar: { seed: 11, hunger: 0.16, name: 'Kungaboqar', grow: 4.75 * H, price: 13, by: 'baler', per: 22, don: 22, tint: 0xf5b81e },
+  sabzi: { seed: 8, hunger: 0.1, name: 'Sabzi', grow: 4 * H, price: 10, by: 'digger', per: 10, tint: 0xff8a2a },
+  kartoshka: { seed: 10, hunger: 0.12, name: 'Kartoshka', grow: 4.5 * H, price: 12, by: 'digger', per: 10, tint: 0xd9b27a },
+  piyoz: { seed: 9, hunger: 0.1, name: 'Piyoz', grow: 4.25 * H, price: 11, by: 'digger', per: 10, tint: 0xd98a4a },
+  gul: { seed: 12, hunger: 0.06, name: 'Gullar', grow: 4 * H, price: 16, by: 'digger', per: 10, again: true, tint: 0xff6fa0 },
+  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 4.75 * H, price: 18, by: 'picker', per: 3, again: true, tint: 0xe5342a },
+  pomidor: { seed: 11, hunger: 0.12, name: 'Pomidor', grow: 4.5 * H, price: 14, by: 'digger', per: 10, tint: 0xe8402f },
+  tarvuz: { seed: 14, hunger: 0.13, name: 'Tarvuz', grow: 4.75 * H, price: 22, by: 'digger', per: 10, tint: 0x2f7d3a },
+  qovun: { seed: 13, hunger: 0.12, name: 'Qovun', grow: 4.75 * H, price: 20, by: 'digger', per: 10, tint: 0xf2c53d },
+  karam: { seed: 10, hunger: 0.12, name: 'Karam', grow: 4.5 * H, price: 12, by: 'digger', per: 10, tint: 0xa9d06a },
+  jun: { seed: 0, hunger: 0, name: 'Jun', grow: 4 * H, price: 26, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
+  nihol: { seed: 6, hunger: 0.06, name: 'Nihollar', grow: 4 * H, price: 0, by: 'digger', per: 7, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
 };
 /** half — yarim eni (m), speed — ish paytidagi eng katta tezlik (m/s) */
 export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; speed: number }> = {
@@ -85,20 +87,23 @@ export const VALLEY = 400;          // tog'lar shu radiusdan boshlanadi
 export const RULES = {
   coins: 20,
   // Suv: zaxira tugaydi va sotib olinadi. Oddiy sug'orish tez, tomchilatish kam suv oladi, lekin sekinroq
-  water: 100, pumpWater: 300, pumpEvery: 2, waterPack: 50, waterPrice: 10, waterYard: 15, waterField: 30, dripShare: 0.4, dripTime: 110, dripSlow: 0.7, dryIn: 110, soak: 0.65,
+  water: 100, pumpWater: 300, pumpEvery: 12, waterPack: 50, waterPrice: 10, waterYard: 15, waterField: 30, dripShare: 0.4, dripTime: 6 * H, dripSlow: 0.92, dryIn: 7.5 * H, full: 0.86,   // full — oddiy sug'orishdan keyingi namlik: bitta sug'orish butun mavsumga yetadi
+ 
   seeds: { bugdoy: 300 } as Partial<Record<CropId, number>>, seedPack: 100,
-  fert: 0.72, sameCrop: 0.07, manure: 0.35, manurePrice: 12, dungTime: 60, dungMax: 5,   // tuproq kuchi 0…1: hosil oladi, beda va go'ng qaytaradi
+  fert: 0.72, sameCrop: 0.07, manure: 0.35, manurePrice: 12, dungTime: 1 * H, dungMax: 5,   // tuproq kuchi 0…1: hosil oladi, beda va go'ng qaytaradi
   // Zararkunanda: o'sayotgan ekinga tushadi, tarqaladi, o'sishni sekinlashtiradi. Dori — litr, bir katakka 1 litr
-  bugAt: [0.18, 0.42], bugYard: 0.4, bugSpread: 0.2, bugHarm: 0.65, sprayPack: 300, bioPrice: 9, chemPrice: 4, chemNature: 0.05, chemFert: 0.1, donPrice: 60,   // donPrice: necha kg don 1 tanga
+  bugAt: [0.18, 0.42], bugYard: 0.4, bugSpread: 0.2 / 260, bugGrow: 0.22 / 260, bugHarm: 0.65, sprayPack: 300, bioPrice: 9, chemPrice: 4, chemNature: 0.05, chemFert: 0.1, donPrice: 60,   // donPrice: necha kg don 1 tanga
   cartLoad: 8, pickRadius: 6,
-  feedBale: 0.25, feedTime: 240, woolTime: 70, woolMax: 6,   // bitta o'ram ozuqaning choragi; to'la oxur 4 daqiqaga yetadi
+  feedBale: 0.25, feedTime: 10 * H, woolTime: 2 * H, woolMax: 6,   // bitta o'ram ozuqaning choragi; to'la oxur 10 soatga yetadi
   storage: 72, marketBonus: 1.5,
-  treeCost: 10, treeGrow: 45,
+  treeCost: 10, treeGrow: 4 * H, rest: 0.1 / H, chemGone: 0.4 / (12 * H),
   litterStart: 9, litterMax: 12, litterCoins: 3, litterRadius: 4.5, litterEvery: 30,
   wearPerMeter: 1 / 9000, wearPerHit: 0.012, fixCost: 10,
 };
 /** Do'kondagi traktorlar: kuch, tezlik, burilish va tishlashish — birinchisiga nisbatan */
 export interface TractorDef { name: string; price: number; about: string; power: number; top: number; turn: number; grip: number; paint: number }
+/** Kombayn alohida sotib olinadi (UPS.comb) va o'rgich o'rnida yuradi, shuning uchun traktorlar ro'yxatida yo'q */
+export const COMBINE = 10, HARVESTER: TractorDef = { name: 'Xirmon', price: 0, about: '', power: 2.6, top: 0.95, turn: 1, grip: 1.45, paint: 0 };
 export const TRACTORS: TractorDef[] = [
   { name: 'Karvon', price: 0, about: 'Ishonchli, har ishga yaraydi', power: 1, top: 1, turn: 1, grip: 1, paint: 0 },
   { name: 'Chaqmoq', price: 300, about: 'Yengil va juda tez', power: 1.2, top: 1.35, turn: 1.15, grip: 1.05, paint: 3 },
@@ -126,12 +131,20 @@ export const BIGGER: Record<ToolId, { name: string; price: number; half: number;
 };
 export const BIG_CART = 14;
 /** Ferma uchun qurilmalar: bir marta sotib olinadi */
-export type UpId = 'pump' | 'drip' | 'auto' | 'solar';
-export const UPS: Record<UpId, { name: string; price: number; about: string }> = {
+/** earn — soatiga necha tanga keltiradi */
+export type UpId = 'pump' | 'drip' | 'auto' | 'solar' | 'bees' | 'silo' | 'comb' | 'wind' | 'biogas' | 'sexh';
+export const UPS: Record<UpId, { name: string; price: number; about: string; earn?: number; /** kartadagi qisqa nomi */ card?: string }> = {
   pump: { name: 'Nasos', price: 250, about: "Suv zaxirasi 300 ga chiqadi va o'zi asta to'lib turadi" },
   drip: { name: 'Aqlli tomchilatish', price: 350, about: "Tomchilatib sug'orilganda ham ekin tez o'sadi" },
   auto: { name: "Avto sug'orish", price: 500, about: "Tomorqani o'zi sug'orib turadi" },
-  solar: { name: 'Quyosh paneli', price: 600, about: 'Toza energiya: har 20 soniyada 1 tanga' },
+  solar: { name: 'Quyosh paneli', price: 600, about: 'Toza energiya: soatiga 8 tanga', earn: 8 },
+  // Katta maqsadlar: xaritada ko'rinadi
+  bees: { name: 'Asalarichilik', price: 5000, about: "Arilar gulni changlatadi: hosil 10% ko'p, soatiga 12 tanga asal", earn: 12 },
+  silo: { name: "Don ombori", price: 9000, about: 'Don ikki barobar qimmatga sotiladi' },
+  comb: { name: 'Xirmon kombayni', card: 'Kombayn', price: 12000, about: "O'zi o'radi, o'zi press qiladi. O'rgich tanlansa, shunga o'tirasiz" },
+  wind: { name: 'Shamol turbinasi', card: 'Turbina', price: 15000, about: 'Shamoldan tok: soatiga 45 tanga', earn: 45 },
+  biogas: { name: 'Biogaz stansiyasi', card: 'Biogaz', price: 25000, about: "Go'ng va poya isrof bo'lmaydi: yer kuchini o'zi tiklaydi, soatiga 40 tanga", earn: 40 },
+  sexh: { name: 'Qayta ishlash sexi', card: 'Sex', price: 45000, about: "Sabzavot va meva 1,5 barobar qimmatga sotiladi" },
 };
 /** Kalit naborlari: eng kattasi ishlatiladi. fix — ta'mir narxi, wear — eskirish tezligi */
 export const KITS = [

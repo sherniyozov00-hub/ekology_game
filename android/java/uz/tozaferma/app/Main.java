@@ -1,9 +1,12 @@
 package uz.tozaferma.app;
 
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -13,6 +16,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -37,7 +41,30 @@ public class Main extends Activity {
   private int left, right;
   /** Ashula tanlash oynasi javobini kutayotgan sahifa */
   private ValueCallback<Uri[]> picked;
-  private static final int SONG = 71;
+  private static final int SONG = 71, RUXSAT = 72;
+  private static final String XABAR = "android.permission.POST_NOTIFICATIONS";
+  /** O'yin hozir ekranda turibdimi: shunda telefonga xabar chiqarilmaydi */
+  static boolean ochiq;
+
+  /** Sahifa bilan ko'prik (src/remind.ts): eslatmalar ro'yxati va ruxsat so'rash */
+  private final class Kopr {
+    @JavascriptInterface public void plan(String json) { Eslatma.plan(getApplicationContext(), json); }
+    @JavascriptInterface public boolean allowed() { return Eslatma.allowed(Main.this); }
+    @JavascriptInterface public void ask() { runOnUiThread(new Runnable() { @Override public void run() { ruxsat(); } }); }
+  }
+
+  /** Android 13 dan boshlab xabar uchun ruxsat so'raladi. Undan oldin yoki rad etilgan bo'lsa, telefon sozlamasidagi joyi ochiladi */
+  private void ruxsat() {
+    Eslatma.channel(this);
+    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(XABAR) != PackageManager.PERMISSION_GRANTED) {
+      boolean asked = getPreferences(0).getBoolean("sorandi", false);
+      if (!asked || shouldShowRequestPermissionRationale(XABAR)) { getPreferences(0).edit().putBoolean("sorandi", true).apply(); requestPermissions(new String[] { XABAR }, RUXSAT); return; }
+    }
+    if (!Eslatma.allowed(this)) try { startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", getPackageName()).putExtra("app_package", getPackageName()).putExtra("app_uid", getApplicationInfo().uid)); } catch (ActivityNotFoundException e) { /* bunday sozlama yo'q */ }
+  }
+  @Override public void onRequestPermissionsResult(int code, String[] what, int[] ok) { super.onRequestPermissionsResult(code, what, ok); if (code == RUXSAT) javob(); }
+  /** Ruxsat o'zgargan bo'lishi mumkin: sahifa eslatmalarni qayta tuzadi */
+  private void javob() { web.evaluateJavascript("window.eslatmaJavob&&eslatmaJavob()", null); }
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
@@ -98,6 +125,7 @@ public class Main extends Activity {
     web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
       @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) { read(in); edges(); return in; }
     });
+    web.addJavascriptInterface(new Kopr(), "Eslatma");   // sahifa faqat ilova ichidan ochiladi, begona sahifa bu ko'prikni ko'rmaydi
     setContentView(web);
     web.loadUrl(HOME);
     web.requestFocus();
@@ -153,8 +181,8 @@ public class Main extends Activity {
   }
 
   @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) immersive(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); immersive(); }
-  @Override protected void onPause() { web.onPause(); super.onPause(); }
+  @Override protected void onResume() { super.onResume(); ochiq = true; web.onResume(); immersive(); javob(); ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll(); }
+  @Override protected void onPause() { ochiq = false; web.evaluateJavascript("window.eslat&&eslat()", null); web.onPause(); super.onPause(); }
   @Override protected void onDestroy() { ((ViewGroup) web.getParent()).removeView(web); web.destroy(); super.onDestroy(); }
 
   /** Orqaga: avval o'yindagi ochiq oyna yopiladi, bo'lmasa ikki marta bosilganda chiqiladi */

@@ -11,6 +11,24 @@ npm test         # ferma qoidalari testlari
 npm run build    # dist papkasi: index.html va models.glb
 ```
 
+## Vaqt: ekinlar 4–5 soatda pishadi
+
+O'sish haqiqiy soat bo'yicha yuradi va o'yin yopiq turganda ham davom etadi (ko'pi bilan 72 soat). Birinchi dalani ekib, keyingisiga o'tiladi. Qolgan vaqt dala panelida, kartada va "Bugun" oynasida ko'rinadi. Muddatlar `CROPS` dagi `grow` da, yopiq turgan vaqt hisobi `src/farm.ts` dagi `away` da. Yo'g'ida yangi zararkunanda tushmaydi, lekin bor bo'lsa tarqaladi.
+
+Yangi o'yinchi kutib qolmaydi: hovlida beshta tayyor o'ram turadi, arava ulangan, tomorqadagi ekinlar pishgan bo'ladi.
+
+## Bugun: sovg'a va topshiriqlar
+
+`src/daily.ts`. 7 kunlik sovg'a, har kuni uchta topshiriq, hafta maqsadi. Bir kun qoldirilsa, sovg'a qatori uzilmaydi. Oyna yangi kunda garajda o'zi ochiladi, keyin ☰ menyusidagi "Bugun" dan kiriladi, olinmagan mukofot bo'lsa qizil nuqta chiqadi.
+
+## Telefonga eslatma
+
+`src/remind.ts` va `android/java/.../Eslatma.java`. Faqat Android ilovada: hosil pishganda, ekin suv so'raganda, ertangi sovg'a haqida va uch kun kirilmasa. Beshtadan oshmaydi, 22:00 dan 8:00 gacha kelmaydi. Xabarni telefonning o'zi chiqaradi, internet va server kerak emas. iPhone sahifasida yopiq turganda xabar kelmaydi: u yerda buning uchun server kerak.
+
+## Xo'jalik nomi
+
+Birinchi ochilishda so'raladi, garajda nom bosilsa o'zgaradi. Nom garajda, hovli darvozasidagi peshtoqda (`src/gate.ts`), telefon xabarida va reytingda chiqadi.
+
 ## Boshqaruv
 
 | Amal | Telefon | Kompyuter |
@@ -20,7 +38,7 @@ npm run build    # dist papkasi: index.html va models.glb
 | Vositani tushirish va ko'tarish | tormoz yonidagi qizil richag | F |
 | Signal | rul o'rtasi | H |
 | Kabina yoki tashqi ko'rinish | xarita yonidagi rul tugmasi | C |
-| Menyu: garaj, karta, ashula, reyting, orqa oyna, ovoz | ☰ tugmasi | Esc yopadi |
+| Menyu: bugun, garaj, karta, ashula, reyting, orqa oyna, ovoz | ☰ tugmasi | Esc yopadi |
 | Orqa ko'rinish oynasi | menyudagi "Orqa oyna" (kabinada doim ishlaydi, orqaga yurganda o'zi ochiladi) | B |
 | Kamera | ekranni surish | sichqoncha bilan surish, g'ildirakda yaqinlashtirish |
 | Vosita almashtirish | vosita tugmasi yoki yuqoridagi maslahatni bosish | 1–9 va 0, ro'yxati Q, maslahat Enter |
@@ -37,7 +55,18 @@ npm run build    # dist papkasi: index.html va models.glb
 
 O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida ☰ menyusidagi "Garaj" do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
 
-"Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300, o'zi sekin to'ladi), aqlli tomchilatish (ekin sekinlashmaydi), avto sug'orish va quyosh paneli.
+"Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300, o'zi sekin to'ladi), aqlli tomchilatish (ekin sekinlashmaydi), avto sug'orish va quyosh paneli. Katta maqsadlar ham shu yerda (`src/builds.ts`), tanlansa kamera xaritadagi joyini ko'rsatadi:
+
+| Nomi | Narxi | Foydasi |
+|---|---|---|
+| Asalarichilik | 5 000 | hosil 10% ko'p, soatiga 12 tanga |
+| Don ombori | 9 000 | don ikki barobar qimmatga sotiladi |
+| Xirmon kombayni | 12 000 | o'zi o'radi, o'zi press qiladi |
+| Shamol turbinasi | 15 000 | soatiga 45 tanga |
+| Biogaz stansiyasi | 25 000 | tuproq kuchi o'zi tiklanadi, soatiga 40 tanga |
+| Qayta ishlash sexi | 45 000 | sabzavot va meva 1,5 barobar qimmatga sotiladi |
+
+Kombayn olinsa, o'rgich tanlanganda o'yinchi kombaynga o'tiradi, boshqa vositada esa o'z traktori qoladi (`rides`, `src/farm.ts`).
 
 ## Kompyuterda
 
@@ -126,7 +155,7 @@ Vosita dalaga kirganda, unga ish bo'lsa, o'zi tushadi va daladan chiqqanda o'zi 
 ## Urug' va suv
 
 - O'yin boshida 300 kg bug'doy urug'i va 100 birlik suv bepul beriladi. Katta dalaga 300 kg atrofida urug' ketadi. Urug' 100 kg lik qopda sotiladi, narxi `CROPS` dagi `seed`.
-- **Oddiy sug'orish:** katta dalaga 30 suv. Suv bir chetdan narigi chetga 9–13 soniyada yetadi, yer shu iz bo'ylab qorayadi. **Tomchilatish:** 12 suv, 110 soniya davom etadi, ekin sekinroq o'sadi.
+- **Oddiy sug'orish:** katta dalaga 30 suv. Suv bir chetdan narigi chetga 9–13 soniyada yetadi, yer shu iz bo'ylab qorayadi. **Tomchilatish:** 12 suv, 6 soat davom etadi, ekin sal sekinroq o'sadi.
 - Suv tugasa, 50 birligi 10 tangaga olinadi. Yomg'ir ham zaxiraga ozroq qo'shadi.
 
 ## Tasvir sifati
@@ -187,6 +216,10 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/soil.ts` | Tuproq: har bir vositaning izi, rang va balandlik kartasi |
 | `src/streets.ts` | Ko'chalar: asfalt, chorraha, yo'lak, belgilar, chiroqlar |
 | `src/shop.ts` | Garajdagi tanlov va xarid |
+| `src/daily.ts` | Kunlik sovg'a, topshiriqlar, hafta maqsadi |
+| `src/remind.ts` | Telefonga eslatma ro'yxati |
+| `src/builds.ts` | Xaritadagi katta binolar |
+| `src/gate.ts` | Xo'jalik nomi yozilgan darvoza |
 | `src/farmyard.ts` | Qo'yxona, otxona, hayvonlar, pichan g'aramlari |
 | `src/sound.ts` | Ovozlar: dvigatel aralashmasi, masofa va yo'nalish |
 | `src/trees.ts` | Terak, chinor, majnuntol, o'rik, archa, buta va o't: kod bilan o'stiriladi |
@@ -210,6 +243,7 @@ Oldingi versiyalar: `ferma-2d` va `ecostan-v1` branchlarida.
 `./tools/apk.sh 1.0` buyrug'i o'yinni yig'ib, `build/Toza-ferma-1.0.apk` faylini chiqaradi. Gradle ham, internet ham kerak emas, faqat Ubuntu paketlari: `aapt apksigner zipalign dalvik-exchange libandroid-23-java` va JDK.
 
 - `android/java/.../Main.java`: o'yinni to'liq ekranli WebView ichida ochadi, fayllar APK ichidan o'qiladi. Yotiq holat, ekran o'chmaydi, kamera o'yig'idan tugmalar chetda turadi, "orqaga" ikki marta bosilganda chiqadi.
+- `android/java/.../Eslatma.java`: eslatmalarni vaqtida chiqaradi, telefon o'chib yonsa qayta qo'yadi. Android 13 dan boshlab ruxsat o'yin ichida so'raladi.
 - Android 7 va undan yangi telefonlar uchun. Google Play'dagi "Android System WebView" yangi bo'lishi kerak.
 - Imzo kaliti `android/kalit/` da turadi va GitHub'ga qo'yilmaydi. Yangi versiya eskisining ustiga o'rnatilishi uchun har doim shu kalit kerak.
 

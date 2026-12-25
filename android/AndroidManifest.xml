@@ -6,6 +6,9 @@
   <!-- O'yin internetsiz ishlaydi: fayllar ilovaning ichida, Main hech narsani tarmoqdan so'ramaydi. Ruxsat WebView https manzilni ochishi uchun. -->
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- Hosil pishganda xabar berish: ruxsat o'yin ichida so'raladi. Telefon o'chib yonsa, eslatmalar qayta qo'yiladi -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Oyin" android:allowBackup="true" android:hardwareAccelerated="true" android:largeHeap="true" android:isGame="true">
     <activity android:name=".Main" android:exported="true" android:screenOrientation="sensorLandscape" android:launchMode="singleTask"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection">
@@ -14,5 +17,11 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <receiver android:name=".Eslatma" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

@@ -9,7 +9,7 @@ import { PARTS, type Tune } from './tunes';
 
 interface Room { x0: number; x1: number; top: number; fz: number; fzt: number; bz: number; open?: boolean }
 const STD: Room = { x0: 0.74, x1: 0.66, top: 2.82, fz: 1.08, fzt: 0.84, bz: -0.53 };
-const ROOMS: Room[] = [STD, STD, STD, STD, { x0: 0.62, x1: 0.6, top: 3.34, fz: 0.93, fzt: 0.93, bz: -0.86 }, { ...STD, x1: 0.68, fzt: 0.97, top: 2.8 }, { ...STD, x0: 0.7, x1: 0.68, fzt: 0.95, top: 2.86, open: true }, { ...STD, x0: 0.77, x1: 0.69, top: 2.85, fzt: 0.88 }, { ...STD, x0: 0.76, x1: 0.72, top: 2.86, fzt: 0.96 }, { ...STD, x0: 0.75, x1: 0.73, top: 2.85, fzt: 1.02 }];
+const ROOMS: Room[] = [STD, STD, STD, STD, { x0: 0.62, x1: 0.6, top: 3.34, fz: 0.93, fzt: 0.93, bz: -0.86 }, { ...STD, x1: 0.68, fzt: 0.97, top: 2.8 }, { ...STD, x0: 0.7, x1: 0.68, fzt: 0.95, top: 2.86, open: true }, { ...STD, x0: 0.77, x1: 0.69, top: 2.85, fzt: 0.88 }, { ...STD, x0: 0.76, x1: 0.72, top: 2.86, fzt: 0.96 }, { ...STD, x0: 0.75, x1: 0.73, top: 2.85, fzt: 1.02 }, STD];
 const FACE = Math.PI / 2, G1 = 0x69737a, G2 = 0x474f55, G3 = 0x2a3035, SOFT = 0xc3c6bf, STEEL = 0xa3adb3, BLACK = 0x1a1e21;
 const cloth = new THREE.MeshLambertMaterial({ vertexColors: true });
 const bare = (g: THREE.BufferGeometry) => { g.deleteAttribute('uv'); return g; };
@@ -95,7 +95,7 @@ export class Salon {
       put(seat, plane(0.4, 0.4, 0, 1.8325 + fat + up, z - 0.01, -FACE - 0.066, 0, 1)); { const g = plane(own ? 0.46 : 0.38, own ? 0.44 : 0.42, 0, 0, 0, 0, 0, 1); if (own) g.translate(0, 2.07, back + 0.004); else g.rotateX(-0.2).translate(0, 2.055, z - 0.125 + fat); put(seat, g); } }
     // Yon qoplamalar va eshik tutqichlari
     // G'ildirak ustidagi qoplama kabina ichiga kirib turadi, haqiqiysidagidek
-    const q = WHEELS[kind].rear, low = kind === KLASS || !!WHEELS[kind].crawler, xi = low ? R.x0 - 0.06 : Math.min(R.x0 - 0.05, q.x - q.W / 2 - 0.05);
+    const q = WHEELS[kind].rear, low = kind === KLASS || !!WHEELS[kind].crawler || !!WHEELS[kind].tail, xi = low ? R.x0 - 0.06 : Math.min(R.x0 - 0.05, q.x - q.W / 2 - 0.05);
     if (!R.open) { for (const s of [-1, 1]) { const rr = q.R + 0.075, arch: [number, number][] = [[Math.min(0.74, R.fz - 0.34), 1.44]]; if (low) arch.push([R.fz - 0.34, 1.66], [R.fz - 0.5, 1.74], [R.bz + 0.03, 1.74]); else for (let i = 0; i <= 14; i++) { const z = 0.74 - i / 14 * (0.74 - R.bz - 0.03); arch.push([z, q.R + Math.sqrt(rr * rr - z * z)]); } arch.push([R.bz + 0.03, 1.44]); C.push(pad(arch, R.x0 - xi + 0.02, G1, 0.02, s * (R.x0 + xi) / 2)); put(dash, plane(0.92, 0.13, s * (xi - 0.0125), 1.62, 0.06, 0, -s * FACE, 1)); C.push(box(0.006, 0.01, 0.92, STEEL, s * (xi - 0.012), 1.69, 0.06), box(0.006, 0.01, 0.92, STEEL, s * (xi - 0.012), 1.55, 0.06)); }
       // Tom ichi: yorug' mato, chiroq, tugmalar, soyabon
       const t = R.top - 0.012, z0 = R.bz, z1 = R.fzt, liner = box(R.x1 * 2, 0.02, z1 - z0, SOFT, 0, t, (z0 + z1) / 2); { const n = liner.geo.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.8, -0.6); }   // yer rangi shiftga urilmasin

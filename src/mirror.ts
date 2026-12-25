@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { solid } from './models';
-import { KLASS, gear } from './tractorModel';
+import { SEAT, WHEELS, gear } from './tractorModel';
 import { SPOTS } from './tuning';
 
 const W = 512, H = 160, RATE = 1 / 15;
@@ -25,7 +25,7 @@ export class Mirror {
     for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateY(Math.PI), mat(s > 0 ? [0.62, 0, 1, 1] : [0, 0, 0.38, 1], 0.22, 0.38, 0.008)); o.userData.s = s; this.sides.push(o); root.add(o); }
     this.outer = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat([0, 0, 1, 1], 200, 62, 5, true)); this.outer.renderOrder = 999; this.outer.frustumCulled = false; eye.add(this.outer); this.show(false, false);
   }
-  private fit(kind: number) { if (kind === this.kind) return; this.kind = kind; const S = SPOTS[kind], k = kind === KLASS; this.inner.position.set(0, k ? 3.1 : 2.67, k ? 1.24 : 0.8); for (const o of this.sides) { const [x, y, z, w, h] = S.side; o.position.set(o.userData.s * x, y, z); o.scale.set(w, h, 1); ((o.material as THREE.ShaderMaterial).uniforms.size.value as THREE.Vector2).set(w, h); } this.cam.userData.y = k ? 3.7 : 2.75; }
+  private fit(kind: number) { if (kind === this.kind) return; this.kind = kind; const S = SPOTS[kind], up = SEAT[kind] ?? 0, tail = WHEELS[kind].tail; this.inner.position.set(0, 2.67 + up, 0.8 + up); for (const o of this.sides) { const [x, y, z, w, h] = S.side; o.position.set(o.userData.s * x, y, z); o.scale.set(w, h, 1); ((o.material as THREE.ShaderMaterial).uniforms.size.value as THREE.Vector2).set(w, h); } this.cam.userData.y = tail ? 2.9 : up ? 3.7 : 2.75; this.cam.userData.z = tail ? -5.4 : -0.75; }
   private show(cab: boolean, out: boolean) { this.on = cab || out; this.inner.visible = cab; for (const o of this.sides) o.visible = this.on && this.fresh; this.outer.visible = out && this.fresh; if (!this.on) this.fresh = false; }
   /** Asosiy kadrdan oldin chaqiriladi. Soniyasiga 15 marta yangilanadi, boshqa kadrlarda eski rasm turadi */
   step(dt: number, r: THREE.WebGLRenderer, scene: THREE.Scene, kind: number, cab: boolean, out: boolean, frame: (c: THREE.Camera) => void, hide: THREE.Object3D[], w: number, h: number, top: number) {
@@ -33,7 +33,7 @@ export class Mirror {
     if (this.outer.visible) { const d = 1.2, u = 2 * d * Math.tan(this.eye.fov * Math.PI / 360) / h, mw = Math.min(210, w * 0.42), mh = mw * H / W; this.outer.position.set(0, (h / 2 - top - mh / 2) * u, -d); this.outer.scale.set(mw * u, mh * u, 1); (this.all[3].uniforms.size.value as THREE.Vector2).set(mw, mh); }
     if ((this.wait -= dt) > 0) return; this.wait = RATE;
     const q = r.getPixelRatio(), bw = Math.min(W, Math.floor(w * q)), bh = Math.round(bw * H / W); if (bw !== this.w || bh !== this.h) { this.w = bw; this.h = bh; this.map.dispose(); this.map = new THREE.FramebufferTexture(bw, bh); this.map.minFilter = this.map.magFilter = THREE.LinearFilter; for (const m of this.all) m.uniforms.map.value = this.map; }
-    const c = this.cam; c.far = this.eye.far; c.position.set(0, c.userData.y as number, -0.75).applyMatrix4(this.root.matrixWorld); c.quaternion.copy(this.root.quaternion).multiply(TILT); c.updateProjectionMatrix(); frame(c);
+    const c = this.cam; c.far = this.eye.far; c.position.set(0, c.userData.y as number, c.userData.z as number).applyMatrix4(this.root.matrixWorld); c.quaternion.copy(this.root.quaternion).multiply(TILT); c.updateProjectionMatrix(); frame(c);
     const was = hide.map(o => o.visible), own = [this.inner, ...this.sides, this.outer], seen = own.map(o => o.visible); hide.forEach(o => { o.visible = false; }); own.forEach(o => { o.visible = false; });
     const shade = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; r.setViewport(0, 0, bw / q, bh / q); r.setScissor(0, 0, bw / q, bh / q); r.setScissorTest(true); r.render(scene, c); this.calls = r.info.render.calls;
     r.copyFramebufferToTexture(this.map, new THREE.Vector2(0, 0)); r.setScissorTest(false); r.setViewport(0, 0, w, h); r.shadowMap.needsUpdate = shade; hide.forEach((o, i) => { o.visible = was[i]; }); own.forEach((o, i) => { o.visible = seen[i]; }); this.fresh = true; this.show(cab, out);

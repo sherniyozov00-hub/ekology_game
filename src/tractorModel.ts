@@ -54,7 +54,7 @@ export const gloss = (env: THREE.Texture | null, k: number) => { if (env) sky = 
 interface WheelSpec { R: number; W: number; x: number; z: number; lugs: number }
 const WR: WheelSpec = { R: 0.98, W: 0.62, x: 1.0, z: 0, lugs: 20 }, WF: WheelSpec = { R: 0.7, W: 0.48, x: 0.95, z: 2.78, lugs: 17 };
 /** Har bir traktorning g'ildiraklari: qo'sh g'ildirak yoki zanjir ham bo'ladi */
-export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?: boolean; crawler?: boolean }[] = [
+export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?: boolean; crawler?: boolean; /** orqa g'ildiragi buriladigan mashina: old o'q o'rniga orqada turadi */ tail?: number }[] = [
   { rear: WR, front: WF }, { rear: { ...WR, W: 0.54, lugs: 22 }, front: { ...WF, W: 0.42, R: 0.68 } },
   { rear: { ...WR, R: 1.02, W: 0.6 }, front: { ...WF, R: 0.76, W: 0.56 }, dual: true }, { rear: WR, front: { ...WF, R: 0.8, W: 0.62, x: 0.98 }, track: true },
   { rear: { ...WR, R: 1.02, x: 0.892 }, front: { ...WF, R: 0.74, x: 0.892 } },
@@ -64,9 +64,11 @@ export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?
   { rear: { R: 1.04, W: 0.68, x: 1.04, z: 0, lugs: 21 }, front: { R: 0.78, W: 0.54, x: 0.98, z: 2.78, lugs: 18 } },
   { rear: { R: 1.04, W: 0.66, x: 1.06, z: 0, lugs: 20 }, front: { R: 1, W: 0.62, x: 1.1, z: 2.78, lugs: 20 }, dual: true },
   { rear: { R: 0.98, W: 0.56, x: 1, z: 0, lugs: 20 }, front: { R: 0.98, W: 0.56, x: 1, z: 2.78, lugs: 20 }, track: true, crawler: true },
+  // Kombayn: katta yetakchi g'ildiragi oldinda, kichigi orqada va o'sha buriladi
+  { rear: { R: 1.12, W: 0.78, x: 1.42, z: 0, lugs: 20 }, front: { R: 0.62, W: 0.42, x: 1.12, z: 2.78, lugs: 15 }, tail: -3.3 },
 ];
 /** Foydalanuvchi bergan Klass Arion modeli (assets/klass-arion.glb) */
-export const KLASS = 4, SEAT: Record<number, number> = { [KLASS]: 0.42 };
+export const KLASS = 4, SEAT: Record<number, number> = { [KLASS]: 0.42, 10: 0.9 };
 export const klass = (name: string): Model => model(name).map(p => ({ ...p, mat: p.mat.name === 'k_paint' ? paint : p.mat.name === 'k_glass' ? glass : p.mat.name === 'k_lamp' ? lamp : dull }));
 /** Modelning o'z fayldagi yorliqlari: joyi va o'lchami fayldagidek */
 export function klassLabels(): THREE.Group {
@@ -76,7 +78,7 @@ export function klassLabels(): THREE.Group {
   } return g;
 }
 /** Tutun chiqadigan joy */
-export const PIPE = (kind: number): [number, number, number] => ([[-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.555, 3.45, 3.24], [-0.17, 3.1, 2.06], [-0.17, 3.05, 1.66], [-0.86, 3.14, 0.9], [-0.94, 3.42, 1.2], [-0.3, 3.2, 2.24]] as [number, number, number][])[kind];
+export const PIPE = (kind: number): [number, number, number] => ([[-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.555, 3.45, 3.24], [-0.17, 3.1, 2.06], [-0.17, 3.05, 1.66], [-0.86, 3.14, 0.9], [-0.94, 3.42, 1.2], [-0.3, 3.2, 2.24], [-0.95, 3.95, -3.3]] as [number, number, number][])[kind];
 /** Zanjir: uchburchak tasma, ustidagi tishlar yurganda siljiydi. Pastki nuqtasi y = 0 */
 export class Track {
   root = new THREE.Group(); drive = new THREE.Group(); private pads: THREE.InstancedMesh; private path: [number, number, number][] = []; private len = 0; private at = 0; private n = 36;
