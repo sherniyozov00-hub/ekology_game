@@ -124,8 +124,17 @@ const thud = (v: number) => { snd.play('clang', { gain: Math.min(0.9, 0.12 + v *
 
 async function start() {
   turnScreen($('#app'));
+  /** Garajdan ko'rinadigan narsalar (near) yoki qolgani: birinchi navbatda faqat keraklisining shaderi tayyorlanadi, qolgani garaj ochilgach orqa fonda. Shunda o'yin tezroq ochiladi */
+  const crew = (near: boolean) => {
+    const box = new THREE.Object3D(), list: THREE.Object3D[] = [], done = new Set<string>(), sp = new THREE.Sphere(), walk = (o: THREE.Object3D, shown: boolean) => {
+      shown &&= o.visible; const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) {
+        let close = shown; if (close && m.geometry && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && o.frustumCulled) { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); sp.copy(m.geometry.boundingSphere!); o.updateWorldMatrix(true, false); sp.applyMatrix4(o.matrixWorld); close = Math.hypot(sp.center.x - START.x, sp.center.z - START.z) - sp.radius < 150; }
+        const mat = m.material as THREE.Material, key = `${Array.isArray(mat) ? o.uuid : mat.uuid}${(m as unknown as THREE.InstancedMesh).isInstancedMesh ? 'i' : ''}${(m as unknown as THREE.InstancedMesh).instanceColor ? 'c' : ''}`; if (close === near && !done.has(key)) { done.add(key); list.push(o); }
+      } for (const c of o.children) walk(c, shown); };
+    walk(scene, true); box.children = list.map(o => { const c = Object.create(o) as THREE.Object3D; c.children = []; return c; }); return box;
+  };
   // Yuklanish chizig'i: har bosqichdan keyin siljiydi. Videokarta shaderlarni shu orada parallel tayyorlab boradi (warm)
-  const bar = (n: number) => { $<HTMLElement>('#load i').style.width = `${n}%`; }, stage = async (n: number, warm = true) => { if (warm) renderer.compile(scene, camera); bar(n); await new Promise(r => setTimeout(r, 16)); };
+  const bar = (n: number) => { $<HTMLElement>('#load i').style.width = `${n}%`; }, stage = async (n: number, warm = true) => { if (warm) renderer.compile(crew(true), camera, scene); bar(n); await new Promise(r => setTimeout(r, 16)); };
   // Tugma va uzoqdagi daraxt rasmlari tayyor turadi (src/pics.json). #bake: qaytadan chizib olish uchun
   const bake = location.hash.includes('bake'), shots: { icon: Record<string, string>; side: Record<string, string> } = bake ? { icon: {}, side: {} } : pics, sides: Record<string, HTMLImageElement> = {};
   const drawn = Promise.all(Object.entries(shots.side).map(async ([k, src]) => { const im = new Image(); im.src = src; try { await im.decode(); sides[k] = im; } catch { /* o'zi chizadi */ } }));
@@ -932,13 +941,14 @@ async function start() {
   new ResizeObserver(resize).observe(app); resize();
 
   const mapTex = new THREE.CanvasTexture($<HTMLCanvasElement>('#map')); mapTex.colorSpace = THREE.SRGBColorSpace; mapTex.repeat.set(1, 0.62); mapTex.offset.set(0, 0.19); tractor.screen.material = new THREE.MeshBasicMaterial({ map: mapTex });
-  equip(); views.forEach(v => { v.ground(fm); v.crops(fm); v.near(fm.x, fm.z); }); showLitter(); showTrees(); showBales(); task = nextTask(fm, BARN); hud(); minimap(); await stage(92); await renderer.compileAsync(scene, camera).catch(() => null); bar(97); await new Promise(r => setTimeout(r, 16)); present(0.016);
+  equip(); views.forEach(v => { v.ground(fm); v.crops(fm); v.near(fm.x, fm.z); }); showLitter(); showTrees(); showBales(); task = nextTask(fm, BARN); hud(); minimap(); await stage(92); await renderer.compileAsync(crew(true), camera, scene).catch(() => null); bar(97); await new Promise(r => setTimeout(r, 16)); { const draw = renderer.render; renderer.render = () => {}; present(0.016); renderer.render = draw; }   // o'yin ko'rinishi hali chizilmaydi: birinchi garaj ko'rinadi
   { const l = fm.log; fm.log = newLog(); openShop(); fm.log = l; } exhibit(0.016);
   await Promise.race([Promise.all(jobs.filter(([k]) => out[k].startsWith('data:image/svg') && (/^t\d/.test(k) || k === fm.tool || k === 'tree')).map(([k]) => snap(k))), new Promise(r => setTimeout(r, 900))]).catch(() => null);   // birinchi ko'rinadigan rasmlar tayyor turadi, qolgani keyin
   const load = $('#load'); load.style.opacity = '0'; setTimeout(() => load.remove(), 500);
   // Birinchi marta: xo'jalik nomi, keyin sovg'a. Keyingi safar yangi kun bo'lsa yoki yo'g'ida biror narsa pishgan bo'lsa, "Bugun" oynasi o'zi ochiladi
   if (!testing && !bake) { const day = roll(fm); if (!fm.name) nameSheet(daySheet); else if (day || (back && back.sec > 600 && (back.ripe.length || back.coins))) daySheet(); } dots();
   const icons = (async () => { for (const [k] of jobs) if (out[k].startsWith('data:image/svg')) { await new Promise(r => setTimeout(r, 24)); await snap(k).catch(() => null); } redye(); })();
+  void (async () => { const rest = crew(false), all = rest.children; for (let i = 0; i < all.length; i += 2) { rest.children = all.slice(i, i + 2); renderer.compile(rest, camera, scene); await new Promise(r => setTimeout(r, 30)); } })();   // qolgan shaderlar orqa fonda, bittalab
   let sum = 0, frames = 0, saved = 0, warm = 0, told = 0;
   const test = location.hash.startsWith('#test') || bake;
   function loop(t: number) {
