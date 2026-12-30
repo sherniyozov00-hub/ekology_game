@@ -58,7 +58,7 @@ void main() { vec4 t = texture2D(map, vU); vec2 q = fwidth(vU * vec2(768., 256.)
 
 interface Seat { x: number; z: number; ix: number; iz: number; s: number }
 export class Lawn {
-  mesh: THREE.Mesh; private seat: Seat[] = []; private at: Float32Array; private mark: Float32Array; private a1: THREE.InstancedBufferAttribute; private a2: THREE.InstancedBufferAttribute; private g: THREE.InstancedBufferGeometry; private live: number; private mid = { value: new THREE.Vector2() };
+  mesh: THREE.Mesh; private seat: Seat[] = []; private at: Float32Array; private mark: Float32Array; private a1: THREE.InstancedBufferAttribute; private a2: THREE.InstancedBufferAttribute; private g: THREE.InstancedBufferGeometry; private live: number; private mid = { value: new THREE.Vector2() }; private was = [1e9, 1e9];
   /** span — kvadrat tomoni (metr), n — tuplar soni, size — tup kattaligi */
   constructor(scene: THREE.Scene, private height: (x: number, z: number) => number, private ok: (x: number, z: number) => number, private span: number, n: number, size: number, tall = 1, private ahead = 8) {
     const r = rng(17 + n), W = 0.84, H = 0.66, q = mergeGeometries([0, 1, 2].map(i => new THREE.PlaneGeometry(W, H, 1, 1).translate(0, H / 2 - 0.075, 0).rotateX(0.3).translate(0, 0, 0.05).rotateY(i * 2.094)))!; this.live = n;
@@ -70,7 +70,7 @@ export class Lawn {
     const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { ...L, ...meadowU(), map: { value: blade() }, farMap: rainy.farMap, farM: rainy.farM, farK: rainy.farK, under: rainy.under, wetK: rainy.wetK, uR: { value: span / 2 }, tall: { value: tall }, mid: this.mid } });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; scene.add(this.mesh);
   }
-  fresh() { for (const e of this.seat) e.ix = 1e9; }
+  fresh() { for (const e of this.seat) e.ix = 1e9; this.was[0] = 1e9; }
   thin() { this.live = Math.floor(this.live / 2); this.g.instanceCount = this.live; }
   /** Vosita o'tgan joyda o't qolmaydi */
   mow(x: number, z: number, r: number) { const S = this.span; let any = false; this.seat.forEach((e, i) => { const X = e.x + e.ix * S, Z = e.z + e.iz * S; if (this.at[i * 4 + 3] && Math.hypot(X - x, Z - z) < r && !this.ok(X, Z)) { this.at[i * 4 + 3] = 0; any = true; } }); if (any) this.a1.needsUpdate = true; }
@@ -79,7 +79,8 @@ export class Lawn {
   /** x, z — mashina, dx, dz — kamera qarab turgan tomon */
   update(x: number, z: number, dx = 0, dz = 0) {
     x += dx * this.ahead; z += dz * this.ahead; this.mid.value.set(x, z);
-    const S = this.span, A = this.at; let any = false, k = 0;
+    // Chetdagi tuplar baribir ko'rinmas darajada kichik: yarim metr yurmaguncha qayta terilmaydi
+    const S = this.span, A = this.at; if (Math.hypot(x - this.was[0], z - this.was[1]) < S * 0.0125) return; this.was[0] = x; this.was[1] = z; let any = false, k = 0;
     for (const e of this.seat) { const i = k++, ix = Math.round((x - e.x) / S), iz = Math.round((z - e.z) / S); if (ix === e.ix && iz === e.iz) continue; e.ix = ix; e.iz = iz; any = true; const X = e.x + ix * S, Z = e.z + iz * S, on = this.ok(X, Z); A[i * 4] = X; A[i * 4 + 2] = Z; A[i * 4 + 1] = on ? this.height(X, Z) : 0; A[i * 4 + 3] = on * e.s; if (this.mark[i * 2]) { this.mark[i * 2] = 0; this.a2.needsUpdate = true; } }
     if (any) this.a1.needsUpdate = true;
   }

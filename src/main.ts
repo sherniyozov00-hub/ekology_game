@@ -48,6 +48,7 @@ import { NOZZLES, crossed, addWall, moveWall, buildWorld, indoors, addPost, allo
 import { Lawn, lawnLight } from './lawn';
 import { Forest, Grass, TRUNK, blow, type Species, type Spot } from './trees';
 import { PIPE, WHEELS, gloss, paint } from './tractorModel';
+import { settle } from './settle';
 import { SPOTS, beam } from './tuning';
 import { Mirror, Shield } from './mirror';
 import { FarShade, alone, grime, reflection, sharpen, shiny, skyDome, steady } from './look';
@@ -163,6 +164,8 @@ async function start() {
   const NEAR = 38; Object.assign(sun.shadow.camera, { left: -NEAR, right: NEAR, top: NEAR, bottom: -NEAR, near: 10, far: 260 });   // yaqin soya aniq, naridagisi FarShade da
   scene.add(hemi, sun, sun.target);
   scene.fog = new THREE.Fog(0xbfe0f2, 160, 900);
+
+  settle(scene);
 
   /* Osmon va bulutlar */
   const sky = skyDome(); scene.add(sky);
@@ -834,7 +837,7 @@ async function start() {
     if ((view += dt) > 0.6) { { if (today() > fm.daily.day) roll(fm); const e = pass(view); if (e.grown) beep(620, 820); if (e.pest >= 0) { const d = FIELDS[e.pest]; if (Math.hypot(d.x + d.w / 2 - fm.x, d.z + d.h / 2 - fm.z) < 120) { beep(520, 390, 520, 390); pop(d.x + d.w / 2, 3, d.z + d.h / 2, `<span class="bugpop">${ICON.bug}</span>`); } task = nextTask(fm, BARN); hud(); } } view = 0; const k = thirsty(fm); if (k >= 0 && pour(fm, k, 'drip')) soak(k, 'drip'); showTrees(); }
     // Har kadrda bitta dala tekshiriladi: hammasi birdan yangilanib, o'yin tutilib qolmaydi
     views[turnOf = (turnOf + 1) % views.length].tick(fm);
-    if ((slow += dt) > 0.25) { slow = 0; if (fm.fields.some((f, k) => f.flow > 0 && Math.hypot(FIELDS[k].x + FIELDS[k].w / 2 - fm.x, FIELDS[k].z + FIELDS[k].h / 2 - fm.z) < 60)) snd.water(0.7); close = views.filter(v => v.near(fm.x, fm.z) < 40); task = nextTask(fm, BARN); hud(); minimap(); if (cab) mapTex.needsUpdate = true; if (!$('#atlas').hidden) atlas(); }
+    if ((slow += dt) > 0.25) { slow = 0; for (const v of views) if (v.sign.visible) { const on = Math.hypot(v.sign.position.x - fm.x, v.sign.position.z - fm.z) < 150; for (const c of v.sign.children) c.visible = on; } if (fm.fields.some((f, k) => f.flow > 0 && Math.hypot(FIELDS[k].x + FIELDS[k].w / 2 - fm.x, FIELDS[k].z + FIELDS[k].h / 2 - fm.z) < 60)) snd.water(0.7); close = views.filter(v => v.near(fm.x, fm.z) < 40); task = nextTask(fm, BARN); hud(); minimap(); if (cab) mapTex.needsUpdate = true; if (!$('#atlas').hidden) atlas(); }
     { const t = weather.time; rainOn(fm, dt, weather.tick(dt)); if (t < 0.8 && weather.time >= 0.8) endDay(); } sense(dt); world.irrigation.step(dt, rain.curtain); builds.step(dt, weather.air.wind);
     if (weather.sign !== sign) { sign = weather.sign; $('#wx').innerHTML = WX[sign]; }
   }
