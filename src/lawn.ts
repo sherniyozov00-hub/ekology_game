@@ -42,14 +42,14 @@ void main() {
   vec3 eye = normalize(cameraPosition - wp.xyz); float back = pow(max(dot(-eye, sunD), 0.), 3.), wave = smoothstep(.45, .72, gust) * breeze.z;
   vec3 sun = sunC * s * max(sunD.y, .1), sky = skyC * .92 + gndC * .08, lit = (sun * (1. + wave * .3) + sky) * RECIPROCAL_PI, glow = sunC * s * back * RECIPROCAL_PI;
   if (lampP.w > 1.) { vec3 q = wp.xyz - lampP.xyz; float l = length(q), c = dot(q / l, lampD.xyz); lit += vec3(1., .95, .86) * lampP.w * RECIPROCAL_PI * smoothstep(lampD.w, mix(lampD.w, 1., .85), c) * pow(clamp(1. - pow(l / 90., 4.), 0., 1.), 2.) / max(l, 1.) * .55; }
-  float wet = wetK.x; vec3 tint = base * mix(.90, 1.14, h) * (1. - .24 * wet); float far = smoothstep(18., 60., D + 10.); vRoot = tint * vec3(.80, .92, .85) * mix(sun * .40 + sky * .56, sun * .86 + sky * .9, far) * RECIPROCAL_PI; vTip = tint * vec3(1.13, 1.08, .92) * lit * mix(1.30, 1.12, far) + tint * vec3(1.5, 1.45, .5) * glow * 1.1 + vec3(.5, .55, .6) * wet * .035 * sky;
+  float wet = wetK.x; vec3 tint = base * mix(.90, 1.14, h) * (1. - .24 * wet); float far = smoothstep(18., 60., D + 10.); vRoot = tint * vec3(.84, .93, .86) * mix(sun * mix(.44, .74, md.x) + sky * mix(.60, .8, md.x), sun * .88 + sky * .92, far) * RECIPROCAL_PI; vTip = tint * vec3(1.13, 1.08, .92) * lit * mix(1.30, 1.12, far) + tint * vec3(1.5, 1.45, .5) * glow * 1.1 + vec3(.5, .55, .6) * wet * .035 * sky;
 }`;
 const FRAG = `#include <common>
 uniform sampler2D map; uniform vec3 fogC; uniform vec2 fogR; varying vec2 vU; varying vec3 vRoot, vTip; varying float vD;
 #define CRISP
 ${GRADE}
 #include <tonemapping_pars_fragment>
-void main() { vec4 t = texture2D(map, vU); vec2 q = fwidth(vU * vec2(768., 256.)); float al = t.a * (1. + clamp(log2(max(q.x, q.y)), 0., 5.) * .09); al = clamp((al - .42) / max(fwidth(al), .0001) + .5, 0., 1.); if (al < .02) discard; float y = vU.y;
+void main() { vec4 t = texture2D(map, vU); vec2 q = fwidth(vU * vec2(768., 256.)); float x = abs(fract(vU.x * 3.) - .5) * 2., al = t.a * (1. + clamp(log2(max(q.x, q.y)), 0., 5.) * .09) * smoothstep(-.05, .07, vU.y - max(0., x - .22 - .10 * t.g) * .46); al = clamp((al - .42) / max(fwidth(al), .0001) + .5, 0., 1.); if (al < .02) discard; float y = vU.y;
   gl_FragColor = vec4(mix(vRoot, vTip, smoothstep(.10, .62, y)) * (.55 + t.g * 1.9), al);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogC, smoothstep(fogR.x, fogR.y, vD));
   #include <tonemapping_fragment>
