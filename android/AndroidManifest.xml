@@ -6,6 +6,8 @@
   <!-- O'yin internetsiz ishlaydi: fayllar ilovaning ichida, Main hech narsani tarmoqdan so'ramaydi. Ruxsat WebView https manzilni ochishi uchun. -->
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- Rasm rejimi: faqat eski telefonlarda (Android 9 gacha) rasmni galereyaga yozish uchun -->
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
   <!-- Hosil pishganda xabar berish: ruxsat o'yin ichida so'raladi. Telefon o'chib yonsa, eslatmalar qayta qo'yiladi -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

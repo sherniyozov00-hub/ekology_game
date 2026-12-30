@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,6 +12,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -29,6 +32,7 @@ import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -41,7 +45,7 @@ public class Main extends Activity {
   private int left, right;
   /** Ashula tanlash oynasi javobini kutayotgan sahifa */
   private ValueCallback<Uri[]> picked;
-  private static final int SONG = 71, RUXSAT = 72;
+  private static final int SONG = 71, RUXSAT = 72, RASM = 73;
   private static final String XABAR = "android.permission.POST_NOTIFICATIONS";
   /** O'yin hozir ekranda turibdimi: shunda telefonga xabar chiqarilmaydi */
   static boolean ochiq;
@@ -50,7 +54,33 @@ public class Main extends Activity {
   private final class Kopr {
     @JavascriptInterface public void plan(String json) { Eslatma.plan(getApplicationContext(), json); }
     @JavascriptInterface public boolean allowed() { return Eslatma.allowed(Main.this); }
+    @JavascriptInterface public boolean rasm(String jpg, final boolean share) {
+      final byte[] b; try { b = Base64.decode(jpg, Base64.DEFAULT); } catch (IllegalArgumentException e) { return false; }
+      if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(XOTIRA) != PackageManager.PERMISSION_GRANTED) { kutgan = b; ulash = share; runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[] { XOTIRA }, RASM); } }); return true; }
+      return yoz(b, share);
+    }
     @JavascriptInterface public void ask() { runOnUiThread(new Runnable() { @Override public void run() { ruxsat(); } }); }
+  }
+
+  /** Eski telefonda (Android 9 gacha) xotiraga yozish ruxsatini kutayotgan rasm */
+  private byte[] kutgan;
+  private boolean ulash;
+  private static final String XOTIRA = "android.permission.WRITE_EXTERNAL_STORAGE";
+
+  /** O'yindan olingan rasm "Pictures/Toza ferma" ga yoziladi. share — keyin telefonning ulashish oynasi ochiladi */
+  private boolean yoz(byte[] jpg, boolean share) {
+    final Uri u; ContentValues v = new ContentValues();
+    v.put("_display_name", "Toza-ferma-" + System.currentTimeMillis() + ".jpg"); v.put("mime_type", "image/jpeg");
+    if (Build.VERSION.SDK_INT >= 29) v.put("relative_path", "Pictures/Toza ferma");
+    try {
+      u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v); if (u == null) return false;
+      OutputStream o = getContentResolver().openOutputStream(u); if (o == null) return false; try { o.write(jpg); } finally { o.close(); }
+    } catch (Exception e) { return false; }
+    if (share) runOnUiThread(new Runnable() { @Override public void run() {
+      Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u));
+      try { startActivity(Intent.createChooser(i, null)); } catch (ActivityNotFoundException e) { /* ulashadigan ilova yo'q: rasm galereyada turibdi */ }
+    } });
+    return true;
   }
 
   /** Android 13 dan boshlab xabar uchun ruxsat so'raladi. Undan oldin yoki rad etilgan bo'lsa, telefon sozlamasidagi joyi ochiladi */
@@ -62,7 +92,7 @@ public class Main extends Activity {
     }
     if (!Eslatma.allowed(this)) try { startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", getPackageName()).putExtra("app_package", getPackageName()).putExtra("app_uid", getApplicationInfo().uid)); } catch (ActivityNotFoundException e) { /* bunday sozlama yo'q */ }
   }
-  @Override public void onRequestPermissionsResult(int code, String[] what, int[] ok) { super.onRequestPermissionsResult(code, what, ok); if (code == RUXSAT) javob(); }
+  @Override public void onRequestPermissionsResult(int code, String[] what, int[] ok) { super.onRequestPermissionsResult(code, what, ok); if (code == RUXSAT) javob(); if (code == RASM && kutgan != null) { byte[] b = kutgan; kutgan = null; if (ok.length > 0 && ok[0] == PackageManager.PERMISSION_GRANTED) yoz(b, ulash); } }
   /** Ruxsat o'zgargan bo'lishi mumkin: sahifa eslatmalarni qayta tuzadi */
   private void javob() { web.evaluateJavascript("window.eslatmaJavob&&eslatmaJavob()", null); }
 
