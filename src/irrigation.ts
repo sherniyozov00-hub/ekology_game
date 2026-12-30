@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELDS, isYard, riverX } from './config';
 import { board } from './garage';
+import { levee } from './relief';
 import { metres, waterMaterial } from './water';
 import { CANALS, DAM_Z, FLUMES, POND, PUMPS, gapTo, type P2 } from './map';
 import { box, group, model, solid, still, type Model, type Part } from './models';
@@ -49,13 +50,13 @@ export function flowDir(k: number): number {
 interface Rig { k: number; o: THREE.Group; wheels: THREE.Object3D[]; x: number; run: number }
 
 export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number, w: number, d: number, rot?: number, low?: boolean) => void, post: (x: number, z: number, r: number) => void) {
-  const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), bank = levee(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   const block = (l: P2[], w: number) => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], dx = b[0] - a[0], dz = b[1] - a[1]; wall((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(dx) / 2 + (dx ? 0 : w), Math.abs(dz) / 2 + (dz ? 0 : w)); } };
-  const lay = (l: P2[], cut: Cut[], step: number) => { for (let i = 0; i < l.length - 1; i += step) { const part = l.slice(i, i + step + 1); if (part.length > 1) still.put(sweep(part, cut), plain, part[0][0], part[0][1], false); } };
+  const lay = (l: P2[], cut: Cut[], step: number, m: THREE.Material = plain) => { for (let i = 0; i < l.length - 1; i += step) { const part = l.slice(i, i + step + 1); if (part.length > 1) still.put(sweep(part, cut), m, part[0][0], part[0][1], false); } };
   const water: [THREE.BufferGeometry, THREE.Material][] = [], wide = waterMaterial(4.7, 1.1), thin = waterMaterial(0.86, 1.5, 0.97), calm = waterMaterial(0, 0.12);
 
   /* Bosh kanal */
-  for (const c of CANALS) { const l = chop(smooth(c, 9), 14); lay(l, BANK, 6); water.push([sheet(l, 2.35, 0.7), wide]); block(c, 4.4); }
+  for (const c of CANALS) { const l = chop(smooth(c, 9), 14); lay(l, BANK, 6, bank); water.push([sheet(l, 2.35, 0.7), wide]); block(c, 4.4); }
   // Yo'l ostidan o'tish joylari: beton devor, qorong'i quvur, temir panjara
   const head = (x: number, z: number, a: number) => still.add(one([box(6.4, 1.5, 0.5, GREY, 0, 0.62, 0), box(6.8, 0.16, 0.8, 0xcfd0c8, 0, 1.42, 0), cyl(0.62, 0.06, 0x14181b, -0.8, 0.7, 0.27, Math.PI / 2, 0, 18), cyl(0.62, 0.06, 0x14181b, 0.8, 0.7, 0.27, Math.PI / 2, 0, 18), ...[-1, 1].flatMap(s => [box(0.07, 0.9, 0.07, STEEL, s * 3.1, 1.95, 0), box(0.07, 0.9, 0.07, STEEL, s * 1.1, 1.95, 0)]), box(6.3, 0.06, 0.06, STEEL, 0, 2.35, 0), box(6.3, 0.05, 0.05, STEEL, 0, 1.95, 0)]), x, 0, z, a);
   for (const [x, z, a] of [[10.5, DAM_Z, Math.PI / 2], [-10.5, DAM_Z, -Math.PI / 2], [-215, -10.5, Math.PI], [-215, 10.5, 0]]) head(x, z, a);
@@ -83,7 +84,7 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
 
   /* Hovuz: kanal oxiridagi suv zaxirasi */
   { const { x, z, w, d } = POND, ring: P2[] = []; for (const [sx, sz, a] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 5; i++) { const t = (a + i / 5) * Math.PI / 2; ring.push([x + sx * (w - 5) + Math.cos(t) * 5, z + sz * (d - 5) + Math.sin(t) * 5]); }
-    still.put(sweep(ring, [[3.6, -0.1, 0x64843f], [1.2, 1.5, 0xb79c6e], [-0.4, 1.52, GREY], [-2.4, 0.2, GREY], [-2.9, 0.1, 0]], true), plain, x, z, false);
+    still.put(sweep(ring, [[3.6, -0.1, 0x64843f], [1.2, 1.5, 0xb79c6e], [-0.4, 1.52, GREY], [-2.4, 0.2, GREY], [-2.9, 0.1, 0]], true), bank, x, z, false);
     const g = new THREE.PlaneGeometry(w * 2 - 0.6, d * 2 - 0.6).rotateX(-Math.PI / 2).translate(x, 0.98, z); water.push([metres(g, w * 2, d * 2), calm]); wall(x, z, w + 2.6, d + 2.6); // Yog'och ko'prikcha: qirg'oqdan boshlanib suv ustiga chiqadi
     still.add(one([...Array.from({ length: 21 }, (_, i) => box(1.7, 0.07, 0.36, [0xa5733f, 0x98683a, 0xb07d47][i * 7 % 3], 0, 1.63, -4 + i * 0.4)), ...[-1, 1].flatMap(s => [box(0.12, 0.16, 8.3, 0x7a5230, s * 0.62, 1.52, 0), ...[-3.9, -1.2, 1.5].map(q => box(0.16, 2.1, 0.16, 0x6d4829, s * 0.9, 0.95, q)), box(0.18, 0.05, 0.18, 0x8f979c, s * 0.9, 2.02, -3.9)]), box(1.7, 0.1, 0.1, 0x7a5230, 0, 0.75, -3.9)]), x + w - 2.6, 0, z, -Math.PI / 2); }
   for (const [g, m] of water) { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = 1; scene.add(o); }

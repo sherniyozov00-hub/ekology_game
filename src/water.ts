@@ -21,9 +21,10 @@ export function waterMaterial(width: number, speed: number, clear = 0.94): THREE
       void main(){ float s = W > 0. ? clamp(W / 9., .16, 1.) : .7; vec2 p = u / s;
         vec3 a = texture2D(nm, vec2(p.x + sin(p.y * .13) * .7, p.y - t * speed / s) / 7.5).xyz * 2. - 1., b = texture2D(nm, vec2(p.y * .8 - t * speed / s * .55, p.x * 1.1 + t * .16) / 12.).xyz * 2. - 1., c = texture2D(nm, vec2(p.x * 1.2 - t * .22, p.y - t * speed / s * 1.35) / 2.9).xyz * 2. - 1.;
         vec3 e = texture2D(nm, vec2(p.y * 1.3 + t * .1, p.x * 1.2 - t * speed / s) / 1.1).xyz * 2. - 1.; float nearby = 1. - smoothstep(8., 45., d); vec2 r = (a.xy * .42 + b.yx * .36 + c.xy * .3 + e.xy * .26 * nearby) * mix(.2, .34, clamp(W / 14. + speed * .2, 0., 1.)) * rough; vec3 n = normalize(vec3(r.x, 1., r.y)), v = normalize(cameraPosition - w); float F = .035 + .965 * pow(1. - clamp(dot(v, n), 0., 1.), 4.6); vec3 q = reflect(-v, n);
-        vec3 sky = mix(low * .93, top, smoothstep(0., .42, abs(q.y))) * .92; { float ridge = smoothstep(.16, .05, q.y + .05 * sin(atan(q.x, q.z) * 7.) + .03 * sin(atan(q.x, q.z) * 17.)); sky = mix(sky, vec3(.34, .40, .38) * light, ridge * .55); }   // qirg'oq va tog' aksi
+        vec3 sky = mix(low * .93, top, smoothstep(0., .42, abs(q.y))) * .92; { float az = atan(q.x, q.z), hz = .06 * sin(az * 7.) + .035 * sin(az * 17. + 1.) + .03 * sin(az * 41.); // qirg'oqdagi daraxtlar va tog' aksi: suvda tik cho'zilib turadi
+          float far1 = smoothstep(.34, .22, q.y + hz * .8 - r.y * .25), near1 = smoothstep(.20, .09, q.y + hz - r.x * .3); sky = mix(sky, vec3(.33, .37, .39) * light, far1 * .62); sky = mix(sky, vec3(.085, .135, .060) * light, near1 * .74); }   // qirg'oq va tog' aksi
         float edge = W > 0. ? min(u.x, W - u.x) : 9., deep = W > 0. ? smoothstep(0., W * .34, edge) : .75;
-        vec3 body = mix(vec3(.17, .40, .36), vec3(.035, .19, .25), deep) * (.55 + light * .75) * (1. + (a.z + b.z) * .16), col = mix(body, sky, F);
+        vec3 body = mix(vec3(.20, .30, .22), vec3(.026, .110, .125), deep) * (.5 + light * .75) * (1. + (a.z + b.z) * .16), col = mix(body, sky, F);
         col += sunC * (pow(max(dot(q, sunD), 0.), 260.) * 2.2 + pow(max(dot(q, sunD), 0.), 24.) * .07);
         float foam = W > 5. ? smoothstep(.75, .1, edge + (c.x + a.y) * .55) * .55 : 0.; foam += smoothstep(.7, .98, a.z * .5 + c.z * .5 + .42) * .1 * step(5., W) * .6; col = mix(col, vec3(.9, .96, 1.) * light, foam);
         gl_FragColor = vec4(mix(col, fog, smoothstep(span.x, span.y, d)), mix(clear * .78, clear, max(deep, F)));

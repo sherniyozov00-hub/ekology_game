@@ -31,11 +31,13 @@ export function rng(seed: number) { let a = seed; return () => { a = (a * 166452
 export { onDirt, onRoad, onWalk };
 function land(x: number, z: number): number {
   const r = Math.hypot(x, z) + (noise(x / 40, z / 40) - 0.5) * 40, river = Math.abs(x - riverX(z));
-  const ridge = (s: number, o: number) => 1 - Math.abs(noise(x / s + o, z / s - o) * 2 - 1);
   let m = smooth(VALLEY - 4, VALLEY + 130, r) * smooth(8, 75, river);
   const road = roadGap(x, z);
   if (Math.hypot(x, z) < VALLEY + 14) m *= smooth(9 + WIDER, 26 + WIDER, road);
-  const peaks = ridge(120, 7) ** 2 * 105 + ridge(48, 31) * 34 + noise(x / 17, z / 17) * 9;
+  let peaks = 0; if (m > 0) { // qirralar burilib-burilib tushadi, cho'qqilar notekis
+    const wx = x + (noise(x / 61 + 9, z / 61) - 0.5) * 46, wz = z + (noise(x / 61, z / 61 + 4) - 0.5) * 46, crest = (s: number, a: number, o: number) => { const u = wx * Math.cos(a) - wz * Math.sin(a), v = wx * Math.sin(a) + wz * Math.cos(a); const q = noise(u / s + o, v / s - o) * 2 - 1; return 1 - Math.sqrt(q * q + 0.004); }, a = crest(120, 0.2, 7), b = crest(52, 0.9, 31), c = crest(25, 1.7, 13), d = crest(12.5, 2.5, 5);
+    peaks = a * a * 104 + b * (12 + a * 24) + c * c * (5 + b * 9) + (d - 0.5) * (2.5 + c * 3.5);
+  }
   let bumps = (noise(x / 26, z / 26) - 0.5) * 2 + (noise(x / 70 + 3, z / 70) - 0.5) * 3.2; bumps *= smooth(125, 210, Math.hypot(x, z)) * smooth(8 + WIDER, 24 + WIDER, road); if (bumps) for (const [a, b, c, d] of FLATS) bumps *= smooth(0, 14, Math.max(a - x, x - c, b - z, z - d));
   // Yog'och ko'prik uchlarida qirg'oq ko'tarilgan: dala yo'li ko'prikka tekis chiqadi
   const near = 1 - smooth(5, 13, Math.abs(z - BRIDGE.z)); return m * (14 + peaks) + bumps - 4.2 * (1 - smooth(5, 13 - near * 4.5, river));
