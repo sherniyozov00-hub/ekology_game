@@ -9,7 +9,7 @@ import { hasPhone, isOn, plan as planNotes, setWish, wish } from './remind';
 import { Gate } from './gate';
 import { Builds, SITES, buildModel, type BuildId } from './builds';
 import { burn, buyBeast, buyFuel, fills, ready, engine, fine, fuelCost, fuelPrice, lasts, litres, mods, neighbour, per100, petrol, room, spec, tank, tankOf, thirst, rides, away as awayFrom, clock as hours, starter, type Away, cellAt, claimLand, fieldAt, grow, flowTime, halfOf, heavy, plowHere, thirsty, info, rainOn, isBig, giveFeed, loadMax, nature, pour, waterCost, waterMax, buyWater, buySeed, enrich, needsWater, yieldOf, prize, claim, newFarm, newLog, nextTask, pack, upgrade, work, worth, type Farm, type Task, type Mode, before, buyDori, pest, sellDon, useful, type Dori , bestKit, fixCost, wearRate } from './farm';
-import { garageBox, inGarage, roofed } from './garage';
+import { canopy, garageBox, inGarage, roofed } from './garage';
 import { flowDir, jetsOf } from './irrigation';
 import { desktop } from './pc';
 import { redeem } from './promo';
@@ -843,8 +843,10 @@ async function start() {
     let d = fm.a - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, dt * 2.6);
     wide += ((deep && inSoil && !cab ? 1 : 0) - wide) * Math.min(1, dt * 1.3);   // ish paytida kamera ortga chekinadi: vosita qoldirgan iz ko'rinib turadi
     const tall = camera.aspect < 0.8, low = roof; let dist = ((tall ? 18 : 14) + Math.abs(car.v) * 0.15 + wide * 5.5) * reach * (engine(fm).moto ? 0.68 : 1), a = camYaw + look.yaw + (tall ? 0.14 : 0.3), el = ((tall ? 0.52 : 0.42) + wide * 0.16 + look.pitch) * (1 - low) + low * (0.13 + look.pitch * 0.25);
-    const stop = !pouring && (washing > 0 || (roof > 0.55 && Math.abs(car.v) < 0.35 && atPump())); if (stop) where(); pourK += (((pouring || stop) && !cab ? 1 : 0) - pourK) * Math.min(1, dt * 3); if (pourK > 0.004) { const k = pourK * pourK * (3 - 2 * pourK), S = Math.sin(fm.a), C = Math.cos(fm.a), q = atPump() ? 0.42 : 0.95, t = Math.atan2(-(flank.x * q + S * 0.9), -(flank.z * q + C * 0.9)) + look.yaw; a += Math.atan2(Math.sin(t - a), Math.cos(t - a)) * k; dist += ((tall ? 9.5 : 7.4) - dist) * k; el += (0.2 - el) * k; }   // quyish paytida kamera bak tomonga o'tadi
-    roof += ((roofed(fm.x, fm.z, 3) ? 1 : 0) - roof) * Math.min(1, dt * 2.5);
+    const stop = !pouring && (washing > 0 || (roof > 0.55 && roofed(fm.x, fm.z, 0.5) && Math.abs(car.v) < 0.35 && atPump())); if (stop) where(); pourK += (((pouring || stop) && !cab ? 1 : 0) - pourK) * Math.min(1, dt * 3); if (pourK > 0.004) { const k = pourK * pourK * (3 - 2 * pourK), S = Math.sin(fm.a), C = Math.cos(fm.a), q = atPump() ? 0.42 : 0.95, t = Math.atan2(-(flank.x * q + S * 0.9), -(flank.z * q + C * 0.9)) + look.yaw; a += Math.atan2(Math.sin(t - a), Math.cos(t - a)) * k; dist += ((tall ? 9.5 : 7.4) - dist) * k; el += (0.2 - el) * k; }   // quyish paytida kamera bak tomonga o'tadi
+    // Zapravkadan chiqayotganda soyabon orada qolsa, kamera pastdan — soyabon ostidan qaraydi
+    let veil = false; if (STATIONS.some(q => Math.hypot(q.x - fm.x, q.z - fm.z) < 30)) for (let k = 3; k <= dist && !veil; k += 1.5) veil = canopy(fm.x - Math.sin(a) * k, fm.z - Math.cos(a) * k, 0.8);
+    roof += ((veil || roofed(fm.x, fm.z, 3) ? 1 : 0) - roof) * Math.min(1, dt * 2.5);
     // Orqada bino bo'lsa, kamera yaqinlashadi
     let clearTo = dist; if (roof < 0.5 || atPump()) for (let k = 5; k <= dist; k += 0.7) if (indoors(fm.x - Math.sin(a) * Math.cos(el) * k, fm.z - Math.cos(a) * Math.cos(el) * k, 1.6)) { clearTo = Math.max(5, k - 1); break; }
     zoom += (clearTo - zoom) * Math.min(1, dt * (clearTo < zoom ? 9 : 2));
