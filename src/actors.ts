@@ -7,7 +7,7 @@ import { isComb, bare, cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, ty
 import { LOOKS, SoilMap, wildMaterial, type Rect, type Spot3 } from './soil';
 import { APPLES, cans, crate, eggs, fence, plotSign, yardCorner } from './plants';
 import { seedling, seedlings, type Kit } from './ekin';
-import { box, group, joined, rig, solid, still, type Model } from './models';
+import { box, footing, group, joined, rig, solid, still, type Model } from './models';
 import { roadGap } from './map';
 import type { Jet } from './irrigation';
 import { BALE_R, MOTO, TRACTOR, Vehicle, type Rig } from './physics';
@@ -88,7 +88,7 @@ export class Tractor {
     const G2 = 0x3f8f4a, wagon: Model = [box(2.8, 0.2, 7.3, 0x8d979d, 0, 1.05, -5.2), box(0.18, 0.18, 2, 0x343a40, 0, 0.75, -0.9), box(0.22, 0.3, 7.1, 0x343a40, 0.7, 0.82, -5.2), box(0.22, 0.3, 7.1, 0x343a40, -0.7, 0.82, -5.2)];
     for (const z of [-1.6, -8.8]) { for (const x of [-1.32, -0.45, 0.45, 1.32]) wagon.push(box(0.1, 2.8, 0.1, G2, x, 2.45, z)); for (const y of [1.6, 2.4, 3.2, 3.82]) wagon.push(box(2.75, 0.12, 0.08, G2, 0, y, z)); }
     for (const x of [-1.42, 1.42]) { wagon.push(box(0.07, 0.42, 7.2, G2, x, 1.32, -5.2), box(0.03, 0.08, 7.1, 0xf3eee0, x * 1.02, 1.36, -5.2)); for (const z of [-3.9, -6.3]) wagon.push(box(0.09, 0.55, 0.1, 0x343a40, x, 1.36, z)); for (const z of [-3.4, -6.5, -7.7]) wagon.push(...tyre(x * 0.86, z, 0.54, 0.36)); }
-    const c0 = rig(cart), c1 = rig(wagon); this.add('cart', 5.2, c0, { v: c1 }); this.cartLoad = new Goods(this.tools.cart.pivot, goods, BIG_CART); this.bed.scale.setScalar(LITTLE); this.tools.cart.pivot.add(this.bed); this.little = new Goods(this.bed, goods, 6);
+    const c0 = rig(cart), c1 = rig(wagon), rolls = (zs: number[], r: number): [number, number, number, number][] => zs.flatMap(z => [-1.2, 1.2].map(x => [x, z, r, 0.34] as [number, number, number, number])); c0.add(footing(rolls([-3.2, -7.2], 0.5), [1.1, -8.4, -1.9])); c1.add(footing(rolls([-3.4, -6.5, -7.7], 0.54), [1.1, -8.4, -1.9])); this.add('cart', 5.2, c0, { v: c1 }); this.cartLoad = new Goods(this.tools.cart.pivot, goods, BIG_CART); this.bed.scale.setScalar(LITTLE); this.tools.cart.pivot.add(this.bed); this.little = new Goods(this.bed, goods, 6);
     for (const [id, t] of Object.entries(this.tools)) { this.root.add(t.pivot); t.pivot.traverse(o => { if (o.userData.roll) this.rolls.push({ id: id as ToolId, o }); if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) { const m = o.material as THREE.MeshLambertMaterial; if (m.type === 'MeshLambertMaterial' && m.vertexColors && !m.map) o.material = gear; } }); }
     for (const f of this.folds) f.o.rotation.z = f.k;   // boshida qanotlar yig'ilgan
     scene.add(this.root);
@@ -107,6 +107,8 @@ export class Tractor {
         else { const axis = new THREE.Group(); axis.add(group(wheel(w.R, w.W, w.lugs, s))); if (!front && spec.dual) { const o = group(wheel(w.R, w.W * 0.95, w.lugs, s)); o.position.x = s * (w.W + 0.1); axis.add(o); } hub.add(axis); b.wheels.push({ o: hub, r: w.R, front, right: s < 0 }); }
         root.add(hub);
       }
+      { const at = b.wheels.map(w => { const p = w.o.position, q = w.front ? spec.front : spec.rear, two = !w.front && spec.dual ? q.W * 0.5 + 0.05 : 0; return [p.x + Math.sign(p.x) * two, p.z, w.track ? 1.5 : q.R, (w.track ? 0.55 : q.W) + two * 2] as [number, number, number, number]; }), zs = at.map(q => q[1]);
+        root.add(footing(at, [Math.max(...at.map(q => Math.abs(q[0]))), Math.min(...zs) - (moto ? 0.6 : 0.4), Math.max(...zs) + (spec.crawler ? 1.4 : 0.4)])); }
       this.bodies[kind] = b; this.root.add(root);
     }
     this.kind = kind; this.seat = SEAT[kind] ?? 0; const moto = !!WHEELS[kind].moto, fore = this.fore = FORE(kind); { const n = moto ? kind - 9 : 0; if (!this.crew[n]) this.man.add(this.crew[n] = group(rider(kind))); this.crew.forEach((c, i) => { c.visible = i === n; }); this.man.position.set(0, moto ? 0 : this.seat, moto ? 0 : fore); } this.column.visible = !moto; this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); if (moto) { this.screen.position.set(0, 1.27, WHEELS[kind].front.z - 0.42); this.screen.rotation.x = 0.5; this.screen.scale.setScalar(0.62); } else { this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.screen.rotation.x = 0; this.screen.scale.setScalar(1); } this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const p = this.phys; this.tuned(kind, this.outfit[kind]?.tune ?? {});

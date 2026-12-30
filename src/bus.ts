@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shiny } from './look';
 import { BAY, BAYS, DRIVE, EAST, NODE, ROAD, SOUTH, inBay } from './map';
-import { solid, type Part } from './models';
+import { footing, solid, type Part } from './models';
 import { solar } from './streets';
 import type { Wall } from './world';
 
@@ -48,6 +48,7 @@ export class Bus {
     { const q = [box(0.16, 0.14, 0.05, 0xffa21a, -1.08, 0.66, H - 0.0), box(0.16, 0.14, 0.05, 0xffa21a, -1.08, 0.7, -H - 0.006)], o = new THREE.Mesh(mergeGeometries(q.map(e => e.geo)), light); this.blink.push(o); r.add(o); }
     const text = new THREE.MeshBasicMaterial({ map: sheet(768, 96, c => { c.fillStyle = '#0b0f12'; c.fillRect(0, 0, 768, 96); c.fillStyle = '#ffb52e'; c.font = '700 62px Rubik,sans-serif'; c.textAlign = 'center'; c.fillText(name, 384, 70, 730); }) }), f = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.24), text); f.position.set(0, 2.72, H - 0.075); f.rotation.x = -0.05; r.add(f);
     const eco = new THREE.MeshLambertMaterial({ transparent: true, map: sheet(1024, 128, c => { c.fillStyle = '#ffffff'; c.font = '700 88px Rubik,sans-serif'; c.textAlign = 'center'; c.fillText('100% QUYOSH ENERGIYASI', 512, 96, 1000); }), polygonOffset: true, polygonOffsetFactor: -2 }); for (const k of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.325), eco); o.position.set(k * (W + 0.02), 0.86, 0); o.rotation.y = k * Math.PI / 2; r.add(o); }
+    r.add(footing([-1, 1].flatMap(k => [H - 2.35, -H + 2.3].map(z => [k * (W - 0.13), z, 0.47, 0.3] as [number, number, number, number])), [W - 0.25, -H + 0.3, H - 0.3]));
     scene.add(r); this.wall = wall(0, 0, WIDE / 2, LONG / 2); this.wall.guard = 'bus'; this.next = this.ahead(); this.place(0);
   }
   private ahead() { let b = 1e9; for (const h of HALTS) { const d = (((h - this.s) % LOOP) + LOOP) % LOOP; if (d > 3) b = Math.min(b, d); } return this.s + b; }

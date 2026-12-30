@@ -176,6 +176,20 @@ export function fused(root: THREE.Object3D): THREE.Group {
   const walk = (o: THREE.Object3D) => { if (!o.visible) return; if (o instanceof THREE.Mesh) { let g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)); if (o.matrixWorld.determinant() < 0) { if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); const ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t); } } if (g.index) g = g.toNonIndexed(); const m = o.material as THREE.Material, k = `${m.uuid}|${Object.entries(g.attributes).map(([n, a]) => n + a.itemSize + a.array.constructor.name + a.normalized).sort()}`, e = sets.get(k); if (e) { e.geos.push(g); e.shade ||= o.castShadow; } else sets.set(k, { mat: m, geos: [g], shade: o.castShadow }); } o.children.forEach(walk); };
   root.children.forEach(walk); for (const { mat, geos, shade } of sets.values()) { const o = new THREE.Mesh(stack(geos), mat); o.castShadow = shade; o.receiveShadow = true; out.add(o); } return out;
 }
+/* ---------- Mashina ostidagi yumshoq soya: bulutda va yomg'irda ham mashina yerda turgani bilinadi ---------- */
+let under: THREE.MeshBasicMaterial | undefined;
+function underMat() {
+  if (under) return under; const W = 128, H = 64, d = new Uint8Array(W * H * 4), k = (v: number) => { const q = Math.min(1, Math.max(0, v)); return q * q * (3 - 2 * q); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = ((x % 64) + 0.5) / 32 - 1, v = (y + 0.5) / 32 - 1; d[(y * W + x) * 4 + 3] = 255 * (x < 64 ? k((1 - Math.abs(u)) / 0.62) * k((1 - Math.abs(v)) / 0.34) : k((1 - Math.hypot(u, v)) / 0.8)); }
+  const t = new THREE.DataTexture(d, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return under = new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -3, name: 'ost' });
+}
+/** wheels: [x, z, radius, eni]. body: [yarim eni, orqasi, oldi] */
+export function footing(wheels: [number, number, number, number][], body: [number, number, number]): THREE.Mesh {
+  const P: number[] = [], N: number[] = [], U: number[] = [], C: number[] = [], quad = (x0: number, z0: number, x1: number, z1: number, u: number, a: number, y: number) => { for (const [i, j] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) { P.push(i ? x1 : x0, y, j ? z1 : z0); N.push(0, 1, 0); U.push(u + (i ? 0.49 : 0.01), j); C.push(1, 1, 1, a); } };
+  quad(-body[0] - 0.55, body[1] - 0.6, body[0] + 0.55, body[2] + 0.6, 0, 0.62, 0.05); for (const [x, z, r, w] of wheels) quad(x - w * 0.5 - 0.22, z - r * 0.72 - 0.12, x + w * 0.5 + 0.22, z + r * 0.72 + 0.12, 0.5, 0.85, 0.055);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); const m = new THREE.Mesh(g, underMat()); m.name = 'ost'; m.renderOrder = -1; return m;
+}
 const plain = new THREE.MeshLambertMaterial({ vertexColors: true });
 /** Rangli oddiy shakl (arava, odam, shiypon uchun) */
 export function solid(geo: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0): Part {
