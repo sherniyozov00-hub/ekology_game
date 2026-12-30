@@ -38,17 +38,20 @@ export const VILLAGES: { x: number; a: number; b: number; name: string }[] = [{ 
 export const WALK: P2 = [ROAD + 0.95, ROAD + 2.95];
 export const onWalk = (x: number, z: number, m = 0) => VILLAGES.some(v => { const d = Math.abs(x - v.x); return d > WALK[0] - m && d < WALK[1] + m && z > v.a - m && z < v.b + m; }) || onStop(x, z, m);
 
+/** Yashil tashabbuslar fabrikasi (ko'rgazma zali): markazi, eni (x), uzunligi (z) */
+export const FAB = { x: -180, z: -46, w: 30, d: 56 };
+export const inFab = (x: number, z: number, m = 0) => Math.abs(x - FAB.x) < FAB.w / 2 + m && Math.abs(z - FAB.z) < FAB.d / 2 + m;
 /** Asfaltga ulanadigan tuproq yo'llar */
 export interface Lane { x: number; z: number; dir: 'n' | 's' | 'w' | 'e'; half: number }
 export const LANES: Lane[] = [
-  { x: 59, z: -ROAD, dir: 'n', half: 3 }, { x: 59, z: ROAD, dir: 's', half: 3 }, { x: LANE.x, z: ROAD, dir: 's', half: 3.6 }, { x: LANE.x2, z: ROAD, dir: 's', half: 3.6 }, { x: STORAGE.x, z: -ROAD, dir: 'n', half: 4 }, { x: -ROAD, z: -30, dir: 'w', half: 3 }, { x: HAY.x, z: -ROAD, dir: 'n', half: 3 },
+  { x: 59, z: -ROAD, dir: 'n', half: 3 }, { x: 59, z: ROAD, dir: 's', half: 3 }, { x: LANE.x, z: ROAD, dir: 's', half: 3.6 }, { x: LANE.x2, z: ROAD, dir: 's', half: 3.6 }, { x: STORAGE.x, z: -ROAD, dir: 'n', half: 4 }, { x: -ROAD, z: -30, dir: 'w', half: 3 }, { x: HAY.x, z: -ROAD, dir: 'n', half: 3 }, { x: FAB.x, z: -ROAD, dir: 'n', half: 4 }, { x: FAB.x + 22, z: -ROAD, dir: 'n', half: 3 },
   { x: ROAD, z: 112, dir: 'e', half: 3 }, { x: EAST - ROAD, z: 112, dir: 'w', half: 3 }, { x: -125, z: SOUTH - ROAD, dir: 'n', half: 3 }, { x: 22, z: SOUTH - ROAD, dir: 'n', half: 3 }, { x: -66, z: NORTH + ROAD, dir: 's', half: 3 }, { x: 82, z: NORTH + ROAD, dir: 's', half: 3 }, { x: EAST - ROAD, z: -60, dir: 'w', half: 3 },
 ];
 /** Yog'och ko'prik: dala yo'li daryodan shu yerda o'tadi */
 export const BRIDGE = { x: riverX(112), z: 112, w: 12.8, d: 3.6 };
 /** Dala yo'llari: nuqtalar va yarim eni */
 export const TRACKS: { pts: P2[]; half: number }[] = [
-  { pts: [[59, -ROAD - 0.2], [59, -76]], half: 3 }, { pts: [[59, ROAD + 0.2], [59, 55]], half: 3 }, { pts: [[-ROAD - 0.2, -30], [-14, -30]], half: 3 }, { pts: [[LANE.x, ROAD + 0.2], [LANE.x, LANE.z1 + 1]], half: 3.6 }, { pts: [[LANE.x2, ROAD + 0.2], [LANE.x2, LANE.z1 + 1]], half: 3.6 }, { pts: [[HAY.x, -ROAD - 0.2], [HAY.x, HAY.z0]], half: 3 },
+  { pts: [[59, -ROAD - 0.2], [59, -76]], half: 3 }, { pts: [[59, ROAD + 0.2], [59, 55]], half: 3 }, { pts: [[-ROAD - 0.2, -30], [-14, -30]], half: 3 }, { pts: [[LANE.x, ROAD + 0.2], [LANE.x, LANE.z1 + 1]], half: 3.6 }, { pts: [[LANE.x2, ROAD + 0.2], [LANE.x2, LANE.z1 + 1]], half: 3.6 }, { pts: [[HAY.x, -ROAD - 0.2], [HAY.x, HAY.z0]], half: 3 }, { pts: [[FAB.x, -ROAD - 0.2], [FAB.x, FAB.z + FAB.d / 2]], half: 4 }, { pts: [[FAB.x, FAB.z - FAB.d / 2], [FAB.x, -84], [FAB.x + 22, -84], [FAB.x + 22, -ROAD - 0.2]], half: 3 },
   ...LANE.rows.flatMap(z => [[LANE.x + 3.2, -60.5], [LANE.x - 3.2, LANE.x2 + 3.2], [LANE.x2 - 3.2, -203.5]].map(([a, b]) => ({ pts: [[a, z], [b, z]] as P2[], half: 2.1 }))),
   { pts: [[ROAD + 0.2, 112], [BRIDGE.x - 12, 112]], half: 3 }, { pts: [[BRIDGE.x + 12, 112], [EAST - ROAD - 0.2, 112]], half: 3 },
   { pts: [[-125, SOUTH - ROAD - 0.2], [-125, 131.2]], half: 3 }, { pts: [[LANE.x - 3.4, 128], [LANE.x2 + 3.4, 128]], half: 3 }, { pts: [[-128.2, 179], [-198, 179]], half: 3 }, { pts: [[-121.8, 179], [-61, 179]], half: 3 },
@@ -57,7 +60,7 @@ export const TRACKS: { pts: P2[]; half: number }[] = [
 /** Tuproq maydonchalar: [x0, z0, x1, z1] */
 export const PADS: [number, number, number, number][] = [
   [STORAGE.x - 13, -52, STORAGE.x + 13, STORAGE.z + 13], [-59, -41, -37, -27], [MARKET.x - 17, MARKET.z - 11, MARKET.x + 17, -ROAD], [STORAGE.x - 4, -ROAD - 3.5, STORAGE.x + 4, -ROAD], [-65, -53, -58, -35], [-112.5, -65.6, -56, -52.2], [-59, -57.4, -37, -41], [-65, -35, -57, -20], [-59, -41, -54, -20],
-  [34, 99, 102, 109.4], [68.4, 66, 89, 100], [102, 86, 120, 109.4], [232, -68, 241, -36],
+  [FAB.x - 15, -17.6, FAB.x + 15, -13], [34, 99, 102, 109.4], [68.4, 66, 89, 100], [102, 86, 120, 109.4], [232, -68, 241, -36],
 ];
 const boxes = TRACKS.flatMap(t => t.pts.slice(1).map((q, i) => { const p = t.pts[i]; return [Math.min(p[0], q[0]) - t.half, Math.min(p[1], q[1]) - t.half, Math.max(p[0], q[0]) + t.half, Math.max(p[1], q[1]) + t.half]; }));
 export const onDirt = (x: number, z: number, m = 0) => PADS.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m) || boxes.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
@@ -82,7 +85,7 @@ export const nearWater = (x: number, z: number, m: number) => CANALS.some(l => g
 
 /** Tekislangan hududlar: bu yerlarda yer do'nglari yo'q */
 export const FLATS: [number, number, number, number][] = [
-  [-212, 10, -50, 132], [-118, -86, -54, -48], [148, 100, 172, 124], [-154, -64, -84, -2], [-238, 126, -50, 226], [-240, -160, -8, -142], [-240, -160, -194, 226], [-142, -222, -10, -150], [8, -222, 138, -142], [14, 106, 104, 226], [28, 54, 142, 118], [170, 34, 252, 176], [184, -126, 256, -30], [18, -70, 134, -56], [-280, -140, -224, -30], [234, 10, 288, 108], [100, 170, 140, 182],
+  [-212, 10, -50, 132], [-206, -94, -150, -6], [-118, -86, -54, -48], [148, 100, 172, 124], [-154, -64, -84, -2], [-238, 126, -50, 226], [-240, -160, -8, -142], [-240, -160, -194, 226], [-142, -222, -10, -150], [8, -222, 138, -142], [14, 106, 104, 226], [28, 54, 142, 118], [170, 34, 252, 176], [184, -126, 256, -30], [18, -70, 134, -56], [-280, -140, -224, -30], [234, 10, 288, 108], [100, 170, 140, 182],
 ];
 /** Ikkinchi va uchinchi baza: garaj markazi va burilishi (90° ga karrali) */
 export interface Base { x: number; z: number; rot: number; hall: boolean; shed: [number, number] | null }

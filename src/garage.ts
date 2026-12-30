@@ -3,7 +3,7 @@ import { gable } from './village';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AYVON, GARAGE, HALL, BARN, BAY_W, SHED_W } from './config';
-import { BASES, type Base } from './map';
+import { BASES, inFab, type Base } from './map';
 import { bake, box, group, solid, type Model, type Part } from './models';
 import { wheel } from './tractorModel';
 
@@ -127,7 +127,7 @@ function hall(scene: THREE.Object3D, main: boolean) {
   const g = new THREE.Group(); g.position.set(0, 0, 16); g.add(group(merged(p))); const lamps = merged([-6, -2, 2, 6].map(z => box(2.4, 0.07, 0.2, 0xfffbe6, 1, 4.55, z)))[0]; g.add(new THREE.Mesh(lamps.geo, lampMat)); const s = board(main ? 'TRAKTORLAR' : 'OMBOR', 6.4, 1.1); s.rotation.y = Math.PI / 2; s.position.set(X + 0.2, 4.75, 0); g.add(s); scene.add(g);
 }
 /** Tom ostida kamera pastga tushadi */
-export const roofed = (x: number, z: number, m = 0) => !!within(ROOFS, x, z, m);
+export const roofed = (x: number, z: number, m = 0) => !!within(ROOFS, x, z, m) || inFab(x, z, m);
 export const inGarage = (x: number, z: number) => !!within(GARAGES, x, z, 0);
 /** Traktor turgan garajning chegaralari: kamera devordan chiqib ketmasligi uchun */
 export const garageBox = (x: number, z: number) => within(GARAGES, x, z, 0);

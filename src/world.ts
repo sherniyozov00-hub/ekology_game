@@ -9,11 +9,12 @@ import { buildBarn, buildHomes, buildMarket, plate } from './village';
 import { metres, waterMaterial } from './water';
 import { NAT } from './nature';
 import { craggy } from './relief';
-import { ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
+import { inFab, ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
 import { box, cut, gather, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
 import { SIDE, buildStreets, type Soft } from './streets';
 import { buildFarmyard } from './farmyard';
+import { Fabrika } from './fabrika';
 import { seeThrough, TRUNK, type Species, type Spot } from './trees';
 
 /* ---------- Shovqin ---------- */
@@ -47,13 +48,13 @@ function mesh(x: number, z: number): number {
   return f + g <= 1 ? a + f * (d - a) + g * (b - a) : c + (1 - f) * (b - c) + (1 - g) * (d - c);
 }
 /** Yer sathi: asfalt va ko'prik biroz baland */
-export const groundY = (x: number, z: number) => { if (onRoad(x, z, 0.1)) return 0.07; if (onBridge(x, z)) return 0.16; if (onWalk(x, z)) return 0.17; const y = mesh(x, z); return y < -0.5 && onRoad(x, z, 2.2) ? 0.07 : y; };   // ko'prik chetida g'ildirak daryoga tushib ketmaydi
+export const groundY = (x: number, z: number) => { if (onRoad(x, z, 0.1) || inFab(x, z, 0.3)) return 0.07; if (onBridge(x, z)) return 0.16; if (onWalk(x, z)) return 0.17; const y = mesh(x, z); return y < -0.5 && onRoad(x, z, 2.2) ? 0.07 : y; };   // ko'prik chetida g'ildirak daryoga tushib ketmaydi
 
 /* ---------- Yer turi va mayda notekislik ---------- */
 /** Qo'yxona va otxona hududi */
 export const inPen = (x: number, z: number, m = 0) => Object.values(PENS).some(p => x > p.x0 - m && x < p.x1 + m && z > p.barn.z - p.barn.h / 2 - m && z < p.z1 + m);
 export const inField = (x: number, z: number, m = 0) => FIELDS.some(f => x > f.x - m && x < f.x + f.w + m && z > f.z - m && z < f.z + f.h + m);
-export const surfaceAt = (x: number, z: number): Surface => (onRoad(x, z, 0.6) || onWalk(x, z) ? 'road' : onBridge(x, z) ? 'dirt' : inField(x, z) ? 'soil' : onDirt(x, z) ? 'dirt' : 'grass');
+export const surfaceAt = (x: number, z: number): Surface => (onRoad(x, z, 0.6) || onWalk(x, z) || inFab(x, z, 0.4) ? 'road' : onBridge(x, z) ? 'dirt' : inField(x, z) ? 'soil' : onDirt(x, z) ? 'dirt' : 'grass');
 const ROUGH: Record<Surface, number> = { road: 0.008, dirt: 0.035, grass: 0.07, soil: 0.075 };
 /** Dala holati: shudgorda g'ildirak balandroq va notekis yuradi. [balandlik, notekislik] — main.ts to'ldiradi */
 export const tilth: { at: (x: number, z: number) => [number, number] } = { at: () => [0.04, 1] };
@@ -250,7 +251,7 @@ function stones(scene: THREE.Scene) {
   const scatter = (name: string, n: number, from: number, to: number, s0: number, s1: number, ymin: number, ymax: number) => {
     const at: THREE.Matrix4[] = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (let k = 0; at.length < n && k < n * 60; k++) {
-      const a = r() * 6.283, d = Math.sqrt(from * from + r() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = mesh(x, z); if (onRoad(x, z, 7) || nearWater(x, z, 3) || inField(x, z, 9) || inPen(x, z, 4) || onDirt(x, z, 4) || y < ymin || y > ymax || hitAt(x, z, 4)) continue;
+      const a = r() * 6.283, d = Math.sqrt(from * from + r() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = mesh(x, z); if (onRoad(x, z, 7) || nearWater(x, z, 3) || inField(x, z, 9) || inPen(x, z, 4) || inFab(x, z, 5) || onDirt(x, z, 4) || y < ymin || y > ymax || hitAt(x, z, 4)) continue;
       // Tik yonbag'irda tosh muallaq qolmasligi uchun atrofidagi eng past nuqtaga cho'ktiriladi
       let low = y; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) low = Math.min(low, mesh(x + i * 4, z + j * 4)); if (y - low > 1.7) continue;
       const s = s0 + r() * (s1 - s0); at.push(new THREE.Matrix4().compose(new THREE.Vector3(x, (d > VALLEY ? low : y) - (d > VALLEY ? 0.3 : 0.12) * s, z), q.setFromAxisAngle(up, r() * 7).clone(), new THREE.Vector3(s, s * 0.85, s))); if (d < VALLEY) addPost(x, z, (name === 'rock' ? 0.8 : 1.7) * s);
@@ -269,7 +270,7 @@ function plantTrees(): Spot[] {
   /** gap — boshqa daraxtgacha eng kam masofa */
   const put = (t: Species, x: number, z: number, s: number, gap: number, road = 6.5): boolean => {
     const y = mesh(x, z), i = Math.floor(x / C), j = Math.floor(z / C);
-    if (onRoad(x, z, road) || nearWater(x, z, 1.4) || onDirt(x, z, 2.5) || inField(x, z, t === 'buta' ? 6.6 : 8) || inPen(x, z, 3) || y < -0.75 || hitAt(x, z, t === 'buta' ? 1.4 : t === 'chinor' ? 3.4 : 2.2)) return false;
+    if (onRoad(x, z, road) || nearWater(x, z, 1.4) || onDirt(x, z, 2.5) || inField(x, z, t === 'buta' ? 6.6 : 8) || inPen(x, z, 3) || inFab(x, z, 5) || y < -0.75 || hitAt(x, z, t === 'buta' ? 1.4 : t === 'chinor' ? 3.4 : 2.2)) return false;
     if (Math.hypot(x - STORAGE.x, z - STORAGE.z) < 19 || Math.hypot(x - MARKET.x, z - MARKET.z) < 21) return false;
     const R = Math.ceil(gap / C); for (let a = i - R; a <= i + R; a++) for (let b = j - R; b <= j + R; b++) for (const o of near.get(`${a},${b}`) ?? []) if (Math.hypot(o.x - x, o.z - z) < (o.t === 'buta' ? Math.min(gap, 2.2) : gap)) return false;
     const o = { t, x, y: y - 0.06, z, s }, k = `${i},${j}`, l = near.get(k); if (l) l.push(o); else near.set(k, [o]); out.push(o); return true;
@@ -286,12 +287,12 @@ function plantTrees(): Spot[] {
   for (let z = -385; z < 385; z += 4) for (const s of [-1, 1]) if (r() < 0.5) put('buta', riverX(z) + s * (12.8 + r() * 5), z + j(2), 0.7 + r() * 0.6, 2.4);
   // 4. Olma bog'i: qator-qator, orasidan traktor o'tadi. Pastroqda o'rikzor
   const k = FIELDS.findIndex(f => f.crop === 'olma'); for (let i = 0; i < Math.round(FIELDS[k].w * FIELDS[k].h / FIELDS[k].cw! / FIELDS[k].ch!); i++) { const [x, z] = appleTree(k, i); out.push({ t: 'orik', x, y: mesh(x, z) - 0.05, z, s: 1.18 }); }
-  for (const [x0, z0, x1, z1] of [[-52, 94, -26, 118], [-48, 134, -14, 216], [106, 134, 130, 168], [182, -214, 246, -150], [-201, 97, -176, 122], [-162, 97, -138, 122], [-196, -132, -142, -76], [270, 128, 318, 200], [-318, -40, -274, 20], [100, -128, 134, -88]]) for (let x = x0; x <= x1; x += 6.2) for (let z = z0; z <= z1; z += 6.2) put('orik', x + j(0.25), z + j(0.25), 0.86 + r() * 0.26, 4);
+  for (const [x0, z0, x1, z1] of [[-52, 94, -26, 118], [-48, 134, -14, 216], [106, 134, 130, 168], [182, -214, 246, -150], [-201, 97, -176, 122], [-162, 97, -138, 122], [-206, -138, -152, -96], [270, 128, 318, 200], [-318, -40, -274, 20], [100, -128, 134, -88]]) for (let x = x0; x <= x1; x += 6.2) for (let z = z0; z <= z1; z += 6.2) put('orik', x + j(0.25), z + j(0.25), 0.86 + r() * 0.26, 4);
   // 5. Hovli va uylar yonidagi soya daraxtlari
   for (const [x, z, s] of [[-32, -58, 1.12], [-62, -78, 1], [-33, -76, 1.05], [-104, -58, 1.1], [-88, -14, 1], [-20, -72, 0.95], [160, -24, 1.05], [214, -26, 1.1], [205, 30, 1]]) put('chinor', x, z, s, 6);
   for (const [x, z] of HOMES) { const o = Math.abs(x) < 40 ? Math.sign(x) : 0, q = o ? 0 : Math.sign(z); put('chinor', x + o * 9 + j(1), z + q * 9 + (r() < 0.5 ? 5 : -5), 0.75 + r() * 0.2, 6); for (let k = 0; k < 3; k++) put('orik', x + o * (6.5 + r() * 7) + j(3), z + q * 8 + j(7), 0.8 + r() * 0.25, 4.5); for (let k = 0; k < 4; k++) put('buta', x + o * 4.4 + j(4.6), z + j(4.8), 0.55 + r() * 0.35, 1.5, 3); }
   // 6. O'tloqdagi to'dalar: markazda katta daraxt, chetida mayda va buta
-  for (const [gx, gz, R] of [[104, 92, 26], [62, 128, 24], [-58, 132, 28], [-130, -72, 26], [-64, -140, 28], [64, -124, 26], [112, -104, 22], [196, 84, 22], [192, -92, 24], [-176, -34, 20], [28, 176, 22], [-24, -182, 20], [108, 168, 24], [-120, 158, 24], [-186, -110, 22], [-300, 210, 30], [-330, -130, 30], [-290, -210, 26], [-210, -290, 30], [-90, -300, 32], [70, -310, 32], [190, -300, 28], [310, -210, 30], [350, -40, 28], [330, 130, 30], [300, 240, 30], [200, 310, 30], [90, 290, 30], [-60, 300, 32], [-180, 290, 30], [-360, 20, 26], [-150, 330, 26], [150, -360, 26], [225, 190, 20], [-226, 60, 12], [-228, 110, 10], [40, -110, 20]]) {
+  for (const [gx, gz, R] of [[104, 92, 26], [62, 128, 24], [-58, 132, 28], [-130, -72, 26], [-64, -140, 28], [64, -124, 26], [112, -104, 22], [196, 84, 22], [192, -92, 24], [28, 176, 22], [-24, -182, 20], [108, 168, 24], [-120, 158, 24], [-196, -118, 16], [-300, 210, 30], [-330, -130, 30], [-290, -210, 26], [-210, -290, 30], [-90, -300, 32], [70, -310, 32], [190, -300, 28], [310, -210, 30], [350, -40, 28], [330, 130, 30], [300, 240, 30], [200, 310, 30], [90, 290, 30], [-60, 300, 32], [-180, 290, 30], [-360, 20, 26], [-150, 330, 26], [150, -360, 26], [225, 190, 20], [-226, 60, 12], [-228, 110, 10], [40, -110, 20]]) {
     for (let k = 0; k < 60; k++) { const a = r() * 6.283, d = R * Math.sqrt(r()), e = d / R; put('chinor', gx + Math.cos(a) * d, gz + Math.sin(a) * d * 0.8, (1.12 - e * 0.35) * (0.88 + r() * 0.24), 6.2 - e * 1.2); }
     for (let k = 0; k < 26; k++) { const a = r() * 6.283, d = R * (0.75 + r() * 0.5); put('buta', gx + Math.cos(a) * d, gz + Math.sin(a) * d * 0.8, 0.7 + r() * 0.8, 2.6); }
   }
@@ -309,6 +310,6 @@ function plantTrees(): Spot[] {
 }
 
 export function buildWorld(scene: THREE.Scene) {
-  terrain(scene); roads(scene); water(scene); village(scene); const irrigation = buildIrrigation(scene, addWall, addPost); stones(scene); gather(scene);
-  return { irrigation, garage, yard, spots: plantTrees() };
+  terrain(scene); roads(scene); water(scene); village(scene); const irrigation = buildIrrigation(scene, addWall, addPost); stones(scene); const fab = new Fabrika(scene, addWall); gather(scene);
+  return { fab, irrigation, garage, yard, spots: plantTrees() };
 }
