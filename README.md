@@ -319,6 +319,16 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 
 Oldingi versiyalar: `ferma-2d` va `ecostan-v1` branchlarida.
 
+## iPhone va iPad ilovasi (App Store)
+
+`ios/` papkasida Xcode loyihasi bor: o'yin fayllari ilovaning ichida turadi, internetsiz ochiladi, eslatma va rasm saqlash telefonning o'zi orqali ishlaydi. Ferma holati ilova yopilganda alohida faylga ham nusxalanadi.
+
+```
+npx vite build && node tools/ios.mjs      # build/ios: tayyor loyiha
+```
+
+Loyihani Mac'da Xcode ochadi (`TozaFerma.xcodeproj`). Bosqichlar `ios/OQING.txt` da. Bu loyiha Mac'da hali yig'ib ko'rilmagan. iPhone ilovasida promokod oynasi yo'q (App Store qoidasi 3.1.1), o'rniga "Pul topish" oynasi chiqadi.
+
 ## Android ilovasi (APK)
 
 `./tools/apk.sh 1.0` buyrug'i o'yinni yig'ib, `build/Toza-ferma-1.0.apk` faylini chiqaradi. Gradle ham, internet ham kerak emas, faqat Ubuntu paketlari: `aapt apksigner zipalign dalvik-exchange libandroid-23-java` va JDK.
