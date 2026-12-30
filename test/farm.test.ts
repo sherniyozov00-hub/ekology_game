@@ -1,5 +1,5 @@
 import { som } from '../src/som';
-import { burn, buyFuel, fine, litres, neighbour, per100, room, spec, tank, thirst } from '../src/farm';
+import { burn, buyFuel, fine, fuelPrice, litres, neighbour, per100, petrol, ride, room, spec, tank, thirst } from '../src/farm';
 import { bestKit, buyKit, fixCost, wearRate } from '../src/farm';
 import { LEVELS, board, climb, cleanName, fetchTop, levelOf, rivals, score } from '../src/rating';
 import { cleanCode, redeem } from '../src/promo';
@@ -21,6 +21,15 @@ const wait = (fm: Farm, sec: number) => { for (let i = 0; i < sec; i++) { fm.fie
 /** O'rish va press: o'rgich poyani uyum qiladi, press uni o'raydi */
 const reap = (fm: Farm, k: number) => { sweep(fm, k, 'mower'); return sweep(fm, k, 'baler'); };
 const K = (c: string) => FIELDS.findIndex(f => f.crop === c);
+
+describe('muravey', () => {
+  const M = TRACTORS.findIndex(t => t.moto);
+  it("vosita ulamaydi, o'z kuzovida yuk tashiydi, benzinda yuradi", () => {
+    const fm = newFarm(); fm.coins = 1e9; fm.tool = 'plow'; expect(buyTractor(fm, M)).toBe(true); expect(fm.tractor).toBe(M); expect(fm.tool).toBe('cart'); expect(loadMax(fm)).toBe(TRACTORS[M].moto); expect(petrol(fm)).toBe(true); expect(fuelPrice(fm)).toBe(RULES.petrol);
+    fm.cart = ['beda', 'beda', 'beda', 'beda']; expect(nextTask(fm, STORAGE)?.kind).toMatch(/store|feed/); ride(fm, 0); expect(loadMax(fm)).toBeGreaterThan(4); expect(petrol(fm)).toBe(false);
+    const o = JSON.parse(JSON.stringify(pack(fm))); o.tractor = M; o.tool = 'plow'; expect(upgrade(o).tool).toBe('cart'); expect(COMBINE).toBe(TRACTORS.length);
+  });
+});
 
 describe('katta dala', () => {
   it("pishgan beda press bo'ladi va qayta o'sadi", () => {

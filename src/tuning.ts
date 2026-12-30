@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { solid, type Part } from './models';
-import { KLASS, gear, glossy, lamp } from './tractorModel';
+import { KLASS, WHEELS, gear, glossy, lamp } from './tractorModel';
 import { PARTS, cleanPlate, type PartId, type Plate, type Tune } from './tunes';
 
 /** Yo'l yoritish kuchi va rangi */
@@ -23,6 +23,8 @@ export const SPOTS: Spot[] = [
   { ...box4([0.37, 1.38, 3.56, 0.2, 0.12], [0.68, 4.27, 0.45], [1.25, 3.35, 0.32], 3.1), rear: [2.72, -0.7], flank: [0.74, 0.9, 1.52], pipe: [-0.89, 1.6, 3.0, 1.12], side: [1.24, 2.46, 0.964, 0.21, 0.39], shield: [0.72, 1.46, 2.84, 1.235, 0.985] },
   { ...box4([0.56, 1.1, 4.11, 0.28, 0.26], [0.95, 4.13, 0.7], [1.3, 3.5, 0.4], 3.1), rear: [2.72, -0.63], flank: [0.86, 0.92, 1.4], pipe: [-0.94, 1.6, 3.2, 1.3], side: [1.3, 2.44, 1.044, 0.21, 0.45], shield: [0.74, 1.48, 2.84, 1.145, 0.99] },
   { ...box4([0.36, 2.1, 3.35, 0.2, 0.18], [1.07, 3.745, 0.46], [1.3, 3.1, 0.4], 3.08), rear: [2.7, -0.62], flank: [1.32, 1.38, 0.5], pipe: [-0.3, 2.08, 3.05, 2.3], side: [1.2, 2.44, 1.084, 0.21, 0.33], shield: [0.74, 1.48, 2.82, 1.125, 1.05] },
+  { roof: [2.2, 1.2, 0.9, 0.3], head: [0, 1.036, 2.13, 0.2, 0.2], bump: [0.82, 2.66, 0.09], rear: [0.53, -1.0], flank: [0.77, 0.9, 0], pipe: [0.34, 0.3, 0.36, -0.9], hood: [1.3, 1.8, 0.1], glassTop: [1.5, 2], side: [0.43, 1.44, 1.93, 0.13, 0.1], shield: [0.01, 1.2, 1.3, 2.2, 2.2] },
+  { roof: [2.24, 2.55, 1.35, 0.6], head: [0.41, 0.98, 3.13, 0.2, 0.2], bump: [0.755, 3.17, 0.4], rear: [0.57, -1.38], flank: [0.82, 0.95, 0], pipe: [0.34, 0.32, 0.4, -1.25], hood: [1.7, 2.3, 0.1], glassTop: [2.05, 2.5], side: [0.66, 1.62, 2.622, 0.16, 0.225], shield: [0.555, 1.24, 2.1, 2.73, 2.5] },
   { roof: [4, 1.85, 0.2, 0.78], head: [0.8, 2.12, 2.16, 0.24, 0.14], bump: [1.62, 2.2, 0.5], rear: [2.05, -4.62], flank: [1.42, 1.75, -2.9], pipe: [-0.95, 3, 3.95, -3.3], hood: [-4, -2.4, 0.9], glassTop: [3.6, 1.7], side: [1.22, 3.32, 1.883, 0.23, 0.39], shield: [0.7, 2.35, 3.72, 2.018, 1.753] },
 ];
 SPOTS[KLASS].pipe[0] = -0.555;
@@ -96,7 +98,7 @@ export class Outfit {
     const S = SPOTS[kind], M: Part[] = [], X: Part[] = [], L: Part[] = [], T = (k: PartId) => tune[k] ?? 0, col = (k: PartId) => PARTS[k].opts[T(k)]?.c ?? 0xffffff;
     const [hx, hy, hz, hw, hh] = S.head, [by, bz, bw] = S.bump, [ry, rf, rb, rw] = S.roof; let front = bz + 0.012;
     // Faralar: yangi blok zavod farasining ustini yopadi
-    if (T('lamp')) for (const s of [-1, 1]) {
+    if (T('lamp') && hx) for (const s of [-1, 1]) {
       const x = s * hx, z = hz + 0.02, c = col('lamp'), r = Math.min(hw, hh * 1.15) / 2; if (T('lamp') !== 2) M.push(box(hw + 0.05, hh + 0.05, 0.12, 0x15181b, x, hy, z - 0.03));
       if (T('lamp') === 1) for (const i of [-1, 0, 1]) L.push(box(hw * 0.27, hh * 0.72, 0.03, c, x + i * hw * 0.33, hy, z + 0.03));
       else if (T('lamp') === 2) { X.push(solid(new THREE.TorusGeometry(r + 0.03, 0.022, 8, 24), 0xe6ecef, x, hy, z + 0.03)); L.push(solid(new THREE.SphereGeometry(r + 0.025, 18, 10).scale(1, 1, 0.42), c, x, hy, z - 0.005)); }
@@ -127,7 +129,7 @@ export class Outfit {
     if (T('plate')) {
       const tex = picture(drawPlate(plate.text, T('plate'))), mat = new THREE.MeshLambertMaterial({ map: tex }), G: THREE.BufferGeometry[] = []; this.junk.push(tex, mat);
       const put = (x: number, y: number, z: number, turn: number, w = 0.62) => { G.push(new THREE.PlaneGeometry(w, w * 0.219).rotateY(turn).translate(x, y, z)); const d = 0.014; M.push(solid(new THREE.BoxGeometry(w + 0.03, w * 0.219 + 0.03, 0.02).rotateY(turn), 0x15181b, x - Math.sin(turn) * d, y, z - Math.cos(turn) * d)); };
-      const big = kind === KLASS ? 0.7 : 0.62; if (plate.at & 1) put(0, by, front + 0.014, 0); if (plate.at & 2) put(0, S.rear[0], S.rear[1] - 0.012, Math.PI, big);
+      const big = kind === KLASS ? 0.7 : 0.62; if (plate.at & 1 && hx) put(0, by, front + 0.014, 0); if (plate.at & 2) put(0, S.rear[0], S.rear[1] - 0.012, Math.PI, big);
       if (plate.at & 4) for (const s of [-1, 1]) put(s * (S.flank[0] + 0.016), S.flank[1], S.flank[2], s * FACE, kind === KLASS ? 0.9 : 0.62);
       if (plate.at & 8) { const y = ry + (T('bar') ? 0.36 : 0.16), z = rf - 0.12; put(0, y, z + 0.03, 0, 0.9); put(0, y, z - 0.03, Math.PI, 0.9); for (const s of [-1, 1]) M.push(box(0.03, 0.22, 0.03, 0x2a2f34, s * 0.3, y - 0.14, z)); }
       if (G.length) { const o = new THREE.Mesh(mergeGeometries(G), mat); o.receiveShadow = true; this.root.add(o); }
@@ -140,7 +142,7 @@ export class Outfit {
       if (G.length) { const o = new THREE.Mesh(mergeGeometries(G), mat); o.receiveShadow = true; o.renderOrder = 1; this.root.add(o); }
     }
     // Ostki nur yerga tushadi
-    if (T('neon')) { this.under = new THREE.MeshBasicMaterial({ map: glowDot(), color: col('neon'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.junk.push(this.under); const o = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 7.4).rotateX(-FACE), this.under); o.position.set(0, 0.07, 1.4); o.renderOrder = 2; this.root.add(o); const c = col('neon'); for (const s of [-1, 1]) L.push(box(0.03, 0.03, 1.7, c, s * 0.33, 0.6, 1.9)); }
+    if (T('neon')) { this.under = new THREE.MeshBasicMaterial({ map: glowDot(), color: col('neon'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.junk.push(this.under); const moto = !!WHEELS[kind].moto, o = new THREE.Mesh(new THREE.PlaneGeometry(moto ? 2.9 : 4.6, moto ? 4.8 : 7.4).rotateX(-FACE), this.under); o.position.set(0, 0.07, moto ? 0.9 : 1.4); o.renderOrder = 2; this.root.add(o); const c = col('neon'); for (const s of [-1, 1]) L.push(moto ? box(0.02, 0.02, 1.5, c, s * 0.4, 0.55, 0) : box(0.03, 0.03, 1.7, c, s * 0.33, 0.6, 1.9)); }
     // Kabina oynasiga osiladigan taqinchoq
     if (T('charm')) {
       const h = this.hang = new THREE.Group(), p: Part[] = [rod(0.0035, 0.12, 0xeae2cf, 0, -0.06, 0)], k = T('charm');

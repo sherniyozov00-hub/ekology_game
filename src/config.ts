@@ -113,8 +113,6 @@ export const RULES = {
 };
 /** Do'kondagi traktorlar: kuch, tezlik, burilish va tishlashish — birinchisiga nisbatan */
 export interface TractorDef { /** dvigatel kuchi, ot kuchi: yoqilg'i sarfi shundan chiqadi */ hp: number; /** muravey: uch g'ildirakli yuk mototsikli, nechta press yoki yashik sig'adi */ moto?: number; name: string; price: number; about: string; /** salarka baki, litr */ tank: number; power: number; top: number; turn: number; grip: number; paint: number }
-/** Kombayn alohida sotib olinadi (UPS.comb) va o'rgich o'rnida yuradi, shuning uchun traktorlar ro'yxatida yo'q */
-export const COMBINE = 10, HARVESTER: TractorDef = { hp: 330, tank: 500, name: 'Xirmon', price: 0, about: '', power: 2.6, top: 0.95, turn: 1, grip: 1.45, paint: 0 };
 export const TRACTORS: TractorDef[] = [
   { hp: 110, tank: 130, name: 'Karvon', price: 0, about: 'Ishonchli, har ishga yaraydi', power: 1, top: 1, turn: 1, grip: 1, paint: 0 },
   { hp: 90, tank: 130, name: 'Chaqmoq', price: 227e6, about: 'Yengil va juda tez', power: 1.2, top: 1.35, turn: 1.15, grip: 1.05, paint: 3 },
@@ -126,7 +124,12 @@ export const TRACTORS: TractorDef[] = [
   { hp: 200, tank: 300, name: 'Tulpor', price: 740e6, about: "Eng zamonaviysi: tez va kuchli", power: 2, top: 1.42, turn: 1.15, grip: 1.35, paint: 0 },
   { hp: 420, tank: 410, name: "Bo'ron", price: 1493.6e6, about: "Gigant: olti g'ildirak, katta kuch", power: 2.8, top: 1.2, turn: 0.95, grip: 1.55, paint: 5 },
   { hp: 620, tank: 600, name: 'Temirtan', price: 3200e6, about: "Butun zanjirli, loyda ham botmaydi", power: 3, top: 0.95, turn: 1.05, grip: 1.9, paint: 1 },
+  // Yuk mototsikllari: vosita ulanmaydi, o'z kuzovida yuk tashiydi. moto — nechta press yoki yashik sig'adi
+  { hp: 17, moto: 4, tank: 14, name: 'Muravey', price: 32e6, about: "Tez va tejamkor, 4 ta yuk oladi", power: 1, top: 1.12, turn: 1.3, grip: 1, paint: 2 },
+  { hp: 26, moto: 6, tank: 22, name: 'Muravey Maxi', price: 54e6, about: "Soyabonli, qo'sh balonli, 6 ta yuk", power: 1.15, top: 1.05, turn: 1.15, grip: 1.05, paint: 1 },
 ];
+/** Kombayn alohida sotib olinadi (UPS.comb) va o'rgich o'rnida yuradi, shuning uchun traktorlar ro'yxatida yo'q */
+export const COMBINE = TRACTORS.length, HARVESTER: TractorDef = { hp: 330, tank: 500, name: 'Xirmon', price: 0, about: '', power: 2.6, top: 0.95, turn: 1, grip: 1.45, paint: 0 };
 /** Valdan aylanadigan vositalar dvigateldan qo'shimcha quvvat oladi, kVt */
 export const PTO: Partial<Record<ToolId, number>> = { baler: 22, mower: 26, digger: 18, planter: 6, sprayer: 9, picker: 8 };
 /** Vositalarning katta turi: keng ishlaydi, arava esa ko'proq oladi */

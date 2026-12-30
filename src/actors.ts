@@ -10,12 +10,13 @@ import { APPLES, crate, fence, yardCorner, type Kit } from './plants';
 import { box, group, joined, model, solid, still, type Model } from './models';
 import { roadGap } from './map';
 import type { Jet } from './irrigation';
-import { BALE_R, Vehicle, type Rig } from './physics';
+import { BALE_R, MOTO, TRACTOR, Vehicle, type Rig } from './physics';
+import { BED, cabDriver, motoWheel, muravey, rider } from './muravey';
 import { GLASS, Outfit } from './tuning';
 import { PARTS, type Plate, type Tune } from './tunes';
 import { fleetBody } from './fleet';
 import { Salon, helm, moody } from './salon';
-import { KLASS, RIMMAT, gear, glass, glossy, SEAT, Track, WHEELS, driver, klass, klassLabels, wheel } from './tractorModel';
+import { FORE, KLASS, RIMMAT, gear, glass, glossy, SEAT, Track, WHEELS, klass, klassLabels, wheel } from './tractorModel';
 import { SHELTER, addWall, appleTree, groundY, rideY, rng } from './world';
 
 /** Har bir arava: og'irligi, o'qigacha masofa, ish paytidagi qarshilik, to'qnashuv nuqtalari */
@@ -37,20 +38,21 @@ const LONG = [...RIGS.mower.body.slice(0, 1), { x: -3.6, z: 6.6, r: 0.9 }, { x: 
 /** Plug korpuslari: o'rtadan yon masofa va uzunasiga joyi (tirkama nuqtasidan) */
 export const bodies = (big: boolean) => { const n = big ? 14 : 10; return Array.from({ length: n }, (_, i) => ({ x: ((n - 1) / 2 - i) * 0.5, z: -1.55 - i * (big ? 0.3 : 0.4) })); };
 const LIFT: Record<ToolId, number> = { plow: 0.62, harrow: 0.45, leveler: 0, planter: 0.38, sprayer: 0.25, mower: 0, picker: 0, baler: 0, digger: 0, cart: 0 };
+const LITTLE = 0.56;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /* ---------- Traktor ---------- */
 export class Tractor {
   root = new THREE.Group();
-  phys = new Vehicle(); man: THREE.Group; helm = new THREE.Group(); screen: THREE.Mesh; private frame = new THREE.Group(); lift = 1; private heads: THREE.Object3D[] = []; private tanks: THREE.Object3D[] = []; folds: { o: THREE.Object3D; k: number }[] = []; private spins: { id: ToolId; o: THREE.Object3D; axis: 'x' | 'y'; k: number }[] = []; private gates: THREE.Object3D[] = []; private gate = 9; private tip = 0; private tilt = 0; private mounds: THREE.Mesh[] = []; private pile = 0;
+  phys = new Vehicle(); man: THREE.Group; private crew: THREE.Group[] = []; helm = new THREE.Group(); screen: THREE.Mesh; private frame = new THREE.Group(); lift = 1; private heads: THREE.Object3D[] = []; private tanks: THREE.Object3D[] = []; folds: { o: THREE.Object3D; k: number }[] = []; private spins: { id: ToolId; o: THREE.Object3D; axis: 'x' | 'y'; k: number }[] = []; private gates: THREE.Object3D[] = []; private gate = 9; private tip = 0; private tilt = 0; private mounds: THREE.Mesh[] = []; private pile = 0;
   private bodies: { root: THREE.Group; wheels: { o: THREE.Object3D; r: number; front: boolean; right: boolean; track?: Track }[] }[] = []; kind = 0;
   /** v — oddiy va katta turi; wing — yo'lda yig'iladigan qanoti */
   tools = {} as Record<ToolId, { pivot: THREE.Group; axle: number; v: [THREE.Group, THREE.Group]; wing?: THREE.Object3D }>;
   /** seat — kabinasi baland traktorda o'rindiq, rul va ko'z shuncha yuqori va oldinda */
-  seat = 0; private column = new THREE.Group(); cartLoad: Goods; jack = 0; turned = 0;
+  seat = 0; fore = 0; private column = new THREE.Group(); cartLoad: Goods; /** muravey kuzovidagi yuk: kichikroq press va yashiklar */ little: Goods; bed = new THREE.Group(); jack = 0; turned = 0;
 
   constructor(scene: THREE.Scene, goods: GoodsModel) {
-    this.man = group(driver()); this.root.add(this.man);
+    this.man = new THREE.Group(); this.man.add(this.crew[0] = group(cabDriver())); this.root.add(this.man);
     const column = this.column; column.position.set(0, 2.08, 0.56); column.rotation.x = 0.72 - Math.PI; column.rotation.y = 0; column.add(this.helm); this.root.add(column);
     this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.19).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0x223322 })); this.screen.position.set(-0.42, 2.34, 0.483); this.root.add(this.screen); { const m = new THREE.MeshLambertMaterial({ color: 0x15181b }), k = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.23, 0.028), m), leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), m); k.position.z = 0.017; leg.position.set(0.02, -0.22, 0.09); leg.rotation.x = 0.55; this.frame.add(k, leg); this.screen.add(this.frame); }   // Klass kabinasida xarita ekrani muallaq turmasin
     this.body(0);
@@ -86,7 +88,7 @@ export class Tractor {
     const G2 = 0x3f8f4a, wagon: Model = [box(2.8, 0.2, 7.3, 0x8d979d, 0, 1.05, -5.2), box(0.18, 0.18, 2, 0x343a40, 0, 0.75, -0.9), box(0.22, 0.3, 7.1, 0x343a40, 0.7, 0.82, -5.2), box(0.22, 0.3, 7.1, 0x343a40, -0.7, 0.82, -5.2)];
     for (const z of [-1.6, -8.8]) { for (const x of [-1.32, -0.45, 0.45, 1.32]) wagon.push(box(0.1, 2.8, 0.1, G2, x, 2.45, z)); for (const y of [1.6, 2.4, 3.2, 3.82]) wagon.push(box(2.75, 0.12, 0.08, G2, 0, y, z)); }
     for (const x of [-1.42, 1.42]) { wagon.push(box(0.07, 0.42, 7.2, G2, x, 1.32, -5.2), box(0.03, 0.08, 7.1, 0xf3eee0, x * 1.02, 1.36, -5.2)); for (const z of [-3.9, -6.3]) wagon.push(box(0.09, 0.55, 0.1, 0x343a40, x, 1.36, z)); for (const z of [-3.4, -6.5, -7.7]) tyre(wagon, x * 0.86, z, 0.54, 0xf3eee0); }
-    const c0 = group(joined(cart)), c1 = group(joined(wagon)); this.add('cart', 5.2, c0, { v: c1 }); this.cartLoad = new Goods(this.tools.cart.pivot, goods, BIG_CART);
+    const c0 = group(joined(cart)), c1 = group(joined(wagon)); this.add('cart', 5.2, c0, { v: c1 }); this.cartLoad = new Goods(this.tools.cart.pivot, goods, BIG_CART); this.bed.scale.setScalar(LITTLE); this.tools.cart.pivot.add(this.bed); this.little = new Goods(this.bed, goods, 6);
     for (const t of Object.values(this.tools)) { this.root.add(t.pivot); t.pivot.traverse(o => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) { const m = o.material as THREE.MeshLambertMaterial; if (m.type === 'MeshLambertMaterial' && m.vertexColors && !m.map) o.material = gear; } }); }
     for (const f of this.folds) f.o.rotation.z = f.k;   // boshida qanotlar yig'ilgan
     scene.add(this.root);
@@ -95,18 +97,20 @@ export class Tractor {
   /** Traktor turini almashtiradi: kuzov va g'ildiraklar birinchi ishlatilganda yasaladi */
   body(kind: number) {
     if (!this.bodies[kind]) {
-      const root = new THREE.Group(), spec = WHEELS[kind], b = { root, wheels: [] as Tractor['bodies'][number]['wheels'] }; root.add(kind === KLASS ? group(klass('klass')) : group(fleetBody(kind))); if (kind === KLASS) root.add(klassLabels());
+      const root = new THREE.Group(), spec = WHEELS[kind], b = { root, wheels: [] as Tractor['bodies'][number]['wheels'] }; const moto = spec.moto ? muravey(kind) : null; root.add(moto ? group(moto.body) : kind === KLASS ? group(klass('klass')) : group(fleetBody(kind))); if (moto) root.add(moto.signs); if (kind === KLASS) root.add(klassLabels());
       for (const s of [-1, 1]) for (const front of spec.crawler ? [false] : [true, false]) {
+        if (moto && front && s < 0) continue;   // old g'ildiragi bitta
         const w = front ? spec.front : spec.rear, hub = new THREE.Group(); hub.position.set(s * w.x, w.R, front ? spec.tail ?? w.z : w.z);
-        if (kind === KLASS) { const axis = new THREE.Group(), o = group(klass(front ? 'klass_front' : 'klass_rear')); o.rotation.y = s < 0 ? Math.PI : 0; axis.add(o); hub.add(axis); b.wheels.push({ o: hub, r: w.R, front, right: s < 0 }); }
+        if (moto) { const axis = new THREE.Group(); axis.add(group(motoWheel(w.R, w.W, s, front && !spec.dual))); if (!front && spec.dual) { const o = group(motoWheel(w.R, w.W, s)); o.position.x = s * (w.W + 0.03); axis.add(o); } hub.add(axis); if (front) hub.add(group(moto.front)); b.wheels.push({ o: hub, r: w.R, front, right: s < 0 }); }
+        else if (kind === KLASS) { const axis = new THREE.Group(), o = group(klass(front ? 'klass_front' : 'klass_rear')); o.rotation.y = s < 0 ? Math.PI : 0; axis.add(o); hub.add(axis); b.wheels.push({ o: hub, r: w.R, front, right: s < 0 }); }
         else if (!front && spec.track) { const t = new Track(s, spec.crawler); hub.position.set(s * (spec.crawler ? w.x : 1.04), 0, 0); hub.add(t.root); b.wheels.push({ o: hub, r: 0, front, right: s < 0, track: t }); }
         else { const axis = new THREE.Group(); axis.add(group(wheel(w.R, w.W, w.lugs, s))); if (!front && spec.dual) { const o = group(wheel(w.R, w.W * 0.95, w.lugs, s)); o.position.x = s * (w.W + 0.1); axis.add(o); } hub.add(axis); b.wheels.push({ o: hub, r: w.R, front, right: s < 0 }); }
         root.add(hub);
       }
       this.bodies[kind] = b; this.root.add(root);
     }
-    this.kind = kind; this.seat = SEAT[kind] ?? 0; this.man.position.set(0, this.seat, this.seat); this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind] ?? HARVESTER, p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip * (this.outfit[kind]?.tune.guard === 3 ? 1.07 : 1);   // old yuk toshlari tishlashni oshiradi
-    p.fat = WHEELS[kind].dual ? 0.45 : 0;
+    this.kind = kind; this.seat = SEAT[kind] ?? 0; const moto = !!WHEELS[kind].moto, fore = this.fore = FORE(kind); { const n = moto ? kind - 9 : 0; if (!this.crew[n]) this.man.add(this.crew[n] = group(rider(kind))); this.crew.forEach((c, i) => { c.visible = i === n; }); this.man.position.set(0, moto ? 0 : this.seat, moto ? 0 : fore); } this.column.visible = !moto; this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); if (moto) { this.screen.position.set(0, 1.27, WHEELS[kind].front.z - 0.42); this.screen.rotation.x = 0.5; this.screen.scale.setScalar(0.62); } else { this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.screen.rotation.x = 0; this.screen.scale.setScalar(1); } this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind] ?? HARVESTER, p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip * (this.outfit[kind]?.tune.guard === 3 ? 1.07 : 1);   // old yuk toshlari tishlashni oshiradi
+    p.fat = moto ? 0 : WHEELS[kind].dual ? 0.45 : 0; p.car = moto ? MOTO[kind - 10] : TRACTOR;
   }
   look(kind: number) { return this.bodies[kind].root; }
   /** Tuning: kerakli qismlar o'rnatiladi. O'zgarmagan bo'lsa, hech narsa qilinmaydi */
@@ -119,7 +123,7 @@ export class Tractor {
       const pane = this.panes[kind] = glossy(glass.clone(), 1.2), rim = this.rims[kind] = glossy(RIMMAT.clone(), 0.5); root.traverse(o => { const m = o as THREE.Mesh; if (m.material === glass) m.material = pane; else if (m.material === RIMMAT) m.material = rim; });
     }
     const paint = PARTS.rim.opts[tune.rim ?? 0].c!, metal = tune.rim === 2 || tune.rim === 3, rim = this.rims[kind]; rim.color.setHex(tune.rim ? paint : 0xffffff); rim.metalness = metal ? 0.85 : 0; rim.roughness = metal ? 0.2 : 0.42; if (kind === KLASS) this.redisk(root, tune.rim ? paint : null);
-    this.pane(kind, tune.tint ?? 0); const o = this.outfit[kind] = new Outfit(kind, { ...tune }, plate, root.children[0]); root.add(o.root); this.salon[kind]?.dispose(); const s = this.salon[kind] = new Salon(kind, tune, kit); s.fine.visible = this.inCab; root.add(s.root); return true;
+    this.pane(kind, tune.tint ?? 0); const o = this.outfit[kind] = new Outfit(kind, { ...tune }, plate, root.children[0]); root.add(o.root); if (WHEELS[kind].moto) return true; this.salon[kind]?.dispose(); const s = this.salon[kind] = new Salon(kind, tune, kit); s.fine.visible = this.inCab; root.add(s.root); return true;
   }
   /** Klass diski modelda qizil rangda bo'yalgan: shu nuqtalargina boshqa rang oladi, zavod rangi saqlab qo'yiladi */
   private redisk(root: THREE.Object3D, c: number | null) {
@@ -130,17 +134,18 @@ export class Tractor {
   /** Kabina ichidan qaralganda oyna tiniqroq, lekin tonirovka baribir seziladi */
   indoors(on: boolean) { this.inCab = on; for (const s of this.salon) if (s) s.fine.visible = on; this.panes.forEach((m, k) => this.pane(k, (m.userData.t as number) ?? 0)); }
   /** Oddiy yoki katta vositani ko'rsatadi */
-  sizes(fm: Farm) { for (const o of this.tanks) o.visible = this.kind !== COMBINE; for (const [k, t] of Object.entries(this.tools)) { const b = isBig(fm, k as ToolId); t.v[0].visible = !b; t.v[1].visible = b; } }
+  sizes(fm: Farm) { for (const o of this.tanks) o.visible = this.kind !== COMBINE; for (const [k, t] of Object.entries(this.tools)) { const b = isBig(fm, k as ToolId); t.v[0].visible = !b; t.v[1].visible = b; } if (WHEELS[this.kind].moto) for (const v of this.tools.cart.v) v.visible = false; }
   select(id: ToolId, fm: Farm) { this.sizes(fm);  for (const [k, t] of Object.entries(this.tools)) t.pivot.visible = k === id; this.phys.trail = fm.a; this.lift = 1; }
   /** hard — tuproq qattiqligi. Yig'ilgan don, press kamerasi va idishdagi dori ham og'irlik qo'shadi: yuklangan traktor sekinroq tezlashadi */
   rig(fm: Farm, hard = 1): Rig {
+    if (WHEELS[this.kind].moto) return { mount: true, mass: 40 + fm.cart.length * 95, axle: -0.9, drag: 0, body: [] };
     const r = RIGS[fm.tool], big = isBig(fm, fm.tool), load = fm.tool === 'cart' ? fm.cart.length * 280 : fm.tool === 'mower' ? Math.min(2600, fm.don * 4) : fm.tool === 'sprayer' ? 250 + Math.min(900, fm.dori[fm.kind] * 3) : fm.tool === 'baler' ? 340 * Math.min(1, Math.max(0, ...['bugdoy', 'beda', 'makka', 'paxta', 'kungaboqar'].map(c => (fm.part[c as CropId] ?? 0) / CROPS[c as CropId].per))) : 0;
     return { ...r, body: isComb(fm) ? LONG : r.body, mass: r.mass * (big && fm.tool !== 'cart' ? 1.35 : 1) + load, drag: r.drag * (big && fm.tool !== 'cart' ? 1.4 : 1) * hard };
   }
   /** Press orqa qopqog'ini ochib, tayyor o'ramni tashlaydi */
   eject() { this.gate = 0; }
   /** Vosita yerga ishlov berayotgan nuqta */
-  toolPos(fm: Farm) { const r = RIGS[fm.tool]; return this.phys.axle(fm, r, r.work ?? r.axle); }
+  toolPos(fm: Farm) { const r = WHEELS[this.kind].moto ? this.rig(fm) : RIGS[fm.tool]; return this.phys.axle(fm, r, r.work ?? r.axle); }
 
   /** Tekislagich oldida to'planib boradigan tuproq uyumi: 0 — yo'q, 1 — to'la */
   push(on: boolean, dt: number, v: number) { this.pile += ((on ? 1 : 0) - this.pile) * Math.min(1, dt * (on ? 0.9 : 2.5)); for (const m of this.mounds) { m.visible = this.pile > 0.04; m.scale.set(1, this.pile * (1 + Math.sin(performance.now() * 0.011) * 0.05 * Math.min(1, v)), 0.5 + this.pile * 0.5); } }
@@ -158,6 +163,7 @@ export class Tractor {
       if (w.front) { const t = Math.tan(p.steer); w.o.rotation.y = (tail ? 1 : -1) * Math.atan(t / (1 + (w.right ? -1 : 1) * 0.34 * t)); }
     });
     this.helm.rotation.z = -this.turned; this.wag += dt; { const g = dt > 0 ? (p.v - this.wasV) / Math.max(dt, 0.008) : 0; this.wasV = p.v; this.outfit[this.kind]?.step(dt, this.wag, p.v, Math.max(-6, Math.min(6, g)), Math.max(-6, Math.min(6, p.v * p.v * Math.tan(p.steer) / 2.78)), this.dark, this.inCab); const s = this.salon[this.kind]; if (s) { s.step(dt, p.v, p.rpm, Math.max(-6, Math.min(6, p.v * p.v * Math.tan(p.steer) / 2.78))); moody(this.dark, this.outfit[this.kind]!.tune); } }
+    if (spec.moto) { this.tools.cart.pivot.rotation.set(0, 0, 0); return; }
     // Arava yer relyefiga moslashadi, borona va seyalka ishlamaganda ko'tariladi
     const g = RIGS[fm.tool], t = this.tools[fm.tool].pivot, front = (g.work ?? 0) < 0, [ax, az] = this.phys.axle(fm, g, front ? g.work : g.axle), S = Math.sin(p.trail), C = Math.cos(p.trail);
     { const to = down || fm.tool === 'cart' ? 0 : 1; this.lift += Math.max(-dt * 1.3, Math.min(dt * 1.1, to - this.lift)); }
@@ -169,10 +175,10 @@ export class Tractor {
     { const w = this.tools[fm.tool].wing; if (w) { const to = 0.72 + 0.28 * (1 - eased); w.scale.x += (to - w.scale.x) * Math.min(1, dt * 4); } }
     t.rotation.set(this.tip + p.pitch, wrap(p.trail - fm.a), this.tilt - p.roll, 'YXZ');
   }
-  private loadAt(i: number): [number, number, number, number] { const up = i > 7, j = up ? i - 8 : i; return [(j % 2 ? 0.68 : -0.68), up ? 2.5 : 1.15, (up ? -3.5 : -2.7) - Math.floor(j / 2) * 1.65, Math.PI / 2]; }
-  showLoad(list: CropId[]) { this.cartLoad.fill(list, i => this.loadAt(i)); }
+  private loadAt(i: number): [number, number, number, number] { if (WHEELS[this.kind].moto) { const [z0, z1, , y] = BED(this.kind), n = (this.kind === 10 ? 2 : 3), row = (z1 - z0) / n; return [(i % 2 ? 0.36 : -0.36) / LITTLE, (y + 0.03) / LITTLE, (z1 - row * (Math.floor(i / 2) + 0.5) + 1.2) / LITTLE, Math.PI / 2]; } const up = i > 7, j = up ? i - 8 : i; return [(j % 2 ? 0.68 : -0.68), up ? 2.5 : 1.15, (up ? -3.5 : -2.7) - Math.floor(j / 2) * 1.65, Math.PI / 2]; }
+  showLoad(list: CropId[]) { const m = WHEELS[this.kind].moto; this.cartLoad.fill(m ? [] : list, i => this.loadAt(i)); this.little.fill(m ? list.slice(0, TRACTORS[this.kind].moto) : [], i => this.loadAt(i)); }
   /** Aravadagi i-joyning kartadagi nuqtasi */
-  loadPoint(i: number) { const [x, y, z] = this.loadAt(i); return new THREE.Vector3(x, y + 0.75, z).applyMatrix4(this.tools.cart.pivot.matrixWorld); }
+  loadPoint(i: number) { const [x, y, z] = this.loadAt(i); return new THREE.Vector3(x, y + 0.75, z).applyMatrix4(WHEELS[this.kind].moto ? this.bed.matrixWorld : this.tools.cart.pivot.matrixWorld); }
 }
 
 /* ---------- Presslar ---------- */

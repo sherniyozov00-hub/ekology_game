@@ -54,7 +54,7 @@ export const gloss = (env: THREE.Texture | null, k: number) => { if (env) sky = 
 interface WheelSpec { R: number; W: number; x: number; z: number; lugs: number }
 const WR: WheelSpec = { R: 0.98, W: 0.62, x: 1.0, z: 0, lugs: 20 }, WF: WheelSpec = { R: 0.7, W: 0.48, x: 0.95, z: 2.78, lugs: 17 };
 /** Har bir traktorning g'ildiraklari: qo'sh g'ildirak yoki zanjir ham bo'ladi */
-export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?: boolean; crawler?: boolean; /** orqa g'ildiragi buriladigan mashina: old o'q o'rniga orqada turadi */ tail?: number }[] = [
+export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?: boolean; crawler?: boolean; moto?: boolean; /** orqa g'ildiragi buriladigan mashina: old o'q o'rniga orqada turadi */ tail?: number }[] = [
   { rear: WR, front: WF }, { rear: { ...WR, W: 0.54, lugs: 22 }, front: { ...WF, W: 0.42, R: 0.68 } },
   { rear: { ...WR, R: 1.02, W: 0.6 }, front: { ...WF, R: 0.76, W: 0.56 }, dual: true }, { rear: WR, front: { ...WF, R: 0.8, W: 0.62, x: 0.98 }, track: true },
   { rear: { ...WR, R: 1.02, x: 0.892 }, front: { ...WF, R: 0.74, x: 0.892 } },
@@ -64,11 +64,16 @@ export const WHEELS: { rear: WheelSpec; front: WheelSpec; dual?: boolean; track?
   { rear: { R: 1.04, W: 0.68, x: 1.04, z: 0, lugs: 21 }, front: { R: 0.78, W: 0.54, x: 0.98, z: 2.78, lugs: 18 } },
   { rear: { R: 1.04, W: 0.66, x: 1.06, z: 0, lugs: 20 }, front: { R: 1, W: 0.62, x: 1.1, z: 2.78, lugs: 20 }, dual: true },
   { rear: { R: 0.98, W: 0.56, x: 1, z: 0, lugs: 20 }, front: { R: 0.98, W: 0.56, x: 1, z: 2.78, lugs: 20 }, track: true, crawler: true },
+  // Muraveylar (muravey.ts): old g'ildiragi bitta, rul bilan birga buriladi
+  { rear: { R: 0.31, W: 0.15, x: 0.6, z: 0, lugs: 0 }, front: { R: 0.31, W: 0.13, x: 0, z: 2.25, lugs: 0 }, moto: true },
+  { rear: { R: 0.33, W: 0.16, x: 0.6, z: 0, lugs: 0 }, front: { R: 0.32, W: 0.15, x: 0, z: 2.7, lugs: 0 }, moto: true, dual: true },
   // Kombayn: katta yetakchi g'ildiragi oldinda, kichigi orqada va o'sha buriladi
   { rear: { R: 1.12, W: 0.78, x: 1.42, z: 0, lugs: 20 }, front: { R: 0.62, W: 0.42, x: 1.12, z: 2.78, lugs: 15 }, tail: -3.3 },
 ];
 /** Foydalanuvchi bergan Klass Arion modeli (assets/klass-arion.glb) */
-export const KLASS = 4, SEAT: Record<number, number> = { [KLASS]: 0.42, 10: 0.9 };
+export const KLASS = 4, SEAT: Record<number, number> = { [KLASS]: 0.42, 10: -0.83, 11: -0.79, 12: 0.9 };
+/** O'rindiq oldinga qancha surilgani: baland kabinada balandligi bilan teng, muraveyda haydovchi ancha oldinda */
+export const FORE = (kind: number) => (WHEELS[kind].moto ? WHEELS[kind].front.z - 0.93 : SEAT[kind] ?? 0);
 export const klass = (name: string): Model => model(name).map(p => ({ ...p, mat: p.mat.name === 'k_paint' ? paint : p.mat.name === 'k_glass' ? glass : p.mat.name === 'k_lamp' ? lamp : dull }));
 /** Modelning o'z fayldagi yorliqlari: joyi va o'lchami fayldagidek */
 export function klassLabels(): THREE.Group {
@@ -78,7 +83,7 @@ export function klassLabels(): THREE.Group {
   } return g;
 }
 /** Tutun chiqadigan joy */
-export const PIPE = (kind: number): [number, number, number] => ([[-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.555, 3.45, 3.24], [-0.17, 3.1, 2.06], [-0.17, 3.05, 1.66], [-0.86, 3.14, 0.9], [-0.94, 3.42, 1.2], [-0.3, 3.2, 2.24], [-0.95, 3.95, -3.3]] as [number, number, number][])[kind];
+export const PIPE = (kind: number): [number, number, number] => ([[-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.86, 3.15, 1.12], [-0.555, 3.45, 3.24], [-0.17, 3.1, 2.06], [-0.17, 3.05, 1.66], [-0.86, 3.14, 0.9], [-0.94, 3.42, 1.2], [-0.3, 3.2, 2.24], [0.34, 0.36, -0.9], [0.34, 0.38, -1.25], [-0.95, 3.95, -3.3]] as [number, number, number][])[kind];
 /** Zanjir: uchburchak tasma, ustidagi tishlar yurganda siljiydi. Pastki nuqtasi y = 0 */
 export class Track {
   root = new THREE.Group(); drive = new THREE.Group(); private pads: THREE.InstancedMesh; private path: [number, number, number][] = []; private len = 0; private at = 0; private n = 36;
@@ -105,10 +110,3 @@ export class Track {
   }
 }
 const mesh = (p: Part) => { const o = new THREE.Mesh(p.geo, p.mat); o.castShadow = o.receiveShadow = true; return o; };
-
-/** Haydovchi: kabina ichidan qaralganda yashiriladi */
-export function driver(): Model {
-  const p = [box(0.42, 0.52, 0.26, 0xf28a2e, 0, 2.08, -0.12), solid(new THREE.IcosahedronGeometry(0.15, 2), 0xe8b48a, 0, 2.5, -0.08), solid(new THREE.CylinderGeometry(0.155, 0.165, 0.1, 14), 0xf4f1e6, 0, 2.6, -0.09), solid(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 16), 0xf4f1e6, 0, 2.56, -0.07)];
-  for (const s of [-1, 1]) p.push(solid(new THREE.BoxGeometry(0.1, 0.1, 0.52).rotateX(0.18), 0xf28a2e, s * 0.24, 2.12, 0.28), box(0.15, 0.14, 0.52, 0x34506e, s * 0.12, 1.86, 0.2));
-  return [one(p, dull)];
-}

@@ -310,6 +310,7 @@ async function start() {
   function hoist(to = !sunk, self = true) { if (fm.tool === 'cart' || to === sunk) return; sunk = to; hand = self ? (to ? 'down' : 'up') : ''; navigator.vibrate?.(12); snd.play('lift', { gain: 0.55, rate: sunk ? 0.86 : 1.04 }); setTimeout(() => snd.play('hitch', { gain: sunk ? 0.7 : 0.4, rate: sunk ? 0.55 : 0.9 }), 780); hud(); }
   $('#lift').addEventListener('pointerdown', e => { wake(); e.preventDefault(); hoist(); });
   function pick(id: ToolId) {
+    if (engine(fm).moto && id !== 'cart') { beep(300, 220); pop(fm.x, 4, fm.z, 'Muravey faqat yuk tashiydi'); return; }
     if (id === fm.tool && id === 'planter') seedSheet(); else if (id === fm.tool && id === 'sprayer') doriSheet();
     else if (id !== fm.tool) { fm.tool = id; sunk = false; wasIn = -1; if (rides(fm) !== tractor.kind) { tractor.body(rides(fm)); dress(); inkMe(); } tractor.select(id, fm); showParked(); snd.play('hitch', { gain: 0.8, rate: 0.75 }); setTimeout(() => snd.play('clang', { gain: 0.25, rate: 1.3 }), 160); }
     hud();
@@ -317,7 +318,7 @@ async function start() {
   document.querySelectorAll<HTMLElement>('[data-t]').forEach(b => b.addEventListener('pointerdown', () => { wake(); pick(b.dataset.t as ToolId); $('#rack').hidden = true; }));
   $('#now').addEventListener('pointerdown', () => { wake(); $('#rack').hidden = !$('#rack').hidden; beep(440); });
   // Maslahatni bossangiz, kerakli vosita o'zi ulanadi
-  $('#hint').addEventListener('pointerdown', () => { wake(); said = performance.now(); setTimeout(hud, 0); if (empty()) seedSheet(); else if (noDori()) doriSheet(); else if (task?.kind === 'water') { if (nearK === task.k) waterSheet(nearK); } else if (need) hoist(need === 'down'); else if (task?.tool && task.tool !== fm.tool) { pick(task.tool); const k = fieldAt(task.x, task.z, 1); if (task.tool === 'planter' && k >= 0 && !FIELDS[k].crop) seedSheet(); } });   // katta dalaga nima ekishni o'yinchi tanlaydi
+  $('#hint').addEventListener('pointerdown', () => { wake(); said = performance.now(); setTimeout(hud, 0); if (empty()) seedSheet(); else if (noDori()) doriSheet(); else if (task?.kind === 'water') { if (nearK === task.k) waterSheet(nearK); } else if (need) hoist(need === 'down'); else if (task?.tool && task.tool !== fm.tool) { if (engine(fm).moto) return openShop(); pick(task.tool); const k = fieldAt(task.x, task.z, 1); if (task.tool === 'planter' && k >= 0 && !FIELDS[k].crop) seedSheet(); } });   // katta dalaga nima ekishni o'yinchi tanlaydi
   /** Ta'mirlash: domkrat traktorni ko'taradi, g'ildiraklar aylanadi, keyin joyiga tushadi */
   let fixing = 0;
   function fix() { if (fixing > 0 || fm.coins < fixCost(fm)) return beep(180, 140); fm.coins -= fixCost(fm); fixing = 3.4; for (let i = 0; i < 8; i++) setTimeout(() => snd.play('hitch', { gain: 0.5, rate: 1.1 + i % 3 * 0.18 }), 150 + i * 260); setTimeout(() => { fm.wear = 0; grime.value = 0; beep(523, 659, 784); pop(fm.x, 3.5, fm.z, ICON.spanner); hud(); save(); }, 2500); hud(); }
@@ -337,7 +338,7 @@ async function start() {
   $('#tree').addEventListener('pointerdown', () => { wake(); plant(); });
   let scare = 0;
   /** Signal turi tuningdan: yuk mashinasi — yo'g'on, qo'sh ovoz — ikki nota, kuychi — qisqa kuy */
-  function horn(kind = fm.tune[fm.tractor].horn ?? 0) { const r = [1, 1.16, 0.84, 0.76, 0.94, 1.1, 1.22, 0.9, 0.68, 0.72, 0.64][rides(fm)], at = (rate: number, wait = 0, gain = 0.8) => { if (wait) setTimeout(() => snd.play('horn', { gain, rate }), wait); else snd.play('horn', { gain, rate }); }; if (kind === 1) { at(0.52); at(0.65, 20, 0.6); } else if (kind === 2) { at(1); at(1.26, 0, 0.7); } else if (kind === 3) [1, 1, 1.26, 1.5, 1.26, 1.5].forEach((q, i) => at(q * 1.1, i * 170, 0.6)); else at(r); scare = 1.5; }
+  function horn(kind = fm.tune[fm.tractor].horn ?? 0) { const r = [1, 1.16, 0.84, 0.76, 0.94, 1.1, 1.22, 0.9, 0.68, 0.72, 1.7, 1.5, 0.64][rides(fm)], at = (rate: number, wait = 0, gain = 0.8) => { if (wait) setTimeout(() => snd.play('horn', { gain, rate }), wait); else snd.play('horn', { gain, rate }); }; if (kind === 1) { at(0.52); at(0.65, 20, 0.6); } else if (kind === 2) { at(1); at(1.26, 0, 0.7); } else if (kind === 3) [1, 1, 1.26, 1.5, 1.26, 1.5].forEach((q, i) => at(q * 1.1, i * 170, 0.6)); else at(r); scare = 1.5; }
   let cab = false, rear = false, sight1 = 1;
   /** Orqa ko'rinish oynasi: kabinada doim, tashqarida tugma bosilganda yoki orqaga yurganda */
   scene.add(camera); const mirror = new Mirror(tractor.root, camera), shield = new Shield(tractor.root), backless: THREE.Object3D[] = turfs.map(g => g.mesh);
@@ -368,7 +369,7 @@ async function start() {
   /** Ekranda faqat hozir kerak narsa turadi: green — oxirgi ko'rsatilgan tabiat holati, said — maslahat qachon o'zgargani */
   let green = -1, greenOff = 0, said = 0;
   /** Kombayn olingan bo'lsa, o'rgich o'rnida uning rasmi turadi */
-  const toolPic = (t: ToolId) => (t === 'mower' && fm.up.includes('comb') ? pic['up-comb'] : pic[t]);
+  const toolPic = (t: ToolId) => (t === 'cart' && engine(fm).moto ? pic[`t${fm.tractor}`] : t === 'mower' && fm.up.includes('comb') ? pic['up-comb'] : pic[t]);
   const dots = () => { const on = waiting(fm) > 0; document.querySelectorAll<HTMLElement>('.dot').forEach(e => { e.hidden = !on; }); };
   function hud() {
     dots();
@@ -401,6 +402,7 @@ async function start() {
     const h = $('#hint'), t = task;
     let img = '', text = '';
     if (t?.kind === 'work') { img = toolPic(t.tool!); text = TOOLS[t.tool!].hint; } else if (t?.kind === 'bale') { img = pic.cart; text = TOOLS.cart.hint; } else if (t?.kind === 'store') { img = fm.cart[0] && !round(fm.cart[0]) ? pic.crate : pic.bale; text = 'Somonxonaga olib boring'; } else if (t?.kind === 'feed') { img = pic.bale; text = 'Hayvonlarni boqing'; } else if (t?.kind === 'water') { img = pic.drop; text = "Sug'oring"; } else if (t?.kind === 'litter') { img = pic.litter; text = 'Axlatni tering'; } else { img = pic.tree; text = 'Nihol eking'; }
+    if (engine(fm).moto && t?.tool && t.tool !== 'cart') { img = pic[`t${fm.garage.find(i => !TRACTORS[i].moto) ?? 0}`]; text = 'Traktorga o\'ting'; }
     if (need === 'down') text = 'Vositani tushiring'; else if (need === 'up') { img = toolPic(fm.tool); text = "Vositani ko'taring"; }
     // Vosita bu yerda ish qila olmaydi: avval nima qilish kerakligi aytiladi
     { const k = fieldAt(...tractor.toolPos(fm), 1), b = k >= 0 ? before(fm, k, fm.tool) : null; if (b && b !== fm.tool && need !== 'up' && !(working > 0)) { if (b === 'wait') { img = crops[info(fm, k).crop] ??= cropPic(info(fm, k).crop); { const o = info(fm, k); text = o.left > 0 ? `Pishishiga ${hours(o.left)}` : 'Hali pishmagan'; } } else { img = pic[b]; text = `Avval: ${TOOLS[b].hint}`; } } }
@@ -633,7 +635,7 @@ async function start() {
   const wheelEl = $<HTMLElement>('#stick svg');
   let close: FieldView[] = [], turnOf = 0, spillIn = 0, rural = 6, clock = 0, slow = 0, view = 0, working = 0, deep = false, inSoil = false, turf = false, was: { at: Spot3; wheel: Spot3 } | null = null, camYaw = fm.a, eco = nature(fm), hitAtTime = 0, shake = 0, zoom = 14, reach = 1, roof = 0, pourK = 0, dusty = 0, smoky = 0, litterIn = RULES.litterEvery;
   const DUSTY = [new THREE.Color(0xb08a5c), new THREE.Color(0xc9c79a), new THREE.Color(0x4a4a4e)], pipe = new THREE.Vector3(), eye = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ea = new THREE.Euler();
-  const PITCH = [1, 1.14, 0.88, 0.8, 0.96, 1.1, 1.18, 1.02, 0.74, 0.7, 0.72];
+  const PITCH = [1, 1.14, 0.88, 0.8, 0.96, 1.1, 1.18, 1.02, 0.74, 0.7, 1.95, 1.7, 0.72];
   const WX = { sun: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="6.5" fill="#ffd23f"/><g stroke="#ffd23f" stroke-width="3" stroke-linecap="round"><path d="M16 3v3M16 26v3M3 16h3M26 16h3M6.8 6.8l2.1 2.1M23.1 23.1l2.1 2.1M6.8 25.2l2.1-2.1M23.1 8.9l2.1-2.1"/></g></svg>', moon: '<svg viewBox="0 0 32 32"><path d="M21 4a12.5 12.5 0 1 0 7 17A10.5 10.5 0 0 1 21 4z" fill="#dfe8ff"/></svg>', rain: '<svg viewBox="0 0 32 32"><path d="M9 19a5.5 5.5 0 0 1 .4-11A7.5 7.5 0 0 1 23.600 9.600 4.800 4.800 0 0 1 23.500 19z" fill="#dfe6ea"/><g stroke="#5fc0ee" stroke-width="2.600" stroke-linecap="round"><path d="M11 23l-1.500 4M17 23l-1.500 4M23 23l-1.500 4"/></g></svg>' }; let sign: keyof typeof WX | '' = '';
   const weather = new Weather(scene, { sun, hemi, fog: scene.fog as THREE.Fog, sky: sky.material as THREE.ShaderMaterial, leaf: forest.light.value, lamp, wet: wetable, pools }, { thunder: () => snd.play('thunder', { gain: 0.75, rate: 0.85 + Math.random() * 0.25 }), dawn: () => snd.play('rooster', { gain: 0.35 }) });
   const life = new Life(scene, [[POND.x - 2, POND.z, 0.96, 6.5, 6], ...[-72, 66, 178, -190].map((z): [number, number, number, number, number] => [riverX(z), z, -1.52, 5, 3])], scene.fog as THREE.Fog);
@@ -733,7 +735,7 @@ async function start() {
       const push = [0.2, 1.7, 3].map(o => ({ x: fm.x + S * o, z: fm.z + C * o, r: 1.1, vx, vz, load: 0 })); let moved = false;
       if (['plow', 'harrow', 'leveler', 'planter', 'sprayer', 'mower'].includes(fm.tool)) { const T = Math.sin(car.trail), U = Math.cos(car.trail), hx = fm.x - S * 1.2, hz = fm.z - C * 1.2; for (const b of tractor.rig(fm).body) push.push({ x: hx + T * b.z + U * b.x, z: hz + U * b.z - T * b.x, r: b.r * 0.8, vx, vz, load: 0 }); }   // vosita ham o'ramni itaradi, ichidan o'tib ketmaydi
       for (const b of near) moved = stepBale(b, env, dt, push) || moved;
-      { const j = push.reduce((s, p) => s + p.load, 0) / (6400 + tractor.rig(fm).mass); if (j > 0) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v) * 0.5, j); }   // turtilgan o'ram og'ir: traktor ham biroz sekinlaydi
+      { const j = push.reduce((s, p) => s + p.load, 0) / (car.car.mass + tractor.rig(fm).mass); if (j > 0) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v) * 0.5, j); }   // turtilgan o'ram og'ir: traktor ham biroz sekinlaydi
       if (moved) partBales(fm.bales, near);
       if (moved || near.length) showBales();
     }
@@ -794,7 +796,7 @@ async function start() {
     shake *= Math.exp(-dt * 7);
     let d = fm.a - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, dt * 2.6);
     wide += ((deep && inSoil && !cab ? 1 : 0) - wide) * Math.min(1, dt * 1.3);   // ish paytida kamera ortga chekinadi: vosita qoldirgan iz ko'rinib turadi
-    const tall = camera.aspect < 0.8, low = roof; let dist = ((tall ? 18 : 14) + Math.abs(car.v) * 0.15 + wide * 5.5) * reach, a = camYaw + look.yaw + (tall ? 0.14 : 0.3), el = ((tall ? 0.52 : 0.42) + wide * 0.16 + look.pitch) * (1 - low) + low * (0.13 + look.pitch * 0.25);
+    const tall = camera.aspect < 0.8, low = roof; let dist = ((tall ? 18 : 14) + Math.abs(car.v) * 0.15 + wide * 5.5) * reach * (engine(fm).moto ? 0.68 : 1), a = camYaw + look.yaw + (tall ? 0.14 : 0.3), el = ((tall ? 0.52 : 0.42) + wide * 0.16 + look.pitch) * (1 - low) + low * (0.13 + look.pitch * 0.25);
     pourK += ((pouring && !cab ? 1 : 0) - pourK) * Math.min(1, dt * 3); if (pourK > 0.004) { const k = pourK * pourK * (3 - 2 * pourK), S = Math.sin(fm.a), C = Math.cos(fm.a), q = atPump() ? 0.42 : 0.95, t = Math.atan2(-(flank.x * q + S * 0.9), -(flank.z * q + C * 0.9)) + look.yaw; a += Math.atan2(Math.sin(t - a), Math.cos(t - a)) * k; dist += ((tall ? 9.5 : 7.4) - dist) * k; el += (0.2 - el) * k; }   // quyish paytida kamera bak tomonga o'tadi
     roof += ((roofed(fm.x, fm.z, 3) ? 1 : 0) - roof) * Math.min(1, dt * 2.5);
     // Orqada bino bo'lsa, kamera yaqinlashadi
@@ -807,7 +809,7 @@ async function start() {
     if (tour !== -2) { const w = Math.max(-1.2, Math.min(1.2, look.yaw * 0.7)); camera.position.copy(nowAt); camera.lookAt(shotC.set(nowTo.x - nowAt.x, 0, nowTo.z - nowAt.z).applyAxisAngle(up, w).add(nowAt).setY(nowTo.y + look.pitch * 3)); }
     else if (cab) {
       // Haydovchi ko'zi: kabina bilan birga tebranadi, burilishda ozgina burilish tomonga qaraydi
-      camera.position.copy(eye.set(Math.sin(look.yaw) * 0.2, 2.56 + tractor.seat + Math.min(0.1, Math.abs(look.yaw) * 0.04) + Math.sin(clock * 47) * 0.0015 * (0.4 + car.rpm), -0.06 + tractor.seat).applyMatrix4(tractor.root.matrixWorld));
+      camera.position.copy(eye.set(Math.sin(look.yaw) * 0.2, 2.56 + tractor.seat + Math.min(0.1, Math.abs(look.yaw) * 0.04) + Math.sin(clock * 47) * 0.0015 * (0.4 + car.rpm), -0.06 + tractor.fore).applyMatrix4(tractor.root.matrixWorld));
       camera.quaternion.copy(tractor.root.quaternion).multiply(qa.setFromEuler(ea.set(0, Math.PI + look.yaw - car.steer * 0.3 * (1 - Math.min(1, Math.abs(look.yaw))), 0))).multiply(qb.setFromEuler(ea.set((tall ? -0.34 : -0.24) - look.pitch, 0, 0)));
     } else { camera.position.copy(camAt); const to = (4 - wide * 6.5) * (1 - pourK); camera.lookAt(fm.x + Math.sin(a) * to, gy + 1.8 - low * 0.2 - wide - pourK * 0.9, fm.z + Math.cos(a) * to); }
     if (shake > 0.005) { camera.position.x += Math.sin(clock * 71) * shake * 0.4; camera.position.y += Math.sin(clock * 93) * shake * 0.4; }
@@ -816,7 +818,7 @@ async function start() {
     if (way && Math.hypot(way.x - fm.x, way.z - fm.z) < 9) { way = null; beep(660, 880); } const goal = way ?? task; mark.visible = !!goal && tour === -2; if (goal) { const y = groundY(goal.x, goal.z); markMat.color.set(way ? 0xff6bd6 : 0xffc42e); ringMat.color.copy(markMat.color); mark.position.set(goal.x, y, goal.z); { const d = camera.position.distanceTo(mark.position); cone.scale.setScalar(Math.max(0.35, Math.min(1.7, d / 34))); cone.visible = Math.hypot(goal.x - fm.x, goal.z - fm.z) > 6; } cone.position.y = 5.2 + Math.sin(clock * 4) * 0.5; cone.rotation.y = clock * 2; ring.position.y = 0.34; ring.rotation.y = clock * 0.5; ring.scale.setScalar(1 + Math.sin(clock * 4) * 0.06); }
     views.forEach(v => { if (v.sign.visible) v.sign.position.y = Math.abs(Math.sin(clock * 3)) * 0.25; });
     radio.place(cab); snd.listen(cab ? fm.x : camera.position.x, cab ? fm.z : camera.position.z, a); snd.step(dt, { on: tank(fm) > 0 && !pouring, rpm: car.rpm, gas: car.gas, speed: Math.abs(car.v), soft: car.surface !== 'road', cab, pitch: PITCH[tractor.kind], wear: fm.wear, dig: working > 0 ? 1 : 0, rain: weather.rain, night: weather.night });
-    app.classList.toggle('rear', mirror.on && !cab); shield.step(dt, tractor.kind, roof > 0.5 ? 0 : weather.rain, 1 - weather.night * 0.6); mirror.step(dt, renderer, scene, tractor.kind, cab, !cab && (rear || car.v < -0.4), c => farShade.frame(c, fm.x, fm.z, fm.a), backless, app.clientWidth, app.clientHeight, camera.aspect < 0.8 ? 118 : 62); farShade.frame(camera, fm.x, fm.z, fm.a);
+    app.classList.toggle('rear', mirror.on && !cab); shield.step(dt, tractor.kind, roof > 0.5 || engine(fm).moto ? 0 : weather.rain, 1 - weather.night * 0.6); mirror.step(dt, renderer, scene, tractor.kind, cab, !cab && (rear || car.v < -0.4), c => farShade.frame(c, fm.x, fm.z, fm.a), backless, app.clientWidth, app.clientHeight, camera.aspect < 0.8 ? 118 : 62); farShade.frame(camera, fm.x, fm.z, fm.a);
     renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
   }
   let odd = true;   // birinchi kadrda soya xaritasi albatta chizilishi kerak
@@ -854,8 +856,8 @@ async function start() {
     flash = Math.max(0, flash - dt * 3); tractor.root.position.y += Math.sin(Math.min(1, flash) * Math.PI) * 0.12; camSide += ((id ? 1 : 0) - camSide) * Math.min(1, dt * 3.5); if (dt < 0.002) camSide = id ? 1 : 0; const u = camSide * camSide * (3 - 2 * camSide);
     // Tuning: kamera tanlangan qismning oldiga boradi
     { const v = l.part ? SIGHT[l.part] : null; near1 += ((v ? 1 : 0) - near1) * Math.min(1, dt * 3.5); if (v) { const k = near1 < 0.05 ? 1 : Math.min(1, dt * 4), S = tractor.seat; for (const [i, q] of [v[0], v[1] * (tall ? 1.45 : 1), v[2] + S, v[3] + S, v[4]].entries()) sight[i] += (q - sight[i]) * k; } }
-    const t = 0.42 + Math.sin(clock * 0.25) * 0.1 - Math.max(-1, Math.min(0.75, look.yaw)), R = tall ? 11.5 : 8.6, el = Math.max(-0.3, Math.min(0.5, look.pitch)); shotA.set(START.x + 1.4 + Math.cos(t) * R, 2.3 + el * 4, START.z + Math.sin(t) * R); shotB.set(START.x - (tall ? 3.8 : 2.2) - Math.max(-2.5, Math.min(4, look.yaw * 4)), 2.7 + el * 2.4, START.z + 9);
-    camera.position.lerpVectors(shotA, shotB, u); shotA.set(START.x + 1.2, 1.35, START.z); shotB.set(START.x - (tall ? 4 : 2.6), 1.15, START.z); { const k = near1 * near1 * (3 - 2 * near1); shotA.lerp(shotB, u); if (k > 0.001) { const a = sight[0] - Math.max(-1.6, Math.min(1.6, look.yaw)); shotC.set(START.x + 1.2 + Math.cos(a) * sight[1], Math.max(0.5, sight[2] + look.pitch * 3), START.z + Math.sin(a) * sight[1]); camera.position.lerp(shotC, k); shotC.set(START.x + sight[4], sight[3], START.z); shotA.lerp(shotC, k); } camera.lookAt(shotA); } camera.fov = tall ? 66 + u * 24 : 54;
+    const t = 0.42 + Math.sin(clock * 0.25) * 0.1 - Math.max(-1, Math.min(0.75, look.yaw)), small = !!WHEELS[l.tractor].moto && !id, R = (tall ? 11.5 : 8.6) * (small ? 0.72 : 1), el = Math.max(-0.3, Math.min(0.5, look.pitch)); shotA.set(START.x + 1.4 + Math.cos(t) * R, (small ? 1.9 : 2.3) + el * 4, START.z + Math.sin(t) * R); shotB.set(START.x - (tall ? 3.8 : 2.2) - Math.max(-2.5, Math.min(4, look.yaw * 4)), 2.7 + el * 2.4, START.z + 9);
+    camera.position.lerpVectors(shotA, shotB, u); shotA.set(START.x + (small ? 0.9 : 1.2), small ? 0.95 : 1.35, START.z); shotB.set(START.x - (tall ? 4 : 2.6), 1.15, START.z); { const k = near1 * near1 * (3 - 2 * near1); shotA.lerp(shotB, u); if (k > 0.001) { const a = sight[0] - Math.max(-1.6, Math.min(1.6, look.yaw)); shotC.set(START.x + 1.2 + Math.cos(a) * sight[1], Math.max(0.5, sight[2] + look.pitch * 3), START.z + Math.sin(a) * sight[1]); camera.position.lerp(shotC, k); shotC.set(START.x + sight[4], sight[3], START.z); shotA.lerp(shotC, k); } camera.lookAt(shotA); } camera.fov = tall ? 66 + u * 24 : 54;
     { const S = tractor.seat, c0 = l.part ? CABIN[l.part] : undefined, c = c0 && S ? c0.map((v, i) => (i === 2 ? Math.max(0.08, v) : v)) : c0, now = !!c; if (now !== inside1) { inside1 = now; tractor.man.visible = !now; tractor.indoors(now); camera.near = now ? 0.04 : 0.5; } if (c) { for (let i = 0; i < 6; i++) inner[i] += (c[i] - inner[i]) * (inner[1] ? Math.min(1, dt * 5) : 1); const a = look.yaw * 0.8, dx = inner[3] - inner[0], dz = inner[5] - inner[2]; camera.position.set(inner[0], inner[1] + S, inner[2] + S).applyMatrix4(tractor.root.matrixWorld); camera.lookAt(shotC.set(inner[0] + dx * Math.cos(a) - dz * Math.sin(a), inner[4] + S + look.pitch * 1.2, inner[2] + S + dz * Math.cos(a) + dx * Math.sin(a)).applyMatrix4(tractor.root.matrixWorld)); camera.fov = tall ? 84 : 66; } else inner[1] = 0;
       if (l.kit !== undefined) { const h = l.kit === 3 ? 1.05 : 0.95, a = 1.1 - look.yaw * 0.8, d = l.kit === 3 ? 2.5 : 1.55; camera.position.set(KIT_AT.x + Math.cos(a) * d * 0.6 - 0.25, h + 0.75 + look.pitch, KIT_AT.z + Math.sin(a) * d); camera.lookAt(KIT_AT.x + 0.1, h - (l.kit === 3 ? 0.3 : 0.02), KIT_AT.z); camera.near = 0.05; inside1 = true; } showKit(l.kit ?? bestKit(fm)); } camera.setViewOffset(w, h, tall ? 0 : w * 0.12, tall ? h * 0.06 : h * 0.11, w, h);
     // Bino tanlansa kamera xaritadagi joyiga boradi: olinsa nima qurilishi oldindan ko'rinadi

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUND, Vehicle, partBales, stepBale, type Env, type Rig, type Surface } from '../src/physics';
+import { GROUND, MOTO, Vehicle, partBales, stepBale, type Env, type Rig, type Surface } from '../src/physics';
 
 const rig: Rig = { mass: 2500, axle: 2.9, drag: 9000, body: [{ x: 0, z: -2.9, r: 1.5 }] };
 const world = (o: Partial<Env> & { kind?: Surface } = {}): Env => ({ height: () => 0, surface: () => o.kind ?? 'road', hit: () => null, allowed: () => true, ...o });
@@ -30,6 +30,14 @@ describe('haydash', () => {
     expect(Math.abs(v.pitch)).toBeLessThan(0.25); expect(Math.abs(v.roll)).toBeLessThan(0.25); expect(Math.abs(v.y)).toBeLessThan(0.3);
   });
 });
+describe('muravey', () => {
+  const none: Rig = { mount: true, mass: 40, axle: -0.9, drag: 0, body: [] }, run = (env: Env, gas: number, turn: number, sec: number, k = 0) => { const v = new Vehicle(), p = { x: 0, z: 0, a: 0 }; v.car = MOTO[k]; v.place(p, env); let r = 0; for (let t = 0; t < sec; t += 1 / 60) { v.step(p, env, none, gas, turn, 1 / 60, false); r = Math.max(r, Math.abs(v.roll)); } return { v, p, r }; };
+  it("yengil: tez tezlashadi, tik burilishda ag'darilmaydi, g'adir-budirda barqaror", () => {
+    for (const k of [0, 1]) { const a = run(world(), 1, 0, 14, k); expect(a.v.v).toBeGreaterThan(11); expect(a.v.v).toBeLessThan(16); const b = run(world({ kind: 'soil', height: (x, z) => Math.sin(x * 3) * 0.06 + Math.sin(z * 5) * 0.06 }), 1, 1, 12, k); expect(b.r).toBeLessThan(0.4); expect(Number.isFinite(b.p.x)).toBe(true); }
+  });
+  it("devordan o'tib ketmaydi", () => { const wall = world({ hit: (_x, z, r) => (z + r > 40 ? { nx: 0, nz: -1, depth: z + r - 40 } : null) }); expect(run(wall, 1, 0, 12).p.z).toBeLessThan(37.7); });
+});
+
 describe('press', () => {
   it("itarilsa dumalaydi va to'xtaydi", () => {
     const b = { x: 0, z: 0, rot: 0, vx: 0, vz: 3 }; let on = true, n = 0; while (on && n++ < 2000) on = stepBale(b, world(), 1 / 60, []);

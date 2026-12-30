@@ -11,7 +11,7 @@ const chrome = glossy(new THREE.MeshStandardMaterial({ vertexColors: true, rough
 
 /* ---------- Silliq kuzov: kesimlar bo'ylab tortilgan teri ---------- */
 /** [z, yarim eni, pasti, tepasi, burchak radiusi, past tomoni torayishi] */
-type Cut = [number, number, number, number, number, number?];
+export type Cut = [number, number, number, number, number, number?];
 const mixCut = (S: Cut[], z: number): Cut => { let i = 0; while (i < S.length - 2 && S[i + 1][0] < z) i++; const a = S[i], b = S[i + 1], k = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0] || 1))), m = (n: number) => (a[n] ?? 1) + ((b[n] ?? 1) - (a[n] ?? 1)) * k; return [z, m(1), m(2), m(3), m(4), m(5)]; };
 function ring([z, w, y0, y1, r, t = 1]: Cut): THREE.Vector3[] {
   const p: [number, number][] = [[w * t, y0], [w * (t + (1 - t) * 0.5), y0 + (y1 - r - y0) * 0.35], [w, y0 + (y1 - r - y0) * 0.7], [w, y1 - r]]; for (let i = 1; i <= 5; i++) { const a = i / 5 * Math.PI / 2; p.push([w - r + Math.cos(a) * r, y1 - r + Math.sin(a) * r * 0.94]); }
@@ -30,7 +30,7 @@ const flat = (tri: number[], c: number) => { const g = new THREE.BufferGeometry(
 /** Bo'lak kuzovning har bir kesimida bukiladi, shunda ichiga kirib ketmaydi */
 const knots = (S: Cut[], z: number[]) => [...new Set([...z, ...S.map(s => s[0]).filter(q => q > z[0] + 1e-4 && q < z[z.length - 1] - 1e-4)])].sort((a, b) => a - b);
 /** Kuzov yoniga yopishgan bo'lak: chiziq, panjara, fara. at — [z, past y, tepa y] */
-function patch(S: Cut[], from: [number, number, number][], c: number, off = 0.008, rows = 4): Part {
+export function patch(S: Cut[], from: [number, number, number][], c: number, off = 0.008, rows = 4): Part {
   const zs = knots(S, from.map(p => p[0])), at = zs.map((z): [number, number, number] => { let i = 0; while (i < from.length - 2 && from[i + 1][0] < z) i++; const a = from[i], b = from[i + 1], k = (z - a[0]) / (b[0] - a[0]); return [z, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; });
   const t: number[] = []; for (const s of [-1, 1]) { const P = (i: number, v: number): number[] => { const [z, a, b] = at[i], y = a + (b - a) * v; return [s * (skinX(S, z, y) + off), y, z]; };
     for (let i = 0; i < at.length - 1; i++) for (let j = 0; j < rows; j++) { const a = P(i, j / rows), b = P(i + 1, j / rows), d = P(i + 1, (j + 1) / rows), e = P(i, (j + 1) / rows); t.push(...(s < 0 ? [a, b, d, a, d, e] : [a, d, b, a, e, d]).flat()); } }
@@ -38,11 +38,11 @@ function patch(S: Cut[], from: [number, number, number][], c: number, off = 0.00
 }
 /** Kapot ustidagi bo'lak. at — [z, yarim eni] */
 function crest(S: Cut[], from: [number, number][], c: number, off = 0.008): Part { const at = knots(S, from.map(p => p[0])).map((z): [number, number] => { let i = 0; while (i < from.length - 2 && from[i + 1][0] < z) i++; const a = from[i], b = from[i + 1]; return [z, a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0])]; }), t: number[] = [], y = (z: number) => mixCut(S, z)[3] + off; for (let i = 0; i < at.length - 1; i++) { const [z, w] = at[i], [q, v] = at[i + 1], A = [-w, y(z), z], B = [w, y(z), z], C = [v, y(q), q], D = [-v, y(q), q]; t.push(...A, ...C, ...B, ...A, ...D, ...C); } return flat(t, c); }
-const pipe = (pts: number[][], r: number, c: number, n = 6) => solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.18), pts.length * 5, r, n), c);
+export const pipe = (pts: number[][], r: number, c: number, n = 6) => solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.18), pts.length * 5, r, n), c);
 const FACE = Math.PI / 2;
 
 /* ---------- Umumiy bo'laklar ---------- */
-class Kit {
+export class Kit {
   P: Part[] = []; W: Part[] = []; D: Part[] = []; L: Part[] = []; X: Part[] = []; G: THREE.BufferGeometry[] = [];
   model(): Model { for (const l of [this.P, this.W, this.D, this.L, this.X]) for (const p of l) p.geo.deleteAttribute('uv');
     const m: Model = [one(this.P, paint), one(this.W, trim), one(this.D, dull), one(this.L, lamp), { geo: mergeGeometries(this.G), mat: glass, name: 'oyna' }]; if (this.X.length) m.push(one(this.X, chrome)); return m; }
@@ -76,9 +76,9 @@ function cab(k: Kit, a: Cab) {
   if (a.open) return; k.quad([a.x0, 1.78, a.bz], [-a.x0, 1.78, a.bz], [-a.x1, a.y1, a.bzt], [a.x1, a.y1, a.bzt]); for (const s of [-1, 1]) k.quad([s * a.x0, a.y0, a.fz], [s * a.x0, a.y0, a.bz], [s * a.x1, a.y1, a.bzt], [s * a.x1, a.y1, a.fzt]);
   for (const s of [-1, 1]) { k.D.push(box(0.03, 0.035, a.fz - a.bz, a.c, s * a.x0, a.y0 + 0.02, (a.fz + a.bz) / 2), box(0.035, 0.05, 0.14, STEEL, s * (a.x0 + 0.01), 1.95, (a.mid ?? 0.2) + 0.14)); }
 }
-const arc = (r: number, a: number, b: number, z: number, y: number, n = 20): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [z + Math.cos(t) * r, y + Math.sin(t) * r]; });
+export const arc = (r: number, a: number, b: number, z: number, y: number, n = 20): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [z + Math.cos(t) * r, y + Math.sin(t) * r]; });
 /** Yumaloq qanot: g'ildirak ustida aylanib turadi */
-const smooth = (p: Part, a = 0.7): Part => { p.geo.deleteAttribute('uv'); p.geo = toCreasedNormals(p.geo, a); return p; };
+export const smooth = (p: Part, a = 0.7): Part => { p.geo.deleteAttribute('uv'); p.geo = toCreasedNormals(p.geo, a); return p; };
 const wing = (k: Kit, R: number, z: number, y: number, x: number, w: number, a = 0.3, b = 2.65, lip = true) => { for (const s of [-1, 1]) { k.P.push(smooth(side([...arc(R + 0.1, a, b, z, y), ...arc(R + 0.045, b, a, z, y)], w, PAINT, 0.022, s * x), 1.1)); if (lip) k.D.push(smooth(side([...arc(R + 0.115, a, b, z, y), ...arc(R + 0.04, b, a, z, y)], 0.045, BLACK, 0.01, s * (x + w / 2)))); } };
 const tail = (k: Kit, x: number, y: number, z: number) => { for (const s of [-1, 1]) { k.D.push(box(0.34, 0.15, 0.06, BLACK, s * x, y, z)); k.L.push(box(0.14, 0.1, 0.03, RED, s * (x - 0.07), y, z - 0.03), box(0.1, 0.1, 0.03, AMBER, s * (x + 0.07), y, z - 0.03)); } };
 
@@ -251,5 +251,5 @@ function xirmon(): Model {
   // Kabina: traktornikining o'zi, balandga va oldinga surilgan
   { const c = new Kit(); D.push(side([[0.32, 2.2], [0.34, 2.33], [2.06, 2.33], [2.08, 2.2]], 1.62, BLACK, 0.03)); hut(c, LIGHT); c.mirrors(1.22, 2.42, 0.997, 0.42); for (const [from, to] of [[c.P, P], [c.W, W], [c.D, D], [c.L, L], [c.X, X]]) for (const q of from) { q.geo.translate(0, S, S); to.push(q); } for (const g of c.G) { g.translate(0, S, S); k.G.push(g); } } return k.model();
 }
-const MAKE = [karvon, chaqmoq, polvon, alpomish, , zahmat, paxtakor, tulpor, boron, temirtan, xirmon];
+const MAKE = [karvon, chaqmoq, polvon, alpomish, , zahmat, paxtakor, tulpor, boron, temirtan, , , xirmon];
 export const fleetBody = (kind: number): Model => MAKE[kind]!();

@@ -16,8 +16,8 @@ const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 export interface Station { x: number; z: number; r: number; rot: number; /** kichik ferma sisternasi */ small?: boolean }
 type Wall = (x: number, z: number, w: number, d: number, rot?: number) => unknown;
 /** Tunda yonadigan chiroqlar: main.ts har kadrda kuchini beradi */
-export const stationLamps = new THREE.MeshBasicMaterial({ color: 0xfff3d0 }); const boards: THREE.MeshLambertMaterial[] = [];
-export const stationNight = (night: number) => { stationLamps.color.setRGB(0.75 + night * 0.6, 0.72 + night * 0.5, 0.62 + night * 0.35); for (const m of boards) m.emissiveIntensity = 0.1 + night * 0.7; };
+export const stationLamps = new THREE.MeshBasicMaterial({ color: 0xfff3d0 }); const ceiling = new THREE.MeshBasicMaterial({ color: 0xb9beb9 }); const boards: THREE.MeshLambertMaterial[] = [];
+export const stationNight = (night: number) => { stationLamps.color.setRGB(0.75 + night * 0.6, 0.72 + night * 0.5, 0.62 + night * 0.35); ceiling.color.setRGB(0.5 - night * 0.1, 0.52 - night * 0.16, 0.5 - night * 0.24); for (const m of boards) m.emissiveIntensity = 0.1 + night * 0.7; };
 
 /** Old tomoni +z: yo'lga qaragan. Kolonkalar x = ±3.4 da, orasidan va yonidan traktor o'tadi. Shlang uchlari qaytadi */
 export function buildStation(scene: THREE.Scene, s: Station, wall: Wall, post: (x: number, z: number, r: number) => void): [number, number][] {
@@ -34,7 +34,8 @@ export function buildStation(scene: THREE.Scene, s: Station, wall: Wall, post: (
     const halo = new THREE.Mesh(mergeGeometries([-5, 0, 5].map(x => new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2).translate(x, 0, 0))), pools); halo.renderOrder = 4; hang(halo, 0, 0.2, Z0); }
   const p: Model = [], W = 14.6, D = 8.6, H = 5.5, Z = 1.2;
   // Soyabon: oq peshtaxta, to'q sariq va yashil yo'l, tomida quyosh panellari
-  p.push(box(W, 0.5, D, WHITE, 0, H, Z), box(W + 0.06, 0.16, D + 0.06, ORANGE, 0, H - 0.12, Z), box(W + 0.05, 0.07, D + 0.05, GREEN, 0, H + 0.12, Z), box(W - 0.3, 0.06, D - 0.3, 0xe4e7e3, 0, H - 0.27, Z)); for (const x of [-3.4, 3.4]) for (const z of [-1.7, 1.7]) { p.push(box(0.34, H - 0.25, 0.34, WHITE, x, (H - 0.25) / 2, Z + z), box(0.42, 0.9, 0.42, ORANGE, x, 0.62, Z + z)); post(...at(x, Z + z), 0.24); }
+  p.push(box(W, 0.5, D, WHITE, 0, H, Z), box(W + 0.06, 0.16, D + 0.06, ORANGE, 0, H - 0.12, Z), box(W + 0.05, 0.07, D + 0.05, GREEN, 0, H + 0.12, Z), box(W - 0.3, 0.04, D - 0.3, 0xe4e7e3, 0, H - 0.25, Z)); for (const x of [-3.4, 3.4]) for (const z of [-1.7, 1.7]) { p.push(box(0.34, H - 0.25, 0.34, WHITE, x, (H - 0.25) / 2, Z + z), box(0.42, 0.9, 0.42, ORANGE, x, 0.62, Z + z)); post(...at(x, Z + z), 0.24); }
+  { const o = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.32, D - 0.32).rotateX(Math.PI / 2), ceiling); hang(o, 0, H - 0.275, Z); }
   const lamps: THREE.BufferGeometry[] = []; for (const x of [-5.6, 0, 5.6]) for (const z of [-2.2, 2.2]) lamps.push(new THREE.BoxGeometry(1.5, 0.04, 0.4).translate(x, H - 0.31, Z + z)); { const o = new THREE.Mesh(mergeGeometries(lamps), stationLamps); hang(o, 0, 0, 0); }
   const cells: THREE.BufferGeometry[] = []; for (let i = 0; i < 8; i++) for (const z of [-1.9, 1.9]) { const g = new THREE.PlaneGeometry(1.6, 3.1).rotateX(-Math.PI / 2 + 0.1), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) * 2, u.getY(k) * 3); cells.push(g.translate(-6.1 + i * 1.74, H + 0.46, Z + z)); p.push(box(1.64, 0.05, 3.1, 0xc9d0d4, -6.1 + i * 1.74, H + 0.36, Z + z)); } { const o = new THREE.Mesh(mergeGeometries(cells), solar); hang(o, 0, 0, 0); }
   // Orolchalar va kolonkalar

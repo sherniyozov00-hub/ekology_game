@@ -9,7 +9,7 @@ import { PARTS, type Tune } from './tunes';
 
 interface Room { x0: number; x1: number; top: number; fz: number; fzt: number; bz: number; open?: boolean }
 const STD: Room = { x0: 0.74, x1: 0.66, top: 2.82, fz: 1.08, fzt: 0.84, bz: -0.53 };
-const ROOMS: Room[] = [STD, STD, STD, STD, { x0: 0.62, x1: 0.6, top: 3.34, fz: 0.93, fzt: 0.93, bz: -0.86 }, { ...STD, x1: 0.68, fzt: 0.97, top: 2.8 }, { ...STD, x0: 0.7, x1: 0.68, fzt: 0.95, top: 2.86, open: true }, { ...STD, x0: 0.77, x1: 0.69, top: 2.85, fzt: 0.88 }, { ...STD, x0: 0.76, x1: 0.72, top: 2.86, fzt: 0.96 }, { ...STD, x0: 0.75, x1: 0.73, top: 2.85, fzt: 1.02 }, STD];
+const ROOMS: Room[] = [STD, STD, STD, STD, { x0: 0.62, x1: 0.6, top: 3.34, fz: 0.93, fzt: 0.93, bz: -0.86 }, { ...STD, x1: 0.68, fzt: 0.97, top: 2.8 }, { ...STD, x0: 0.7, x1: 0.68, fzt: 0.95, top: 2.86, open: true }, { ...STD, x0: 0.77, x1: 0.69, top: 2.85, fzt: 0.88 }, { ...STD, x0: 0.76, x1: 0.72, top: 2.86, fzt: 0.96 }, { ...STD, x0: 0.75, x1: 0.73, top: 2.85, fzt: 1.02 }, STD, STD, STD];
 const FACE = Math.PI / 2, G1 = 0x69737a, G2 = 0x474f55, G3 = 0x2a3035, SOFT = 0xc3c6bf, STEEL = 0xa3adb3, BLACK = 0x1a1e21;
 const cloth = new THREE.MeshLambertMaterial({ vertexColors: true });
 const bare = (g: THREE.BufferGeometry) => { g.deleteAttribute('uv'); return g; };

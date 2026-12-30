@@ -28,6 +28,8 @@ export const PARTS: Record<PartId, { name: string; opts: Opt[] }> = {
 /** Salon ichidagi qismlar: do'konda alohida bo'lim, kamera kabina ichiga kiradi */
 export const INNER: PartId[] = ['helm', 'seat', 'dash', 'mat', 'knob', 'glow', 'flag', 'charm'];
 export const PART_IDS = Object.keys(PARTS) as PartId[], OUTER = PART_IDS.filter(p => !INNER.includes(p));
+/** Muraveyga o'rnatsa bo'ladigan qismlar */
+export const MOTO_PARTS: PartId[] = ['plate', 'lamp', 'rim', 'neon', 'horn'];
 /** Nomer turadigan joylar: bitta traktorda bir nechtasi bo'lishi mumkin */
 export const PLACES = [['Old', 1], ['Orqa', 2], ['Yon', 4], ['Tom', 8]] as const;
 export interface Plate { text: string; at: number }

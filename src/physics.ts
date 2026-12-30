@@ -16,12 +16,15 @@ export interface Env {
 export interface Rig { work?: number; mount?: boolean; mass: number; axle: number; drag: number; body: { x: number; z: number; r: number }[] }
 export interface Pose { x: number; z: number; a: number }
 
-const G = 9.81, BASE = 2.78, MASS = 6400, POWER = 235e3, HITCH = 1.2;
+const G = 9.81, MASS = 6400, POWER = 235e3, HITCH = 1.2;
 /** roll — dumalash qarshiligi, grip — tishlashish, top — qulay tezlik */
 export const GROUND: Record<Surface, { roll: number; grip: number; top: number }> = {
   road: { roll: 0.018, grip: 0.85, top: 14 }, dirt: { roll: 0.035, grip: 0.65, top: 11.5 }, grass: { roll: 0.055, grip: 0.55, top: 10 }, soil: { roll: 0.09, grip: 0.45, top: 9 },
 };
-const BODY = [{ z: 0, r: 1.35 }, { z: 1.5, r: 1.05 }, { z: 2.9, r: 1.1 }];
+/** Mashinaning o'lchami: g'ildiraklar orasi, og'irligi, uchigacha masofa, yarim izi (old, orqa) va to'qnashuv aylanalari */
+export interface Chassis { base: number; mass: number; nose: number; front: number; rear: number; body: { z: number; r: number }[] }
+export const TRACTOR: Chassis = { base: 2.78, mass: MASS, nose: 3.4, front: 0.95, rear: 1, body: [{ z: 0, r: 1.35 }, { z: 1.5, r: 1.05 }, { z: 2.9, r: 1.1 }] };
+export const MOTO: Chassis[] = [{ base: 2.25, mass: 520, nose: 2.6, front: 0.05, rear: 0.6, body: [{ z: -0.4, r: 0.78 }, { z: 0.6, r: 0.76 }, { z: 2.05, r: 0.46 }] }, { base: 2.7, mass: 760, nose: 3.1, front: 0.05, rear: 0.68, body: [{ z: -0.7, r: 0.84 }, { z: 0.7, r: 0.82 }, { z: 2.4, r: 0.68 }] }];
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 
@@ -32,7 +35,7 @@ export class Vehicle {
   cap = 99;                      // vosita yerga tushganda tezlik chegarasi
   /** slick — yomg'irda yo'l sirpanchiq: tishlashish shuncha ulushga kamayadi */
   /** g'ildirakka ketayotgan quvvat, kVt (uzatmadagi yo'qotish bilan): yoqilg'i sarfi shundan hisoblanadi */ pull = 0;
-  tune = 1; power = 1; fast = 1; agile = 1; hold = 1; slick = 0; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
+  car: Chassis = TRACTOR; tune = 1; power = 1; fast = 1; agile = 1; hold = 1; slick = 0; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
    spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
   private ease = 99; private rest = 0; private was = 0; private side = 1; private peak = 0; private near = 0; private ghost = true; private tool: unknown = null;   // vosita yangi ulangan joyida devorga tegib tursa, undan chiqib olguncha ilinmaydi
   /** Vosita tuproqqa qanchalik botgani: 0…1. Yuk birdaniga emas, asta tushadi */ bite = 0;   // ishlash tezligidan chiqish, orqaga yurishdan oldingi tanaffus
@@ -45,11 +48,11 @@ export class Vehicle {
   }
   private settle(p: Pose, env: Env) {
     const s = Math.sin(p.a), c = Math.cos(p.a);
-    [[0.95, BASE], [-0.95, BASE], [1, 0], [-1, 0]].forEach(([x, z], i) => { this.wheels[i] = env.height(p.x + s * z + c * x, p.z + c * z - s * x); });
+    const { base: B, front: F, rear: R } = this.car; [[F, B], [-F, B], [R, 0], [-R, 0]].forEach(([x, z], i) => { this.wheels[i] = env.height(p.x + s * z + c * x, p.z + c * z - s * x); });
   }
   private ground() { return (this.wheels[2] + this.wheels[3]) / 2; }
-  private slope() { return Math.atan2((this.wheels[0] + this.wheels[1]) / 2 - this.ground(), BASE); }
-  private lean() { return Math.atan2(this.wheels[2] - this.wheels[3], 2) * 0.7 + Math.atan2(this.wheels[0] - this.wheels[1], 1.9) * 0.3; }
+  private slope() { return Math.atan2((this.wheels[0] + this.wheels[1]) / 2 - this.ground(), this.car.base); }
+  private lean() { const { front: F, rear: R } = this.car, back = Math.atan2(this.wheels[2] - this.wheels[3], R * 2); return F < 0.3 ? back : back * 0.7 + Math.atan2(this.wheels[0] - this.wheels[1], F * 2) * 0.3; }
   get speed() { return Math.hypot(this.v, this.u); }
   /** Arava o'qining joyi */
   axle(p: Pose, rig: Rig, at = rig.axle): [number, number] { return [p.x - Math.sin(p.a) * HITCH - Math.sin(this.trail) * at, p.z - Math.cos(p.a) * HITCH - Math.cos(this.trail) * at]; }
@@ -59,7 +62,7 @@ export class Vehicle {
     for (let i = 0; i < n; i++) this.sub(p, env, rig, gas, turn, dt / n, working);
   }
   private sub(p: Pose, env: Env, rig: Rig, gas: number, turn: number, dt: number, working: boolean) {
-    const was = { x: p.x, z: p.z, a: p.a }, s = Math.sin(p.a), c = Math.cos(p.a), kind = env.surface(p.x, p.z), base = GROUND[kind], g = { roll: base.roll, grip: Math.min(0.98, base.grip * this.hold * (1 - this.slick)), top: base.top * this.fast }, m = MASS + rig.mass;
+    const was = { x: p.x, z: p.z, a: p.a }, s = Math.sin(p.a), c = Math.cos(p.a), kind = env.surface(p.x, p.z), base = GROUND[kind], g = { roll: base.roll, grip: Math.min(0.98, base.grip * this.hold * (1 - this.slick)), top: base.top * this.fast }, { base: BASE, mass, nose, body: BODY } = this.car, m = mass + rig.mass;
     this.surface = kind;
     // Pedal va rul bir zumda emas, yumshoq harakat qiladi
     this.gas += clamp(gas - this.gas, dt * 4.5);
@@ -75,14 +78,14 @@ export class Vehicle {
     const grip = g.grip * m * G * 0.72;
     let f = 0;
     if (braking) f = -Math.sign(this.v) * Math.min(grip, m * 6.5) * Math.abs(this.gas);
-    else if (this.gas) { const lim = Math.max(0, Math.min(1, (top - Math.abs(this.v)) / 1.2)); f = this.gas * Math.min(POWER * this.tune * this.power / Math.max(2.4, Math.abs(this.v)), grip, m * 2.9 * Math.sqrt(this.power) + tug) * lim; }
+    else if (this.gas) { const lim = Math.max(0, Math.min(1, (top - Math.abs(this.v)) / 1.2)); f = this.gas * Math.min(POWER * mass / MASS * this.tune * this.power / Math.max(2.4, Math.abs(this.v)), grip, m * 2.9 * Math.sqrt(this.power) + tug) * lim; }
     this.spin = !braking && this.gas ? Math.max(0, Math.abs(f) / grip - 0.72) * (kind === 'road' ? 0.6 : 2.4) : 0;   // g'ildirak joyida aylanib ketishi
-    let res = m * G * g.roll + 1.1 * this.v * this.v * 4 + tug;
+    let res = m * G * g.roll + (mass < 2000 ? 1.3 : 4.4) * this.v * this.v + tug;
     if (!this.gas) res += m * 1.15;                                    // gaz qo'yib yuborilsa dvigatel sekinlatadi
     if (Math.abs(this.v) > top) res += m * 2.2;
     let hill = -m * G * Math.sin(clamp(this.slope(), 0.7));
     // Tumshug'i yoki orqasi qirg'oqqa osilib qolgan traktor tik joydan ham o'zini tortib chiqara oladi
-    if (hill * this.gas < 0 && Math.abs(hill) > Math.abs(f) * 0.5 && [3.4, -3.4].some(k => !env.allowed(p.x + s * k, p.z + c * k))) hill = -Math.sign(this.gas) * Math.abs(f) * 0.5;
+    if (hill * this.gas < 0 && Math.abs(hill) > Math.abs(f) * 0.5 && [nose, -nose].some(k => !env.allowed(p.x + s * k, p.z + c * k))) hill = -Math.sign(this.gas) * Math.abs(f) * 0.5;
     this.pull += (Math.max(0, f * this.v) / 850 - this.pull) * Math.min(1, dt * 2.5);
     const drive = f + hill, stop = res * dt / m;
     const before = this.v;
@@ -103,7 +106,7 @@ export class Vehicle {
     p.a = p.a + this.w * dt;
     let nx = p.x + (s * this.v + c * this.u) * dt, nz = p.z + (c * this.v - s * this.u) * dt;
     // Yo'nalish shu onda yangilangan tezlikdan olinadi: tumshug'i suvga tegib turgan traktor ham orqaga bemalol yuradi
-    const go = Math.sign(this.v) || dir, end = (k: number): [number, number] => [p.x + s * 3.4 * k, p.z + c * 3.4 * k], wall = !env.allowed(nx + s * 3.4 * go, nz + c * 3.4 * go) || !env.allowed(nx, nz);
+    const go = Math.sign(this.v) || dir, end = (k: number): [number, number] => [p.x + s * nose * k, p.z + c * nose * k], wall = !env.allowed(nx + s * nose * go, nz + c * nose * go) || !env.allowed(nx, nz);
     // Ikki uchi ham suv yoki tik yonbag'irda qolgan bo'lsa, sayozroq tomonga sekin chiqib keta oladi: hech qayerda butunlay qamalib qolmaydi
     const trapped = wall && (!env.allowed(p.x, p.z) || !env.allowed(...end(-go))) && Math.abs(env.height(...end(go))) <= Math.abs(env.height(...end(-go)));
     if (trapped) this.v = clamp(this.v, 2.2);
