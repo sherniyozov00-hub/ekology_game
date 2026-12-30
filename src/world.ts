@@ -224,6 +224,7 @@ function village(scene: THREE.Scene) {
   for (const [i, z] of [28, 46, 64, 82, 98].entries()) homes.push([i % 2 ? 'small_farmhouse' : 'small_farmhouse_blue', 275 + WIDER, z, -P / 2]);
   buildHomes(scene, homes.map(([, x, z, r]) => [x, z, r]), (x, z) => mesh(x, z), addWall); for (const [, x, z] of homes) HOMES.push([x, z]);
   for (const [x, z, r] of [[273 + WIDER, 14, -P / 2], [-264 - WIDER, -20, P / 2]]) { const s = plate("DO'KON", 3.5, 0.84, '#a8261c'); s.position.set(x + Math.sin(r) * 3.24, mesh(x, z) + 3.75, z + Math.cos(r) * 3.24); s.rotation.y = r; scene.add(s); }
+  { const s = plate('MAKTAB', 3.24, 0.5, '#14508c'); s.position.set(-270 - WIDER + 3.655, mesh(-270 - WIDER, -82) + 3.05, -82); s.rotation.y = P / 2; scene.add(s); }
   put('rural_school', -270 - WIDER, -82, P / 2); put('roadside_shop', 273 + WIDER, 14, -P / 2); put('roadside_shop', -264 - WIDER, -20, P / 2); put('rural_water_tower', -276, -112); put('rural_water_tower', 290, 60);
   { // Issiqxona plyonkasi yarim shaffof: ichidagi ko'chatlar ko'rinib turadi
     const film = new THREE.MeshPhongMaterial({ color: 0xdfeee9, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, shininess: 70, specular: 0x8a9296 }); film.onBeforeCompile = (s, r) => wire(s as never, r); film.customProgramCacheKey = () => 'plyonka';
