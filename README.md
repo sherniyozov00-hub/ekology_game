@@ -49,6 +49,7 @@ Birinchi ochilishda so'raladi, garajda nom bosilsa o'zgaradi. Nom garajda, hovli
 | Sotish, urug' olish, ta'mirlash | sariq katta tugma | Probel |
 | Garaj | barmoq | strelkalar, Enter — olish, probel — o'ynash |
 | Oynani yopish | × | Esc |
+| Rasm rejimi | ☰ menyusidagi "Rasm" | probel — rasmga olish, Esc — yopish |
 | Katta karta va manzil qo'yish | kichik kartani bosish | M yoki kichik kartani bosish |
 
 ## Do'kon
@@ -139,6 +140,16 @@ GPS yo'naltirgich ("Ferma" bo'limida) dalada keyingi qatorni ko'k chiziq bilan k
 | Tovuqxona | tuxum: 10 ta tovuq 1,5 soatda bitta taglik. 10 tasi 1 mln, 40 tagacha |
 
 Tayyor idishlar qo'ra yonida turadi, aravada bozorga yoki somonxonaga olib boriladi. Sigir, tovuq va xo'roz modellari `tools/mol.py` va `tools/mol.mjs` bilan yasalgan.
+
+## Ekinlar ko'rinishi
+
+`src/ekin.ts`. Har bir ekin avval batafsil 3D qilib yasaladi (poya, barg, boshoq, gul), 40 ta chiroq bilan soyasi hisoblanadi va rasmga olinadi: `python3 tools/ekin.py` yoki bittasini `python3 tools/ekin.py bugdoy` (sahnasi `tools/ekin.html`, natijasi `src/nature/e_*.webp`). O'yinda shu rasmlardan yengil shakl teriladi: traktor yaqinidagi tuplar to'liq, uzoqdagilari yengil chiziladi. Shamolda dala bo'ylab to'lqin yuradi, lola har qatorda boshqa rangda ochiladi.
+
+Uzoqdagi binolarning ko'zga ko'rinmaydigan mayda qismlari chizilmaydi (`detail`, `src/models.ts`). O'yin telefon ko'targan tiniqlikni eslab qoladi va keyingi safar shundan boshlaydi.
+
+## Rasm rejimi
+
+☰ menyusidagi "Rasm" (`src/photo.ts`): o'yin to'xtaydi, kamera traktor atrofida aylanadi (surish, ikki barmoq yoki g'ildirak), yuqoridagi surgich bilan tong, peshin, shom yoki tun tanlanadi. Olingan rasmga xo'jalik nomi yoziladi. Android ilovada u "Pictures/Toza ferma" ga saqlanadi va ulashish oynasi ochiladi, brauzerda yuklab olinadi yoki ulashiladi.
 
 ## Bozor va buyurtmalar
 
