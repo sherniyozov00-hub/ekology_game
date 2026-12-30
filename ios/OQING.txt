@@ -1,0 +1,15 @@
+TOZA FERMA: iPhone va iPad ilovasi
+
+Kerak bo'ladi:
+- Mac kompyuter va Xcode 27 (App Store'dan bepul; Xcode 26 aprelgacha yaraydi)
+- Apple Developer hisobi (yiliga 99 dollar)
+
+Yig'ish:
+1. TozaFerma.xcodeproj faylini Xcode'da oching.
+2. Chapdagi TozaFerma'ni, keyin Signing & Capabilities bo'limini bosing va Team'dan o'z hisobingizni tanlang.
+3. iPhone'ni kabel bilan ulang, yuqoridan uni tanlab, uchburchak tugmani bosing: o'yin telefonda ochiladi.
+4. Do'konga yuborish: yuqoridan "Any iOS Device" ni tanlang, Product > Archive, keyin Distribute App > App Store Connect.
+
+Bundle ID: uz.tozaferma.app (band bo'lsa, Signing bo'limida boshqasini yozing).
+
+iPhone ilovasida promokod oynasi yo'q. App Store qoidasi (3.1.1) kod bilan pul ochishga ruxsat bermaydi, o'rniga "Pul topish" oynasi chiqadi.
