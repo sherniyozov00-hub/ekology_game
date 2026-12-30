@@ -26,7 +26,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').ca
 })();
 </script>
 </body>`);
-writeFileSync(`${out}/index.html`, html); cpSync('dist/models.glb', `${out}/models.glb`); if (existsSync('dist/music')) cpSync('dist/music', `${out}/music`, { recursive: true }); for (const n of [180, 192, 512]) cpSync(`ios/belgi-${n}.png`, `${out}/belgi-${n}.png`); writeFileSync(`${out}/.nojekyll`, '');
+cpSync('tools/maxfiylik.html', `${out}/maxfiylik.html`); writeFileSync(`${out}/index.html`, html); cpSync('dist/models.glb', `${out}/models.glb`); if (existsSync('dist/music')) cpSync('dist/music', `${out}/music`, { recursive: true }); for (const n of [180, 192, 512]) cpSync(`ios/belgi-${n}.png`, `${out}/belgi-${n}.png`); writeFileSync(`${out}/.nojekyll`, '');
 writeFileSync(`${out}/manifest.webmanifest`, JSON.stringify({ name: 'Toza ferma', short_name: 'Toza ferma', lang: 'uz', start_url: './', scope: './', display: 'fullscreen', orientation: 'any', background_color: '#5f9e3f', theme_color: '#5f9e3f', icons: [192, 512].map(n => ({ src: `./belgi-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) }));
 const v = createHash('sha256').update(html).update(glb).digest('hex').slice(0, 12);
 // Sahifa avval internetdan olinadi (yangi versiya darrov keladi), internet bo'lmasa saqlangani ochiladi
