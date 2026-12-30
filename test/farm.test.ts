@@ -3,7 +3,7 @@ import { Vehicle, type Env, type Rig } from '../src/physics';
 import { CLIENTS, deliver, fillOrders, loadFor, orderAt, rate } from '../src/orders';
 import { som } from '../src/som';
 import { burn, buyFuel, fine, fuelPrice, litres, mods, neighbour, per100, petrol, ride, room, spec, tank, tankOf, thirst } from '../src/farm';
-import { buyBeast, ready, bestKit, buyKit, fixCost, wearRate } from '../src/farm';
+import { CODE, buyBeast, ready, bestKit, buyKit, fixCost, wearRate } from '../src/farm';
 import { LEVELS, board, climb, cleanName, fetchTop, levelOf, rivals, score } from '../src/rating';
 import { cleanCode, redeem } from '../src/promo';
 import { HALTS, LOOP, route } from '../src/bus';
@@ -156,6 +156,8 @@ describe("qo'yxona va otxona", () => {
     const fm = newFarm(); fm.feed.cow = 1; fm.herd.cow = 8; for (let i = 0; i < 60; i++) grow(fm, 300); const at = fm.bales.filter(b => b.c === 'sut'); expect(new Set(at.map(b => b.z)).size).toBe(at.length);
   });
   it("sigir va tovuq puliga olinadi, chegarasi bor", () => { const fm = newFarm(); fm.coins = 0; expect(buyBeast(fm, 'cow')).toBe(false); fm.coins = 1e9; for (let i = 0; i < 20; i++) buyBeast(fm, 'cow'); expect(fm.herd.cow).toBe(STOCK.cow.to); expect(fm.coins).toBe(1e9 - 7 * STOCK.cow.price); expect(buyBeast(fm, 'hen')).toBe(true); expect(fm.herd.hen).toBe(20); });
+  it("saqlashdagi ekin raqamlari o'zgarmaydi", () => { expect(CODE.slice(0, 16).join()).toBe('beda,bugdoy,paxta,makka,kungaboqar,sabzi,kartoshka,piyoz,gul,olma,pomidor,tarvuz,qovun,karam,jun,nihol'); expect(new Set(CODE)).toEqual(new Set(Object.keys(CROPS))); });
+  it("buzilgan ekin raqami o'yinni to'xtatmaydi", () => { const old = JSON.parse(JSON.stringify(pack(newFarm()))), k = FIELDS.findIndex(d => d.crop === 'nihol'); for (const f of old.fields) if (f) f.z[3] = f.z[3].replace(/./g, 'q'); const fm = upgrade(old); expect(fm.fields[k].c.every(c => c === 'nihol')).toBe(true); expect(fm.fields.every((f, i) => f.c.every(c => FIELDS[i].crop ? c === FIELDS[i].crop : ['beda', 'bugdoy', 'paxta', 'makka', 'kungaboqar'].includes(c)))).toBe(true); });
   it("eski saqlangan o'yin ham sigir va tovuq bilan ochiladi", () => { const old = JSON.parse(JSON.stringify(pack(newFarm()))); const { herd, made, ...rest } = old; void herd; void made; delete rest.feed.cow; delete rest.feed.hen; const fm = upgrade(rest); expect(fm.herd).toEqual({ cow: 1, hen: 10 }); expect(fm.feed.cow).toBeGreaterThan(0); });
   it("boqilgan otlardan go'ng chiqadi, u tuproqni kuchaytiradi", () => { const fm = newFarm(); fm.dung = 0; fm.feed.horse = 1; for (let i = 0; i < 70; i++) grow(fm, 300); expect(fm.dung).toBeGreaterThan(1); fm.fields[0].fert = 0.3; const c = fm.coins; expect(enrich(fm, 0)).toBe(true); expect(fm.coins).toBe(c); expect(fm.fields[0].fert).toBeCloseTo(0.65, 2); fm.dung = 0; fm.fields[0].fert = 0.3; expect(enrich(fm, 0)).toBe(true); expect(fm.coins).toBe(c - RULES.manurePrice); });
   it("o'yin doim garajdan boshlanadi", () => { expect(upgrade({ x: 50, z: 50, a: 1 })).toMatchObject({ x: newFarm().x, z: newFarm().z, a: Math.PI / 2 }); });
