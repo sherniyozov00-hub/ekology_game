@@ -74,6 +74,14 @@ class Grower {
     const X = ax.clone().multiplyScalar(w / 2), Y = ay.clone().multiplyScalar(h / 2), q = [c.clone().sub(X).sub(Y), c.clone().add(X).sub(Y), c.clone().add(X).add(Y), c.clone().sub(X).add(Y)], U = [[0, 0], [1, 0], [1, 1], [0, 1]], n = new THREE.Vector3(), f = X.clone().cross(Y).normalize(); if (f.y < 0) f.multiplyScalar(-1);
     for (const i of [0, 1, 2, 0, 2, 3]) { n.copy(q[i]).sub(this.core); n.y -= Math.max(-this.tall, Math.min(this.tall, n.y)); const deep = Math.min(1, n.length() / this.wide); n.normalize().addScaledVector(f, 0.42); n.y += 0.55; n.normalize(); this.pos.push(q[i].x, q[i].y, q[i].z); this.nor.push(n.x, n.y, n.z); this.uv.push(U[i][0], U[i][1]); const k = (0.58 + 0.48 * deep * deep) * shade; this.col.push(k, k, k * 0.97); }
   }
+  /** Tojning shu bo'lagi markazi: barglar nurni undan tashqariga qaratadi */
+  heart(v: THREE.Vector3) { this.core = v; }
+  /** Osilgan novdalar: b dan h tomonga reach metr chiqib, yoysimon egiladi va L metr pastga tushadi */
+  drape(b: THREE.Vector3, h: number, reach: number, L: number, w: number) {
+    const o = V(Math.cos(h), 0, Math.sin(h)), x = V(-Math.sin(h), 0, Math.cos(h)).applyAxisAngle(o, this.rnd(-0.5, 0.5)).multiplyScalar(w / 2), at = (u: number, y: number) => b.clone().addScaledVector(o, u).add(V(0, y, 0)), line = [at(0, 0), at(reach * 0.55, 0.12 + reach * this.rnd(0.15, 0.5)), at(reach * 1.12, -L * 0.2), at(reach * (1.12 + this.rnd(-0.12, 0.16)), -L)], len = [0]; for (let i = 1; i < 4; i++) len.push(len[i - 1] + line[i].distanceTo(line[i - 1]));
+    const S = this.rnd(0.84, 1.14), full = Math.max(len[3], w * 3.9), flip = this.r() < 0.5, n = new THREE.Vector3(), V1 = (i: number) => (len[3] - len[i]) / full;
+    for (let i = 0; i < 3; i++) { const q = [line[i + 1].clone().sub(x), line[i + 1].clone().add(x), line[i].clone().add(x), line[i].clone().sub(x)], U = [[0, V1(i + 1)], [1, V1(i + 1)], [1, V1(i)], [0, V1(i)]]; for (const j of [0, 1, 2, 0, 2, 3]) { n.copy(q[j]).sub(this.core); n.y -= Math.max(-this.tall, Math.min(this.tall, n.y)); const deep = Math.min(1, n.length() / this.wide); n.normalize().addScaledVector(o, 0.5); n.y += 0.5; n.normalize(); this.pos.push(q[j].x, q[j].y, q[j].z); this.nor.push(n.x, n.y, n.z); this.uv.push(flip ? 1 - U[j][0] : U[j][0], U[j][1]); const c = (0.56 + 0.5 * deep * deep) * S; this.col.push(c, c, c * 0.97); } }
+  }
   /** Tubi b nuqtada, uchi d tomonga qaragan bargli shoxcha */
   spray(b: THREE.Vector3, d: THREE.Vector3, size: number, wide = 1, pairs = 1) {
     const y = d.clone().normalize(), a = V(this.rnd(-1, 1), this.rnd(-0.3, 0.3), this.rnd(-1, 1)).cross(y).normalize(), s = this.rnd(0.86, 1.12); if (a.lengthSq() < 0.1) a.set(1, 0, 0);
@@ -113,14 +121,17 @@ const GROW: Record<Species, (seed: number) => { bark: THREE.BufferGeometry | nul
       const [w, x] = g.along(limb, 0.99); g.spray(w, x, 0.95); }
     for (let q = 0; q < 6; q++) g.spray(V(g.rnd(-0.4, 0.4), 2.6, g.rnd(-0.4, 0.4)), V(g.rnd(-0.6, 0.6), 1, g.rnd(-0.6, 0.6)), 1); return g.done();
   },
-  tol(seed) { // majnuntol: novdalari suvga egilgan, ~8 m
-    const g = new Grower(seed, V(0, 3, 0), 4, 0.55, 1.6), trunk = g.limb(V(0, -0.2, 0), V(g.rnd(-0.22, 0.22), 1, g.rnd(-0.22, 0.22)), 3.6, 0, 0.09, 5); g.tube(trunk, 0.4, 0.24, 9, 0.2);
-    for (let i = 0; i < 10; i++) {
-      const a = i * 2.4 + g.rnd(-0.2, 0.2), limb = g.limb(trunk[5], V(Math.cos(a), g.rnd(0.9, 1.9), Math.sin(a)), g.rnd(3.8, 5), -1.25, 0.1, 6); g.tube(limb, 0.13, 0.02, 5);
-      for (let k = 0; k < 7; k++) for (let q = 0; q < 3; q++) { const [b] = g.along(limb, 0.26 + k * 0.12), p = b.add(V(g.rnd(-0.55, 0.55), g.rnd(-0.1, 0.35), g.rnd(-0.55, 0.55))), L = Math.min(p.y - 0.3, g.rnd(2.4, 4.4)), w = g.rnd(0, 6.28); g.card(p.clone().add(V(0, -L / 2 + 0.15, 0)), V(Math.cos(w), 0, Math.sin(w)), V(g.rnd(-0.06, 0.06), 1, g.rnd(-0.06, 0.06)).normalize(), 1.15, L, g.rnd(0.85, 1.15)); }
+  tol(seed) { // majnuntol, ~8 m: tanasi past ayriladi, har shoxi o'z balandligida egiladi va novdalarini har xil uzunlikda tushiradi
+    const g = new Grower(seed, V(0, 3, 0), 2.6, 0.55, 0.9), trunk = g.limb(V(0, -0.2, 0), V(g.rnd(-0.24, 0.24), 1, g.rnd(-0.24, 0.24)), 2.9, 0, 0.1, 4); g.tube(trunk, 0.42, 0.27, 9, 0.22);
+    const n = 6; for (let i = 0; i < n; i++) {
+      const top = i === n - 1, a = i * 2.4 + g.rnd(-0.35, 0.35), [at] = g.along(trunk, top ? 0.98 : 0.72 + i * 0.05), limb = g.limb(at, V(Math.cos(a) * (top ? 0.18 : 0.85), g.rnd(1, 1.7), Math.sin(a) * (top ? 0.18 : 0.85)), top ? 4.3 : g.rnd(2.9, 4.5), -0.35, 0.16, 5); g.tube(limb, top ? 0.2 : 0.17, 0.045, 6);
+      const end = limb[5]; g.heart(V(end.x * 0.8, end.y - 1.7, end.z * 0.8));
+      for (let k = 0; k < 6; k++) {
+        const [f, e] = g.along(limb, 0.42 + k * 0.115), h = a + (k % 2 ? 1 : -1) * g.rnd(0.35, 1.5) + (top ? k * 1.05 : 0), sub = g.limb(f, V(Math.cos(h), g.rnd(0.35, 1) + e.y * 0.2, Math.sin(h)), g.rnd(1.1, 2.1), -1.5, 0.12, 3); g.tube(sub, 0.045, 0.012, 3);
+        for (let q = 0; q < 3; q++) { const [w, x] = g.along(sub, 0.3 + q * 0.34), t = Math.atan2(x.z, x.x) + (q - 1) * g.rnd(0.3, 0.9); g.drape(w, t, g.rnd(0.3, 0.75), Math.min(w.y - g.rnd(0.35, 1.5), g.rnd(1.9, 4.7)), g.rnd(0.95, 1.3)); }
+      }
+      for (let q = 0; q < 5; q++) g.drape(end.clone().add(V(0, g.rnd(-0.35, 0.2), 0)), q * 1.26 + a, g.rnd(0.35, 0.95), Math.min(end.y - 0.8, g.rnd(1.8, 4)), g.rnd(0.8, 1.2));
     }
-    // Toj gumbazi: novdalar tepadan pastga gumbaz bo'ylab oqib tushadi
-    for (const [e, n, R, w, h] of [[1.25, 6, 2.3, 1.5, 2.6], [0.85, 11, 2.9, 1.5, 3], [0.45, 14, 3.4, 1.4, 3.4]]) for (let i = 0; i < n; i++) { const b = (i + g.rnd(-0.35, 0.35)) / n * 6.28 + e * 3, q = e + g.rnd(-0.2, 0.2), k = R * g.rnd(0.82, 1.14); g.card(V(Math.cos(q) * Math.cos(b) * k, 3.9 + Math.sin(q) * k * 0.96, Math.cos(q) * Math.sin(b) * k), V(-Math.sin(b), 0, Math.cos(b)), V(-Math.sin(q) * Math.cos(b), Math.cos(q) + 0.25, -Math.sin(q) * Math.sin(b)).normalize(), w, h, g.rnd(0.88, 1.18)); }
     return g.done();
   },
   archa(seed) { // tog' archasi, ~12 m: shoxlari qavat-qavat, uchi sal osilgan
