@@ -28,11 +28,11 @@ function make(o: Orders): Order {
 /** Ro'yxatda doim uchta buyurtma turadi */
 export function fillOrders(o: Orders) { while (o.list.length < 3) o.list.push(make(o)); }
 /** Shu joyda kutilayotgan buyurtma: aravada mos hosil bo'lsa */
-export const orderAt = (fm: Farm, x: number, z: number, r = 11): number => fm.orders.list.findIndex(o => o.have < o.need && Math.hypot(CLIENTS[o.who].x - x, CLIENTS[o.who].z - z) < r && fm.cart.includes(o.crop));
+export const orderAt = (fm: Farm, x: number, z: number, r = 11): number => (fm.hauls.on?.got ? -1 : fm.orders.list.findIndex(o => o.have < o.need && Math.hypot(CLIENTS[o.who].x - x, CLIENTS[o.who].z - z) < r && fm.cart.includes(o.crop)));
 export const orderPay = (o: Order, day: number, n = o.need) => Math.round(priceOf(o.crop, day) * o.k * n);
 /** Aravadagi mos hosil topshiriladi: nechta va qancha pul. Buyurtma to'lsa, o'rniga yangisi keladi */
 export function deliver(fm: Farm, i: number): { n: number; coins: number; full: boolean } {
   const o = fm.orders.list[i]; let n = 0; while (o.have < o.need) { const q = fm.cart.indexOf(o.crop); if (q < 0) break; fm.cart.splice(q, 1); o.have++; n++; } const coins = orderPay(o, fm.daily.day, n), full = o.have >= o.need; fm.coins += coins; fm.log.sold += coins; if (full) { fm.orders.list.splice(i, 1); fm.orders.done++; fillOrders(fm.orders); } return { n, coins, full };
 }
 /** Omborda turgan hosildan buyurtmaga keraklisini aravaga oladi */
-export function loadFor(fm: Farm, i: number, max: number): number { const o = fm.orders.list[i]; let n = 0; while (fm.cart.length < max && n < o.need - o.have) { const q = fm.store.indexOf(o.crop); if (q < 0) break; fm.store.splice(q, 1); fm.cart.push(o.crop); n++; } return n; }
+export function loadFor(fm: Farm, i: number, max: number): number { if (fm.hauls.on?.got) return 0; const o = fm.orders.list[i]; let n = 0; while (fm.cart.length < max && n < o.need - o.have) { const q = fm.store.indexOf(o.crop); if (q < 0) break; fm.store.splice(q, 1); fm.cart.push(o.crop); n++; } return n; }

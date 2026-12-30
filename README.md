@@ -159,6 +159,10 @@ Uzoqdagi binolarning ko'zga ko'rinmaydigan mayda qismlari chizilmaydi (`detail`,
 
 `src/orders.ts`. Narxlar har kuni o'zgaradi va hamma telefonda bir xil bo'ladi. Maktab, do'kon, bog'cha va oshxona hosilga buyurtma beradi: manziliga yetkazilsa, bozordan 35–80% ko'p to'laydi. Ro'yxat ☰ menyusidagi "Bozor" da.
 
+## Yuk tashish
+
+Bozor oynasida har kuni to'rtta yuk tashish ishi chiqadi (`src/haul.ts`): yukni bir joydan olib, ikkinchisiga eltib berasiz, haqi 1,5–9 mln so'm, yo'l uzunligi va yuk soniga qarab. Yuk mijozniki: uni sotib, omborga tushirib yoki hayvonga berib bo'lmaydi. Hosil pishishini kutmasdan pul ishlash yo'li, kuniga to'rttadan ortiq emas.
+
 ## Salon
 
 `src/salon.ts`: panel, tirik spidometr va aylanish o'lchagich, magnitola, richaglar, o'rindiq. Tuning bo'limlari: rul, o'rindiq, panel, gilamcha, richag, salon nuri, bayroqcha, taqinchoq. Bayroqcha o'ng tepa burchakdagi tutqichga o'rnatiladi.
