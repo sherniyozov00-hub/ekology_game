@@ -84,10 +84,15 @@ if (wetK.x > .01) { vec3 w = (camW * vec4(-vViewPosition, 1.)).xyz, wn = normali
   vec3 gn = normalize((camW * vec4(vNormal, 0.)).xyz), ga = abs(gn); vec2 gu = ga.y > .6 ? gw.xz : ga.x > ga.z ? gw.zy : gw.xy; float gf = 1. - smoothstep(30., 95., gd), hue = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
   float gb = texture2D(gritMap, gu * .9).b * .65 + texture2D(gritMap, gu * .19 + .3).b * .35; diffuseColor.rgb *= mix(1., gb * 2., .55 * gf + .12); gritH = gb * .012;
   if (ga.y > .3 && gw.y < 3. && diffuseColor.g > diffuseColor.r * 1.25 && diffuseColor.g > diffuseColor.b * 1.8) diffuseColor.rgb *= mix(1., texture2D(gritMap, gw.xz * .42).a * 2., .75 * gf + .15); // ko'tarma o'ti
-  if (gn.y > .3 && gn.y < .985 && gw.y > 2. && hue > .1) { // tom: qator-qator cherepitsa
-    vec2 dir = normalize(gn.xz); float run = dot(gw.xz, vec2(-dir.y, dir.x)) / .42, row = gw.y / max(.25, sqrt(1. - gn.y * gn.y)) / .44, line = fract(row), n = floor(row), col = fract(run + mod(n, 2.) * .5), fw = max(fwidth(row), fwidth(run)), k = 1. - smoothstep(.22, .6, fw);
-    float tile = fract(sin(dot(vec2(floor(run + mod(n, 2.) * .5), n), vec2(12.98, 78.2))) * 43758.5); float edge = smoothstep(0., .16, line) * (1. - .35 * smoothstep(.72, 1., line)), rib = .8 + .2 * sin(col * 3.1416);
-    diffuseColor.rgb *= mix(.93, (.62 + .46 * edge) * rib * (.86 + .28 * tile) * 1.08, k); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.12, .98, .88), .16 + .14 * gb); gritH += (edge * .035 + rib * .05 + tile * .006) * k; }
+  if (ga.y < .3 && gw.y < 7.) { // devor: pastiga loy sachragan, tomidan oqqan suvdan bilinar-bilinmas iz
+    float s0 = texture2D(gritMap, vec2(gu.x * .11, gu.y * .05 + .2)).b, s1 = texture2D(gritMap, vec2(gu.x * .7, gu.y * .03)).b, mud = 1. - smoothstep(.02, .34 + s0 * 1.1, gw.y); vec3 soiled = diffuseColor.rgb * vec3(.62, .54, .44);
+    diffuseColor.rgb = mix(diffuseColor.rgb, soiled, clamp(mud * .62 + (s1 - .47) * .8 * smoothstep(.4, 3., gw.y), 0., .6)); }
+  if (gn.y > .3 && gn.y < .985 && gw.y > 2. && hue > .1) { // tom: bo'yalgan tunuka (profnastil). Qovurg'asi nishab bo'ylab tushadi, varaqlari ustma-ust, rangi quyosh va yomg'irda har xil o'chgan
+    vec2 dir = normalize(gn.xz); float run = dot(gw.xz, vec2(-dir.y, dir.x)), along = gw.y / max(.25, sqrt(1. - gn.y * gn.y)), fr = fwidth(run), fa = fwidth(along), k = 1. - smoothstep(.05, .13, fr);
+    float rp = abs(fract(run / .25) - .5) * 2., rise = smoothstep(.40, .70, rp), foot = smoothstep(.26, .42, rp) * (1. - rise); vec2 id = vec2(floor(run / 1.25), floor(along / 2.6 + mod(floor(run / 1.25), 2.) * .5)); float tone = fract(sin(dot(id, vec2(12.98, 78.2))) * 43758.5);
+    float lap = fract(along / 2.6 + mod(id.x, 2.) * .5) * 2.6, side = fract(run / 1.25) * 1.25, line = (1. - smoothstep(.02, .05 + fa, lap)) * (1. - smoothstep(.2, .7, fa)) + (1. - smoothstep(.015, .035 + fr, side)) * .8 * (1. - smoothstep(.2, .6, fr));
+    float drip = texture2D(gritMap, vec2(run * .55, along * .035)).b, dust = texture2D(gritMap, vec2(run, along) * .07 + .4).b;
+    diffuseColor.rgb *= (.95 + .08 * tone) * mix(1., .80 + .34 * rise - .30 * foot, k) * (1. - .30 * line); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.16, 1., .86), clamp((drip - .42) * 1.5 + (dust - .5) * .7, 0., .5)); gritH = (rise * .05 + line * .012) * k; }
 #endif
 }
 #endif`;

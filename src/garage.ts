@@ -94,8 +94,8 @@ function buildBase(scene0: THREE.Scene, wall0: Wall, B: Base, main: boolean) {
   const scene = new THREE.Group(), turned = Math.abs(Math.sin(B.rot)) > 0.5; scene.position.set(B.x, 0, B.z); scene.rotation.y = B.rot; scene0.add(scene);
   const wall: Wall = (x, z, w, d) => { const [a, b] = spot(B, x, z); wall0(a, b, turned ? d : w, turned ? w : d); };
   const g = new THREE.Group(), { w, h } = GARAGE; g.add(group(merged(inside())));
-  const roof: Part[] = []; for (const s of [-1, 1]) { const r = box(w + 1.6, 0.14, h / 2 + 1, s < 0 ? 0x8f3b2a : 0xa3462f); r.geo.rotateX(s * 0.24).translate(0.3, 5.85, s * (h / 4 + 0.15)); roof.push(r); for (let i = 0; i < 12; i++) { const k = box(0.07, 0.07, h / 2 + 1, 0x7c3021); k.geo.rotateX(s * 0.24).translate(-7 + i * 1.32, 5.95, s * (h / 4 + 0.15)); roof.push(k); } }
-  for (const x of [-w / 2, 0, w / 2]) { roof.push(box(0.2, 0.24, h, 0x7a5230, x, 4.8, 0), box(0.2, 1.7, 0.2, 0x7a5230, x, 5.7, 0)); for (const s of [-1, 1]) { const k = box(0.16, 0.18, h / 2 + 0.3, 0x7a5230); k.geo.rotateX(s * 0.24).translate(x, 5.68, s * (h / 4 + 0.05)); roof.push(k); } } g.add(group(merged(roof)));
+  const roof: Part[] = []; for (const s of [-1, 1]) { const r = box(w + 1.6, 0.14, h / 2 + 1, s < 0 ? 0x8f3b2a : 0xa3462f); r.geo.rotateX(s * 0.24).translate(0.3, 5.85, s * (h / 4 + 0.15)); roof.push(r); }
+  for (const x of [-w / 2, 0, w / 2]) { roof.push(box(0.2, 0.24, h, 0x7a5230, x, 4.8, 0), box(0.2, 1.7, 0.2, 0x7a5230, x, 5.7, 0)); for (const s of [-1, 1]) { const k = box(0.16, 0.18, h / 2 + 0.3, 0x7a5230); k.geo.rotateX(s * 0.24).translate(x, 5.68, s * (h / 4 + 0.05)); roof.push(k); } } roof.push(...outside(w, h, -1)); g.add(group(merged(roof)));
   g.add(group(merged([gable(h, 1.86, 0.12, 0xd9cdb4, -w / 2, 4.8), gable(h - 0.5, 1.75, 0.08, 0xc9b48c, w / 2 - 0.05, 4.92)])));
   // Uzun lampalar
   const lamps = merged([[-3.6, -3.6], [2.4, -3.6], [-3.6, 3.8], [2.4, 3.8]].map(([x, z]) => box(2.2, 0.07, 0.2, 0xfffbe6, x, 4.55, z)))[0]; g.add(new THREE.Mesh(lamps.geo, lampMat));
@@ -110,17 +110,24 @@ function buildBase(scene0: THREE.Scene, wall0: Wall, B: Base, main: boolean) {
   const a: Part[] = [], A = { x: B.shed[0], z: B.shed[1], w: main ? AYVON.w : SHED_W, h: AYVON.h }, bay = BAY_W, N = Math.round(A.w / bay); a.push(box(A.w, 0.08, A.h, 0xb9ad95, 0, 0.04, 0));
   for (let i = 0; i <= N; i++) { const x = -A.w / 2 + i * bay; a.push(box(0.3, 5.2, 0.3, 0x7a5230, x, 2.6, A.h / 2 - 0.2), box(0.3, 4.2, 0.3, 0x7a5230, x, 2.1, -A.h / 2 + 0.2)); const k = box(0.18, 0.24, A.h + 0.6, 0x7a5230); k.geo.rotateX(-0.078).translate(x, 4.75, 0); a.push(k); if (i < N) a.push(box(0.1, 0.012, A.h - 6, 0xf4f1e6, x + bay, 0.09, 2.6)); }
   a.push(box(A.w + 0.4, 0.26, 0.26, 0x7a5230, 0, 5.2, A.h / 2 - 0.2), box(A.w, 3.6, 0.1, 0xc19a68, 0, 1.8, -A.h / 2 + 0.05)); for (let x = -A.w / 2 + 0.5; x < A.w / 2; x += 1) a.push(box(0.05, 3.6, 0.06, 0xa07c4e, x, 1.8, -A.h / 2 + 0.12));
-  const top = box(A.w + 1.4, 0.12, A.h + 1.4, 0x3c86ae); top.geo.rotateX(-0.078).translate(0, 4.95, 0); a.push(top); for (let x = -A.w / 2 - 0.4; x <= A.w / 2 + 0.4; x += 1.1) { const k = box(0.08, 0.06, A.h + 1.4, 0x2f6f93); k.geo.rotateX(-0.078).translate(x, 5.03, 0); a.push(k); }
+  const top = box(A.w + 1.4, 0.12, A.h + 1.4, 0x3c86ae); top.geo.rotateX(-0.078).translate(0, 4.95, 0); a.push(top);
   const y = group(merged(a)); y.position.set(A.x, 0, A.z); scene.add(y);
   wall(A.x, A.z - A.h / 2, A.w / 2, 0.15); for (let i = 0; i <= N; i++) wall(A.x - A.w / 2 + i * bay, A.z + A.h / 2 - 0.2, 0.16, 0.16);   // ichi bo'sh: traktor istalgan bo'lmaga kirib to'xtaydi, vosita turgan joyni showParked to'sadi
   bake(scene); return { slot: (i: number): [number, number] => spot(B, A.x - A.w / 2 + bay * (i + 0.5), A.z - A.h / 2) };
+}
+/** Bino tashqarisi: beton poydevor, orqa va yon derazalar, tarnov va suv quvuri. s — ochiq yon tomoni (z) */
+function outside(w: number, h: number, s: 1 | -1): Part[] {
+  const X = w / 2, Z = h / 2, p: Part[] = [box(0.16, 0.55, h + 0.16, 0x85827b, -X - 0.12, 0.27, 0), box(w + 0.2, 0.55, 0.16, 0x85827b, 0, 0.27, s * (Z + 0.12))], FR = 0xe9e4d6, GL = 0x33495a;
+  const win = (x: number, z: number, side: boolean) => { const b = (a: number, y: number, t: number, c: number, o: number, u = 0, v = 0) => p.push(side ? box(a, y, t, c, x + u, 3.05 + v, z + s * o) : box(t, y, a, c, x - o, 3.05 + v, z + u)); b(2.1, 1.16, 0.08, FR, 0.04); b(1.86, 0.92, 0.08, GL, 0.07); for (const u of [-0.31, 0.31]) b(0.06, 0.92, 0.05, FR, 0.11, u); b(2.3, 0.08, 0.24, 0xcfc9ba, 0.12, 0, -0.62); };
+  for (const z of [-Z * 0.6, 0, Z * 0.6]) win(-X - 0.1, z, false); for (const x of [-X * 0.5, X * 0.45]) win(x, s * (Z + 0.1), true);
+  const e = s * (Z + 0.64); p.push(box(w + 1.7, 0.13, 0.16, FR, 0.3, 4.74, e)); for (const x of [-X - 0.16, X - 0.1]) { p.push(cyl(0.055, 4.2, FR, x, 2.45, s * (Z + 0.2))); const k = cyl(0.055, 0.6, FR, 0, 0, 0); k.geo.rotateX(s * 0.95).translate(x, 4.62, s * (Z + 0.42)); p.push(k); const q = cyl(0.055, 0.34, FR, 0, 0, 0); q.geo.rotateX(-s * 0.9).translate(x, 0.27, s * (Z + 0.31)); p.push(q); } return p;
 }
 /** Traktorlar zali: garajga yopishgan, to'rtta joyi bor */
 function hall(scene: THREE.Object3D, main: boolean) {
   const { w, h } = HALL, X = w / 2, Z = h / 2, p: Part[] = [box(w, 0.08, h, 0x9ba0a2, 0, 0.05, 0), box(0.2, 4.7, h, 0xd9cdb4, -X, 2.35, 0), box(w, 4.7, 0.2, 0xd2c5aa, 0, 2.35, Z), box(0.03, 1.1, h - 0.3, 0x3f7f86, -X + 0.12, 0.55, 0), box(w - 0.3, 1.1, 0.03, 0x3f7f86, 0, 0.55, Z - 0.12)];
   for (let i = 0; i <= 4; i++) p.push(box(w - 1.6, 0.012, 0.12, 0xf0b51e, 0.6, 0.096, -Z + i * h / 4)); for (const z of [0, Z]) p.push(box(0.34, 4.7, 0.34, 0x7a5230, X, 2.35, z)); p.push(box(0.3, 0.4, h + 0.3, 0x7a5230, X, 4.72, 0));
-  for (const s of [-1, 1]) { const r = box(w + 1.6, 0.14, h / 2 + 1, s < 0 ? 0x8f3b2a : 0xa3462f); r.geo.rotateX(s * 0.24).translate(0.3, 5.85, s * (h / 4 + 0.15)); p.push(r); for (let i = 0; i < 12; i++) { const k = box(0.07, 0.07, h / 2 + 1, 0x7c3021); k.geo.rotateX(s * 0.24).translate(-7 + i * 1.32, 5.95, s * (h / 4 + 0.15)); p.push(k); } } for (const x of [-X, 0, X]) p.push(box(0.2, 0.24, h, 0x7a5230, x, 4.8, 0), box(0.2, 1.7, 0.2, 0x7a5230, x, 5.7, 0));
-  p.push(gable(h, 1.86, 0.12, 0xd9cdb4, -X, 4.8), gable(h - 0.5, 1.75, 0.08, 0xc9b48c, X - 0.05, 4.92));
+  for (const s of [-1, 1]) { const r = box(w + 1.6, 0.14, h / 2 + 1, s < 0 ? 0x8f3b2a : 0xa3462f); r.geo.rotateX(s * 0.24).translate(0.3, 5.85, s * (h / 4 + 0.15)); p.push(r); } for (const x of [-X, 0, X]) p.push(box(0.2, 0.24, h, 0x7a5230, x, 4.8, 0), box(0.2, 1.7, 0.2, 0x7a5230, x, 5.7, 0));
+  p.push(gable(h, 1.86, 0.12, 0xd9cdb4, -X, 4.8), gable(h - 0.5, 1.75, 0.08, 0xc9b48c, X - 0.05, 4.92), ...outside(w, h, 1));
   if (!main) { // boshqa bazalarda omborcha: qoplar, yashiklar, moy bochkalari
     for (let k = 0; k < 4; k++) { const z = -5.6 + k * 2.3; p.push(box(1.7, 0.14, 1.7, 0x8a5c33, -X + 1.5, 0.16, z)); for (let y = 0; y < 3; y++) for (let q = 0; q < 2; q++) p.push(box(1.5, 0.3, 0.72, y % 2 ? 0xcbb185 : 0xbfa372, -X + 1.5 + (y % 2) * 0.06, 0.4 + y * 0.31, z - 0.38 + q * 0.76)); }
     for (let k = 0; k < 5; k++) p.push(...at(barrel([0x2b72b8, 0xc93326, 0x4a5158, 0x43a04a, 0xf0b51e][k]), -X + 0.8 + (k % 2) * 0.75, 0.09, 4.2 + Math.floor(k / 2) * 0.8)); p.push(...at(trolleyJack(), 3.6, 0.09, 6.4, 0.4));
