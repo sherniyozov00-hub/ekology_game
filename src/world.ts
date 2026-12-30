@@ -211,7 +211,7 @@ function village(scene: THREE.Scene) {
   // Hovli
   buildBarn(scene, addWall);
   put('farmhouse_with_veranda', -48, -66, 0, true, cut(model('farmhouse_with_veranda'), (x, _y, z) => Math.abs(x) < 9.7 && Math.abs(z) < 7.6));
-  put('barn', -86, -95, P / 2); yard = buildFarmyard(scene, addWall, addPost, earth); garage = buildGarages(scene, (x, z, w, d) => addWall(x, z, w, d)); put('rural_water_tower', -14, -56); put('chicken_coop', -66, -12, P / 2); put('nelore_cattle_herd', -84, -28);
+  put('barn', -86, -95, P / 2); yard = buildFarmyard(scene, addWall, addPost, earth); garage = buildGarages(scene, (x, z, w, d) => addWall(x, z, w, d)); put('rural_water_tower', -14, -56);
   // Qishloq
   const homes: [string, number, number, number][] = [
     ['small_farmhouse', 15 + WIDER, -62, -P / 2], ['small_farmhouse_blue', 15 + WIDER, -82, -P / 2], ['small_farmhouse', -15 - WIDER, -92, P / 2], ['small_farmhouse_blue', 15 + WIDER, -102, -P / 2], ['small_farmhouse', -15 - WIDER, -114, P / 2],
@@ -226,7 +226,7 @@ function village(scene: THREE.Scene) {
   { // Issiqxona plyonkasi yarim shaffof: ichidagi ko'chatlar ko'rinib turadi
     const film = new THREE.MeshPhongMaterial({ color: 0xdfeee9, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, shininess: 70, specular: 0x8a9296 }); film.onBeforeCompile = (s, r) => wire(s as never, r); film.customProgramCacheKey = () => 'plyonka';
     const glass = model('greenhouse').map(q => q.mat.name === 'lona' ? { ...q, mat: film } : q); for (const z of [66, 78]) put('greenhouse', -38, z, P / 2, true, glass); }
-   put('windmill_water_pump', 72, -72);
+   put('windmill_water_pump', 72, -72, 0, true, cut(model('windmill_water_pump'), (x, y, z, m) => m !== 'liso' || x < 3.5 || x > 4.4 || z < 0 || z > 2.4 || (z > 2.1 && y < 0.6)));   // modeldagi qimirlamaydigan sigir olib tashlanadi
   for (const [x, z, a] of [[118, 300, -2.3], [-168, -272, 0.8], [-300, 120, 1.9], [320, -140, -1.2]]) put('mountain_cabin', x, z, a); put('stone_shelter', -330, -60, 1.2); put('stone_shelter', 60, 340, 2.6);
   // Janubiy baza: yoqilg'i shoxobchasi, siloslar, suv minorasi, issiqxonalar
   for (const s of STATIONS) NOZZLES.push(...buildStation(scene, s, addWall, addPost));
@@ -312,6 +312,8 @@ function plantTrees(): Spot[] {
     const dense = noise(x / 34 + 5, z / 34) * 0.75 + noise(x / 11, z / 11 + 3) * 0.25, limit = 0.36 + smooth(34, 74, y) * 0.42 + smooth(0.7, 1.15, steep) * 0.2; if (dense < limit) continue;
     if (y < 9 && r() < 0.4) put('chinor', x, z, 0.75 + r() * 0.35, 5.5); else put('archa', x, z, (0.72 + r() * 0.5) * (1 - smooth(40, 78, y) * 0.45), 3.6);
   }
+  // 9. Otxona bilan garaj orasidagi kichik bog'
+  for (const [x, z, s] of [[-83.4, -23.5, 1.05], [-84.6, -30, 0.95], [-83.2, -36.5, 1.1], [-69, -12.4, 1], [-62.5, -13.6, 0.9]]) put('orik', x, z, s, 4); for (const [x, z] of [[-81.2, -20.4], [-81, -33.2], [-65.6, -11.4], [-59.6, -12.2]]) put('buta', x, z, 0.8, 2);
   for (const o of out) if (TRUNK[o.t] && Math.hypot(o.x, o.z) < VALLEY + 4) addPost(o.x, o.z, TRUNK[o.t] * o.s);
   return out;
 }
