@@ -64,6 +64,12 @@ export const PADS: [number, number, number, number][] = [
 ];
 const boxes = TRACKS.flatMap(t => t.pts.slice(1).map((q, i) => { const p = t.pts[i]; return [Math.min(p[0], q[0]) - t.half, Math.min(p[1], q[1]) - t.half, Math.max(p[0], q[0]) + t.half, Math.max(p[1], q[1]) + t.half]; }));
 export const onDirt = (x: number, z: number, m = 0) => PADS.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m) || boxes.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
+/** Dala yo'lining o't bosgan joylari: ikki iz o'rtasi va chetlari. 0 — o't yo'q, aks holda o't bo'yi ulushi */
+const beds = TRACKS.flatMap(t => t.pts.slice(1).map((q, i) => { const p = t.pts[i], ew = p[1] === q[1]; return { ew, at: ew ? p[1] : p[0], a: Math.min(ew ? p[0] : p[1], ew ? q[0] : q[1]), b: Math.max(ew ? p[0] : p[1], ew ? q[0] : q[1]), half: t.half + 0.35 }; }));
+export function verge(x: number, z: number): number {
+  if (PADS.some(([a, b, c, d]) => x > a - 0.2 && x < c + 0.2 && z > b - 0.2 && z < d + 0.2)) return 0; let n = 0, k = 0;
+  for (const t of beds) { const u = t.ew ? x : z, v = Math.abs((t.ew ? z : x) - t.at) / t.half; if (v > 1.12 || u < t.a - 0.3 || u > t.b + 0.3) continue; n++; k = v < 0.13 ? 0.52 : v > 0.86 ? 0.72 : 0; } return n === 1 ? k : 0;
+}
 export const onBridge = (x: number, z: number, m = 0) => Math.abs(x - BRIDGE.x) < BRIDGE.w + m && Math.abs(z - BRIDGE.z) < BRIDGE.d + m;
 
 /* ---------- Suv yo'llari ---------- */

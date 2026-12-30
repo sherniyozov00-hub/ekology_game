@@ -18,7 +18,7 @@ export const meadowU = () => (shared ??= { rk: { value: reliefMap() }, turf: { v
 /** meadow: x — quruqlik, y — sershiralik, z — yalang'och tuproq dog'i (0…1). sod: shu joydagi o't rangi (chiziqli fazoda) */
 export const MEADOW = `uniform sampler2D rk, turf, soilT;
 vec3 meadow(vec2 p){ float a = texture2D(rk, p / 149.).z, b = texture2D(rk, p.yx / 41. + .21).z, c = texture2D(rk, p / 433. + .53).z, d = texture2D(rk, p / 23. + .7).z, m = (a + b * .7 + c) / 2.7; return vec3(smoothstep(.57, .73, m), smoothstep(.58, .45, m), smoothstep(.71, .85, d * .62 + b * .4)); }
-vec3 sod(vec3 m){ vec3 c = mix(vec3(.150, .200, .056), vec3(.325, .285, .125), m.x * .8); return mix(c, vec3(.078, .140, .034), m.y * .75); }
+vec3 sod(vec3 m){ vec3 c = mix(vec3(.150, .200, .056), vec3(.285, .275, .108), m.x * .74); return mix(c, vec3(.078, .140, .034), m.y * .75); }
 const vec3 LOAM = vec3(.215, .160, .102);
 /** Yaqinda tola-tola, uzoqda silliq: ikki xil kattalikdagi mayda naqsh */
 vec3 blades(vec2 p, float D){ vec3 a = texture2D(turf, p / 1.7).rgb, b = texture2D(turf, vec2(p.y, -p.x) / 5.9 + .37).rgb, g = mix(a, b, .3 + .5 * smoothstep(7., 30., D)) * 2.; float t = texture2D(rk, p / 6.3).z * .6 + texture2D(rk, p.yx / 2.1).z * .4; return pow(g, vec3(1.35)) * (.62 + .66 * t); }
