@@ -230,3 +230,4 @@ u.hi, u.lo { display: inline-block; width: 0; height: 0; border: 4.500px solid t
 /* Menyu: past yotiq ekranda besh ustun, balandligi ekranga sig'adi */
 @media (max-height: 440px) { #menubox { width: 412px; padding: 8px 9px 9px; } .mb-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; } .mb-grid button { height: 62px; font-size: 13px; } .mb-sky { margin-bottom: 6px; } .mb-top { margin-bottom: 6px; } }
 @media (max-height: 375px) { #menubox { top: 58px; } .mb-grid button { height: 56px; gap: 2px; } .mb-grid svg { width: 25px; height: 25px; } .mb-eco { height: 38px; } }
+#tree small { white-space: nowrap; font-size: 11.5px; padding: 1px 5px; left: 50%; right: auto; transform: translateX(-50%); }
