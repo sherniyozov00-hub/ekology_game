@@ -11,7 +11,7 @@ import { metres, waterMaterial } from './water';
 import { NAT } from './nature';
 import { craggy } from './relief';
 import { inFab, ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap, wireAt } from './map';
-import { box, cut, gather, model, still, type Model } from './models';
+import { HIVE_BUSH, apiary, box, cut, gather, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
 import { SIDE, buildStreets, type Soft } from './streets';
 import { buildFarmyard } from './farmyard';
@@ -232,7 +232,7 @@ function village(scene: THREE.Scene) {
   for (const s of STATIONS) NOZZLES.push(...buildStation(scene, s, addWall, addPost));
    // shiypon tagiga kirsa bo'ladi: faqat sisterna, nasos va ustunlar to'siq put('grain_silos_pair', 124, 80); put('water_tank_tower', 134, 96); put('greenhouse', 110, 74); put('weathered_barn', 40, 74, 0);
   // Sharqiy baza: quyosh stansiyasi; asalarichilik, suv tegirmoni, baliq hovuzi
-  put('rural_solar_power_plant', 208, -104); put('apiary_beehives', -38, 124); put('apiary_beehives', 112, -132, 0.4); put('water_wheel_mill', riverX(26) - 17, 26, P); put('weathered_barn', -234, -8 - 14, P / 2);
+  put('rural_solar_power_plant', 208, -104); for (const [x, z, a] of HIVES) put('apiary_beehives', x, z, a, true, apiary()); put('water_wheel_mill', riverX(26) - 17, 26, P); put('weathered_barn', -234, -8 - 14, P / 2);
   for (const [x, z, a] of [[-310, 40, 0.4], [36, 300, 1.2], [330, 40, 2.2]]) { put('pond_with_pier', x, z, a, false); addPost(x, z, 6); }
   // Bozor
   put('grain_warehouse', MARKET.x, MARKET.z - 19, 0, true, cut(model('grain_warehouse'), x => x < 10.42)); buildMarket(scene, MARKET.x, MARKET.z, addWall); put('grain_silos_pair', 168.5, -34, 0.3); put('small_farmhouse', 212, 15 + WIDER); put('small_farmhouse_blue', 176, 15 + WIDER);
@@ -248,6 +248,8 @@ function village(scene: THREE.Scene) {
   for (const v of POLES_EW) pole(v, SIDE, P / 2); for (const v of POLES_NS) pole(-SIDE, v, 0);
   FIELDS.forEach(f => { const z = wireAt(f); if (z === null) return; for (let x = f.x + 3; x < f.x + f.w; x += 6) put('wire_fence', x, z, 0, false); addWall(f.x + f.w / 2, z, f.w / 2 + 1, 0.12); });
 }
+/** Asalarizorlar: joyi va burilishi */
+const HIVES: [number, number, number][] = [[-38, 124, 0], [112, -132, 0.4]];
 const HOMES: [number, number][] = [];
 /** Zapravka kolonkalari: shlang shu yerdan tortiladi */
 export const NOZZLES: [number, number][] = [];
@@ -312,6 +314,7 @@ function plantTrees(): Spot[] {
     const dense = noise(x / 34 + 5, z / 34) * 0.75 + noise(x / 11, z / 11 + 3) * 0.25, limit = 0.36 + smooth(34, 74, y) * 0.42 + smooth(0.7, 1.15, steep) * 0.2; if (dense < limit) continue;
     if (y < 9 && r() < 0.4) put('chinor', x, z, 0.75 + r() * 0.35, 5.5); else put('archa', x, z, (0.72 + r() * 0.5) * (1 - smooth(40, 78, y) * 0.45), 3.6);
   }
+  for (const [x, z, a] of HIVES) for (const [u, v, q] of HIVE_BUSH) { const X = x + u * Math.cos(a) + v * Math.sin(a), Z = z - u * Math.sin(a) + v * Math.cos(a); out.push({ t: 'buta', x: X, y: mesh(X, Z) - 0.06, z: Z, s: 0.5 + q * 0.5 }); }
   // 9. Otxona bilan garaj orasidagi kichik bog'
   for (const [x, z, s] of [[-83.4, -23.5, 1.05], [-84.6, -30, 0.95], [-83.2, -36.5, 1.1], [-69, -12.4, 1], [-62.5, -13.6, 0.9]]) put('orik', x, z, s, 4); for (const [x, z] of [[-81.2, -20.4], [-81, -33.2], [-65.6, -11.4], [-59.6, -12.2]]) put('buta', x, z, 0.8, 2);
   for (const o of out) if (TRUNK[o.t] && Math.hypot(o.x, o.z) < VALLEY + 4) addPost(o.x, o.z, TRUNK[o.t] * o.s);

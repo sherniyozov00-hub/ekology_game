@@ -66,6 +66,10 @@ export const model = (name: string): Model => {
   return m;
 };
 
+/** Asalarizor modelidagi yumaloq butalar: [x, z, yarim eni]. Model ulardan tozalanadi, o'rniga haqiqiy buta ekiladi */
+export const HIVE_BUSH: [number, number, number][] = [[-3.6, -1, 0.65], [-3.5, 1.2, 0.55], [3.7, 1, 0.65], [2.4, 1.35, 0.55], [-5, 0.4, 0.85], [5.1, 0.9, 0.75], [-1.6, -2.3, 0.85], [2.6, -2.35, 0.85], [-3.4, 2.6, 0.65], [3.4, 2.6, 0.65], [0.6, -2.35, 0.65], [5, -1.4, 0.65]];
+let hives: Model | undefined;
+export const apiary = (): Model => hives ??= cut(model('apiary_beehives'), (x, y, z, m) => m !== 'liso' || y > 1.02 || !HIVE_BUSH.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(z - b) < r));
 /** Uchburchaklarni markazi bo'yicha saralab, yangi qism yasaydi */
 export function cut(m: Model, keep: (x: number, y: number, z: number, mat: string) => boolean, dz = 0): Model {
   const out: Model = [];

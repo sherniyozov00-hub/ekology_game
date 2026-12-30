@@ -1,7 +1,7 @@
 // Katta maqsadlar: sotib olinganda xaritada paydo bo'ladigan binolar. Asalarichilik, don ombori, shamol turbinasi, biogaz stansiyasi, qayta ishlash sexi.
 import * as THREE from 'three';
 import { type UpId } from './config';
-import { box, group, joined, model, solid, type Model } from './models';
+import { apiary, box, group, joined, model, solid, type Model } from './models';
 export type BuildId = 'bees' | 'silo' | 'wind' | 'biogas' | 'sexh';
 /** Joyi: x, z, burilishi va to'siq yarim o'lchamlari */
 export const SITES: Record<BuildId, { x: number; z: number; a: number; w: number; d: number; /** do'konda ko'rsatilganda kameraning joyi va qaraydigan balandligi */ eye: [number, number, number, number] }> = { bees: { x: -49, z: -17, a: 0, w: 4.4, d: 3.4, eye: [-5, 3.2, 8, 0.7] }, silo: { x: -29, z: -65, a: 0, w: 5.4, d: 3, eye: [13, 6, 13, 4.2] }, wind: { x: -76, z: -12, a: 0, w: 1.2, d: 1.2, eye: [13, 5, 27, 11] }, biogas: { x: -67, z: -98, a: 0, w: 9, d: 5.5, eye: [-9, 8, -18, 1.8] }, sexh: { x: -43, z: -97, a: 0, w: 8.2, d: 5.2, eye: [17, 6.5, 6.5, 1.6] } };
@@ -29,7 +29,7 @@ export function works(): Model {
 const mast = (): Model => { const H = 21, p: Model = [box(3, 0.4, 3, PAD, 0, 0.2, 0), cyl(0.62, H, WHITE, 0, H / 2 + 0.3, 0, 26, 0.36), box(0.7, 1.7, 0.06, 0xc9cfcc, 0, 1.3, 0.62), box(1.05, 1.05, 2.7, WHITE, 0, H + 0.7, -0.2), box(0.6, 0.7, 0.3, GREEN, 0, H + 0.7, -1.66), cyl(0.05, 0.5, 0xe23d2c, 0, H + 1.45, -1, 8), ...rail(0.75, 0.42, GREY, 0, 0)]; return p; };
 const blades = (): Model => { const p: Model = [solid(new THREE.SphereGeometry(0.55, 20, 12).scale(1, 1, 1.25), WHITE)]; for (let i = 0; i < 3; i++) { const s = new THREE.Shape([new THREE.Vector2(-0.16, 0.3), new THREE.Vector2(0.2, 0.3), new THREE.Vector2(0.52, 1.7), new THREE.Vector2(0.3, 4.5), new THREE.Vector2(0.06, 7.7), new THREE.Vector2(-0.06, 7.7), new THREE.Vector2(-0.16, 3)]), g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }).rotateY(0.28).rotateZ(i * 2.0944); p.push(solid(g, WHITE)); const t = new THREE.BoxGeometry(0.34, 0.5, 0.17).translate(0.05, 7.1, 0.05).rotateY(0.28).rotateZ(i * 2.0944); p.push(solid(t, 0xe23d2c)); } return p; };
 export function buildModel(id: BuildId): THREE.Object3D {
-  if (id === 'bees') return group(model('apiary_beehives')); if (id === 'silo') return group(model('grain_silos_pair')); if (id === 'biogas') return group(joined(biogas())); if (id === 'sexh') return group(joined(works()));
+  if (id === 'bees') return group(apiary()); if (id === 'silo') return group(model('grain_silos_pair')); if (id === 'biogas') return group(joined(biogas())); if (id === 'sexh') return group(joined(works()));
   const g = new THREE.Group(), r = group(joined(blades())); r.position.set(0, 21.7, 1.5); r.name = 'parrak'; g.add(group(joined(mast())), r); return g;
 }
 export class Builds {
