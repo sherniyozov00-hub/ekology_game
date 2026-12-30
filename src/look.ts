@@ -199,7 +199,13 @@ const dusted = (s: { uniforms: Record<string, THREE.IUniform>; vertexShader: str
 /** Yaltiramaydigan texnika qismlari (rama, shina) uchun chang */
 export function earthy<T extends THREE.Material>(m: T, tyre = false): T { m.onBeforeCompile = (s, r) => { wire(s as never, r); dusted(s as never, tyre); }; m.customProgramCacheKey = () => (tyre ? 'shina' : 'chang'); return m; }
 /** Bo'yalgan metall, xrom, plastmassa: rangi avvalgidek, ustida haqiqiy yaltirash */
+/** Kulrang qismlar (disk, val, pichoq) po'latdek yaltiraydi, qora rezina va rangli bo'yoq o'zgarmaydi */
+const STEEL = `#include <metalnessmap_fragment>
+float steelK = 0.;
+#ifdef USE_COLOR
+{ float mx = max(vColor.r, max(vColor.g, vColor.b)), mn = min(vColor.r, min(vColor.g, vColor.b)); steelK = (1. - smoothstep(.10, .24, (mx - mn) / max(mx, .01))) * smoothstep(.14, .26, mx) * (1. - smoothstep(.62, .78, mx)) * (1. - dusty); metalnessFactor = mix(metalnessFactor, .7, steelK); roughnessFactor = mix(roughnessFactor, .34, steelK); }
+#endif`;
 export function shiny(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-  m.onBeforeCompile = (s, r) => { wire(s as never, r); if (m.userData.grime) dusted(s as never, false); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')); }; m.customProgramCacheKey = () => 'yaltiroq' + (r188(m) ? 'c' : '') + (m.userData.grime ? 'g' : ''); return m;
+  m.onBeforeCompile = (s, r) => { wire(s as never, r); if (m.userData.grime) dusted(s as never, false); if (m.userData.steel) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', STEEL).replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(.97, 1., 1.03) * dot(outgoingLight, vec3(.32, .5, .18)) * .82, steelK);\n#include <opaque_fragment>'); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')); }; m.customProgramCacheKey = () => 'yaltiroq' + (r188(m) ? 'c' : '') + (m.userData.grime ? 'g' : '') + (m.userData.steel ? 's' : ''); return m;
 }
 const r188 = (m: THREE.Material) => (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial === true;

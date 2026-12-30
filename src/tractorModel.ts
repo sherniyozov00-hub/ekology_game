@@ -44,9 +44,9 @@ export const RIMMAT = shiny(new THREE.MeshStandardMaterial({ vertexColors: true,
 RIMMAT.userData.grime = true;
 /** Tirkama vositalarning bo'yalgan metali */
 export const gear = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44 }));
-gear.userData.grime = true;
+gear.userData.grime = true; gear.userData.steel = true;
 /** Atrof aksi: kuch — kunduzi to'liq, tunda deyarli yo'q */
-const GLOSS: [THREE.MeshStandardMaterial, number][] = [[paint, 0.46], [trim, 0.5], [glass, 1.2], [RIMMAT, 0.5], [gear, 0.42]]; let sky: THREE.Texture | null = null;
+const GLOSS: [THREE.MeshStandardMaterial, number][] = [[paint, 0.46], [trim, 0.5], [glass, 1.2], [RIMMAT, 0.5], [gear, 0.62]]; let sky: THREE.Texture | null = null;
 /** Yangi yaltiroq materialni ham shu ro'yxatga qo'shadi */
 export function glossy<T extends THREE.MeshStandardMaterial>(m: T, k: number): T { shiny(m); if (sky) m.envMap = sky; m.envMapIntensity = k; GLOSS.push([m, k]); return m; }
 export const gloss = (env: THREE.Texture | null, k: number) => { if (env) sky = env; for (const [m, v] of GLOSS) { if (env) m.envMap = env; m.envMapIntensity = v * k; } };

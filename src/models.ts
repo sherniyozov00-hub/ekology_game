@@ -92,6 +92,12 @@ export function group(m: Model, shadow = true): THREE.Group {
   return g;
 }
 
+/** Bitta to'rga yig'ilgan vosita. G'ildiraklari (geo.userData.hub = [balandligi, z, radiusi]) o'q bo'yicha alohida turadi: yurganda aylanadi */
+export function rig(m: Model): THREE.Group {
+  const axles = new Map<string, THREE.BufferGeometry[]>(), rest: Model = []; for (const p of m) { const h = p.geo.userData.hub as number[] | undefined; if (h) { const k = h.join(), l = axles.get(k); if (l) l.push(p.geo); else axles.set(k, [p.geo]); } else rest.push(p); }
+  const g = group(joined(rest)); for (const [k, l] of axles) { const [y, z, R] = k.split(',').map(Number), geo = stack(l).translate(0, -y, -z), o = new THREE.Mesh(geo, m[0].mat); o.position.set(0, y, z); o.castShadow = o.receiveShadow = true; o.userData.roll = R; g.add(o); } return g;
+}
+
 /* ---------- Uzoqda mayda qismlar chizilmaydi ---------- */
 /** Bo'lakning uch qatlami: yirik, o'rta, mayda (har biri [boshi, soni]). O'lchov — eng katta ikki tomonining o'rta geometrigi, metrda */
 const FINE = [0.7, 0.3];
