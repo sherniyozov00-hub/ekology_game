@@ -30,6 +30,8 @@ const put = (scene: THREE.Scene, g: THREE.BufferGeometry | THREE.BufferGeometry[
 const span = (a: number, b: number, n = 24) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 const flat = (w: number, d: number, x: number, y: number, z: number, rot = 0) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(rot).translate(x, y, z);
 
+/** Yo'ldan binoga kiradigan yo'laklar uchun shu asfaltning o'zi */
+export const tarmac: THREE.MeshLambertMaterial[] = [];
 /** Tungi chiroq doiralari va yomg'irda qorayadigan asfalt: weather.ts boshqaradi */
 /** Quyosh paneli yuzasi: main.ts yaltirash beradi */
 export const solar = seeThrough(shiny(new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.1 })));
@@ -67,7 +69,7 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   // Shag'al yelka: cheti o'tga asta singib ketadi
   const edge = tex(256, 1024, c => { const r = rng(6); for (let y = 0; y < 1024; y += 3) { const w = 172 + Math.sin(y / 1024 * 6.283 * 3) * 18 + Math.sin(y / 1024 * 6.283 * 11) * 9 + r() * 26; for (let x = 0; x < w; x += 3) { const a = Math.min(1, (w - x) / 62); if (r() > a * 1.3) continue; const v = 128 + r() * 84, k = 1.1 + r() * r() * 2.6, X = 255 - x + r() * 3, Y = y + r() * 3; c.fillStyle = `rgba(52,44,34,${a * 0.5})`; c.beginPath(); c.ellipse(X + 0.9, Y + 0.9, k * 1.1, k, 0, 0, 7); c.fill(); c.fillStyle = `rgba(${v + 14},${v},${v - 30},${0.6 + a * 0.4})`; c.beginPath(); c.ellipse(X, Y, k, k * 0.8, r() * 3, 0, 7); c.fill(); } } });
   const mEdge = gritty(new THREE.MeshLambertMaterial({ map: (edge.wrapS = THREE.ClampToEdgeWrapping, edge), transparent: true, depthWrite: false, ...OFF(2) }), 'dirt', 0.9);
-  const roads: THREE.BufferGeometry[] = [], sides: THREE.BufferGeometry[] = [];
+  tarmac.push(mPlain); const roads: THREE.BufferGeometry[] = [], sides: THREE.BufferGeometry[] = [];
   for (const r of ROADS) {
     const stops = CROSSES.filter(c => (r.ew ? c.z : c.x) === r.at).map(c => (r.ew ? c.x : c.z)).filter(v => v >= r.a && v <= r.b).sort((a, b) => a - b), cuts: [number, number][] = []; let from = r.a; for (const v of stops) { if (v - NODE > from + 1) cuts.push([from, v - NODE]); from = v + NODE; } if (r.b > from + 1) cuts.push([from, r.b]);
     for (const [a, b] of cuts) { const pts = span(a, b, Math.max(4, Math.round((b - a) / 7))).map((v): [number, number] => (r.ew ? [v, r.at] : [r.at, v])); roads.push(ribbon(pts, -ROAD, ROAD, 0.07, 16)); sides.push(ribbon(pts, ROAD - 0.1, ROAD + 1.9, 0.055, 8), ribbon([...pts].reverse(), ROAD - 0.1, ROAD + 1.9, 0.055, 8)); }

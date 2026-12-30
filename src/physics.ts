@@ -31,6 +31,7 @@ export class Vehicle {
   y = 0; vy = 0; pitch = 0; vp = 0; roll = 0; vr = 0;   // osma holati
   cap = 99;                      // vosita yerga tushganda tezlik chegarasi
   /** slick — yomg'irda yo'l sirpanchiq: tishlashish shuncha ulushga kamayadi */
+  /** g'ildirakka ketayotgan quvvat, kVt (uzatmadagi yo'qotish bilan): yoqilg'i sarfi shundan hisoblanadi */ pull = 0;
   tune = 1; power = 1; fast = 1; agile = 1; hold = 1; slick = 0; fat = 0; ax = 0;   // traktor turiga qarab o'zgaradi
    spin = 0; rpm = 0; gear = 1; bang = 0; surface: Surface = 'road';
   private ease = 99; private rest = 0; private was = 0; private side = 1; private peak = 0; private near = 0; private ghost = true; private tool: unknown = null;   // vosita yangi ulangan joyida devorga tegib tursa, undan chiqib olguncha ilinmaydi
@@ -82,6 +83,7 @@ export class Vehicle {
     let hill = -m * G * Math.sin(clamp(this.slope(), 0.7));
     // Tumshug'i yoki orqasi qirg'oqqa osilib qolgan traktor tik joydan ham o'zini tortib chiqara oladi
     if (hill * this.gas < 0 && Math.abs(hill) > Math.abs(f) * 0.5 && [3.4, -3.4].some(k => !env.allowed(p.x + s * k, p.z + c * k))) hill = -Math.sign(this.gas) * Math.abs(f) * 0.5;
+    this.pull += (Math.max(0, f * this.v) / 850 - this.pull) * Math.min(1, dt * 2.5);
     const drive = f + hill, stop = res * dt / m;
     const before = this.v;
     this.v += drive / m * dt;

@@ -1,10 +1,11 @@
 // Hudud: relyef, tog'lar, daryo, yo'llar, qishloq va daraxtlar.
 import * as THREE from 'three';
-import { RULES, STATIONS, PENS, POLES_EW, POLES_NS, FIELDS, BARN, MARKET, STORAGE, VALLEY, riverX } from './config';
+import { STATIONS, PENS, POLES_EW, POLES_NS, FIELDS, BARN, MARKET, STORAGE, VALLEY, riverX } from './config';
 import { cellPos } from './farm';
 import { buildGarages } from './garage';
 import { buildIrrigation } from './irrigation';
 import { ANI, gritty, wire } from './look';
+import { buildStation } from './zapravka';
 import { buildBarn, buildHomes, buildMarket, plate } from './village';
 import { metres, waterMaterial } from './water';
 import { NAT } from './nature';
@@ -225,8 +226,7 @@ function village(scene: THREE.Scene) {
    put('windmill_water_pump', 72, -72);
   for (const [x, z, a] of [[118, 300, -2.3], [-168, -272, 0.8], [-300, 120, 1.9], [320, -140, -1.2]]) put('mountain_cabin', x, z, a); put('stone_shelter', -330, -60, 1.2); put('stone_shelter', 60, 340, 2.6);
   // Janubiy baza: yoqilg'i shoxobchasi, siloslar, suv minorasi, issiqxonalar
-  for (const s of STATIONS) { put('farm_fuel_station', s.x, s.z, s.rot, false); const C = Math.cos(s.rot), S = Math.sin(s.rot); for (const [u, v, w, d] of [[0, -1.5, 3.8, 2.1], [2, 2.4, 0.9, 0.6], [-2.1, 2, 0.5, 0.4], [-4.4, -4.1, 0.2, 0.2], [4.4, -4.1, 0.2, 0.2], [-4.4, 3.4, 0.2, 0.2], [4.4, 3.4, 0.2, 0.2]]) addWall(s.x + u * C + v * S, s.z - u * S + v * C, w, d, s.rot);
-    const X = s.rot ? s.x + 7.6 : s.x - 11.6, Z = s.rot ? s.z + 7 : -11.6, t = plate(`Salarka ${RULES.fuel.toLocaleString('ru').replace(/\s/g, ' ')} so'm`, 3.4, 0.78, '#b8351f'), a = s.rot ? 0 : P / 2; for (const k of [0, P]) { const q = k ? t.clone() : t; q.position.set(X + Math.sin(a + k) * 0.07, 3.3, Z + Math.cos(a + k) * 0.07); q.rotation.y = a + k; scene.add(q); } still.add([box(3.6, 0.98, 0.1, 0x7c1f12, 0, 3.3, 0), ...[-1.5, 1.5].map(q => box(0.12, 3.8, 0.12, 0x59646c, q, 1.9, 0))], X, 0, Z, a); for (const q of [-1.5, 1.5]) addPost(X + q * Math.cos(a), Z - q * Math.sin(a), 0.12); }
+  for (const s of STATIONS) NOZZLES.push(...buildStation(scene, s, addWall, addPost));
    // shiypon tagiga kirsa bo'ladi: faqat sisterna, nasos va ustunlar to'siq put('grain_silos_pair', 124, 80); put('water_tank_tower', 134, 96); put('greenhouse', 110, 74); put('weathered_barn', 40, 74, 0);
   // Sharqiy baza: quyosh stansiyasi; asalarichilik, suv tegirmoni, baliq hovuzi
   put('rural_solar_power_plant', 208, -104); put('apiary_beehives', -38, 124); put('apiary_beehives', 112, -132, 0.4); put('water_wheel_mill', riverX(26) - 17, 26, P); put('weathered_barn', -234, -8 - 14, P / 2);
@@ -246,6 +246,8 @@ function village(scene: THREE.Scene) {
   FIELDS.forEach(f => { if (f.crop || f.rig) return; const z = f.z < 0 ? f.z - 6 : f.z + f.h + 6; if (onDirt(f.x + f.w / 2, z, 3) || roadGap(f.x + f.w / 2, z) < 12) return; for (let x = f.x + 3; x < f.x + f.w; x += 6) put('wire_fence', x, z, 0, false); addWall(f.x + f.w / 2, z, f.w / 2 + 1, 0.12); });
 }
 const HOMES: [number, number][] = [];
+/** Zapravka kolonkalari: shlang shu yerdan tortiladi */
+export const NOZZLES: [number, number][] = [];
 let garage: ReturnType<typeof buildGarages>, yard: ReturnType<typeof buildFarmyard>;
 
 function stones(scene: THREE.Scene) {

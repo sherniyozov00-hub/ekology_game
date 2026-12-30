@@ -44,7 +44,7 @@ export const inFab = (x: number, z: number, m = 0) => Math.abs(x - FAB.x) < FAB.
 /** Asfaltga ulanadigan tuproq yo'llar */
 export interface Lane { x: number; z: number; dir: 'n' | 's' | 'w' | 'e'; half: number }
 export const LANES: Lane[] = [
-  { x: 59, z: -ROAD, dir: 'n', half: 3 }, { x: 59, z: ROAD, dir: 's', half: 3 }, { x: LANE.x, z: ROAD, dir: 's', half: 3.6 }, { x: LANE.x2, z: ROAD, dir: 's', half: 3.6 }, { x: STORAGE.x, z: -ROAD, dir: 'n', half: 4 }, { x: -ROAD, z: -30, dir: 'w', half: 3 }, { x: HAY.x, z: -ROAD, dir: 'n', half: 3 }, { x: FAB.x, z: -ROAD, dir: 'n', half: 4 }, { x: 113.5, z: -ROAD, dir: 'n', half: 3.2 }, { x: 124.5, z: -ROAD, dir: 'n', half: 3.2 }, { x: FAB.x + 22, z: -ROAD, dir: 'n', half: 3 },
+  { x: 59, z: -ROAD, dir: 'n', half: 3 }, { x: 59, z: ROAD, dir: 's', half: 3 }, { x: LANE.x, z: ROAD, dir: 's', half: 3.6 }, { x: LANE.x2, z: ROAD, dir: 's', half: 3.6 }, { x: STORAGE.x, z: -ROAD, dir: 'n', half: 4 }, { x: -ROAD, z: -30, dir: 'w', half: 3 }, { x: HAY.x, z: -ROAD, dir: 'n', half: 3 }, { x: FAB.x, z: -ROAD, dir: 'n', half: 4 }, { x: 114, z: -ROAD, dir: 'n', half: 3.6 }, { x: 124.6, z: -ROAD, dir: 'n', half: 3.2 }, { x: ROAD, z: -128.5, dir: 'e', half: 3.4 }, { x: ROAD, z: -139.5, dir: 'e', half: 3.4 }, { x: FAB.x + 22, z: -ROAD, dir: 'n', half: 3 },
   { x: ROAD, z: 112, dir: 'e', half: 3 }, { x: EAST - ROAD, z: 112, dir: 'w', half: 3 }, { x: -125, z: SOUTH - ROAD, dir: 'n', half: 3 }, { x: 22, z: SOUTH - ROAD, dir: 'n', half: 3 }, { x: -66, z: NORTH + ROAD, dir: 's', half: 3 }, { x: 82, z: NORTH + ROAD, dir: 's', half: 3 }, { x: EAST - ROAD, z: -60, dir: 'w', half: 3 },
 ];
 /** Yog'och ko'prik: dala yo'li daryodan shu yerda o'tadi */
@@ -60,7 +60,7 @@ export const TRACKS: { pts: P2[]; half: number }[] = [
 /** Tuproq maydonchalar: [x0, z0, x1, z1] */
 export const PADS: [number, number, number, number][] = [
   [STORAGE.x - 13, -52, STORAGE.x + 13, STORAGE.z + 13], [-59, -41, -37, -27], [MARKET.x - 17, MARKET.z - 11, MARKET.x + 17, -ROAD], [STORAGE.x - 4, -ROAD - 3.5, STORAGE.x + 4, -ROAD], [-65, -53, -58, -35], [-112.5, -65.6, -56, -52.2], [-59, -57.4, -37, -41], [-65, -35, -57, -20], [-59, -41, -54, -20],
-  [109.5, -28, 128.5, -9.5], [110.3, -9.5, 116.7, -ROAD], [121.3, -9.5, 127.7, -ROAD], [FAB.x - 15, -17.6, FAB.x + 15, -13], [34, 99, 102, 109.4], [68.4, 66, 89, 100], [102, 86, 120, 109.4], [232, -68, 241, -36],
+  [109.4, -31, 128.6, -9.5], [110.4, -9.5, 117.6, -ROAD], [121.4, -9.5, 127.8, -ROAD], [9.5, -143.6, 31, -124.4], [ROAD, -131.9, 9.5, -125.1], [ROAD, -142.9, 9.5, -136.1], [FAB.x - 15, -17.6, FAB.x + 15, -13], [34, 99, 102, 109.4], [68.4, 66, 89, 100], [102, 86, 120, 109.4], [232, -68, 241, -36],
 ];
 const boxes = TRACKS.flatMap(t => t.pts.slice(1).map((q, i) => { const p = t.pts[i]; return [Math.min(p[0], q[0]) - t.half, Math.min(p[1], q[1]) - t.half, Math.max(p[0], q[0]) + t.half, Math.max(p[1], q[1]) + t.half]; }));
 export const onDirt = (x: number, z: number, m = 0) => PADS.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m) || boxes.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);

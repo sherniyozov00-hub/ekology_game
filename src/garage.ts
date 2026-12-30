@@ -2,7 +2,7 @@
 import { gable } from './village';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { AYVON, GARAGE, HALL, BARN, BAY_W, SHED_W } from './config';
+import { AYVON, GARAGE, HALL, BARN, BAY_W, SHED_W, STATIONS } from './config';
 import { BASES, inFab, type Base } from './map';
 import { bake, box, group, solid, type Model, type Part } from './models';
 import { wheel } from './tractorModel';
@@ -86,6 +86,7 @@ const spot = (b: Base, x: number, z: number): [number, number] => { const C = Ma
 type Box4 = [number, number, number, number];
 const area = (b: Base, x: number, z: number, w: number, h: number): Box4 => { const [cx, cz] = spot(b, x, z), t = Math.abs(Math.sin(b.rot)) > 0.5, W = (t ? h : w) / 2, H = (t ? w : h) / 2; return [cx - W, cz - H, cx + W, cz + H]; };
 const GARAGES: Box4[] = [HOME, ...BASES].map(b => area(b, 0, 0, GARAGE.w, GARAGE.h)), ROOFS: Box4[] = [...GARAGES, ...[HOME, ...BASES].flatMap(b => [...(b.hall ? [area(b, 0, 16, HALL.w, HALL.h)] : []), ...(b.shed ? [area(b, ...b.shed, b === HOME ? AYVON.w : SHED_W, AYVON.h)] : [])]), [BARN.x - BARN.w / 2, BARN.z - BARN.h / 2, BARN.x + BARN.w / 2, BARN.z + BARN.h / 2]];
+for (const s of STATIONS) if (!s.small) { const C = Math.cos(s.rot), S = Math.sin(s.rot), x = s.x + 1.2 * S, z = s.z + 1.2 * C, w = Math.abs(C) > 0.5 ? 7.3 : 4.3, h = Math.abs(C) > 0.5 ? 4.3 : 7.3; ROOFS.push([x - w, z - h, x + w, z + h]); }   // zapravka soyaboni
 const within = (l: Box4[], x: number, z: number, m: number) => l.find(([a, b, c, d]) => x > a - m && z > b - m && x < c + m && z < d + m);
 /** Hamma bazalar: bosh garaj va kartaning narigi tomonidagilari */
 export function buildGarages(scene: THREE.Scene, wall: Wall) { for (const b of BASES) buildBase(scene, wall, b, false); return buildBase(scene, wall, HOME, true); }

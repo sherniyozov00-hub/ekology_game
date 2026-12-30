@@ -84,7 +84,7 @@ export const PENS: Record<Beast, Pen> = {
   horse: { name: 'Otxona', x0: -111, z0: -40, x1: -89, z1: -21, barn: { x: -100, z: -44, w: 22, h: 8 }, drop: { x: -118, z: -37 }, count: 4 },
 };
 /** Yoqilg'i shoxobchalari: r — shu masofada to'xtasa, bak to'ldiriladi */
-export const STATIONS: { x: number; z: number; r: number; rot: number }[] = [{ x: 119, z: -21, r: 12, rot: 0 }, { x: 111, z: 98, r: 11, rot: Math.PI / 2 }];
+export const STATIONS: { x: number; z: number; r: number; rot: number; small?: boolean }[] = [{ x: 119, z: -22, r: 13, rot: 0 }, { x: 22, z: -134, r: 13, rot: -Math.PI / 2 }, { x: 111, z: 98, r: 11, rot: Math.PI / 2, small: true }];
 export const HAY = { x: -118, z0: -60, z1: -6.5 };   // qo'ralar orasidagi yo'l
 /** Bosh ayvon: sakkiz bo'lma, vositalar shu yerda turadi. Boshqa bazalarda ayvon SHED_W enida va bo'sh */
 export const AYVON = { x: -86.25, z: -72, w: 50, h: 13 }, SHED_W = 37.5, BAY_W = 6.25;
@@ -104,27 +104,31 @@ export const RULES = {
   treeCost: 150000, treeGrow: 4 * H, rest: 0.1 / H, chemGone: 0.4 / (12 * H),
   litterStart: 9, litterMax: 12, litterCoins: 50000, litterRadius: 4.5, litterEvery: 30,
   wearPerMeter: 1 / 9000, wearPerHit: 0.012, fineWear: 0.02, fixCost: 4e6,
-  // Salarka: bir litri 15 000 so'm. burn — sarfi, litr/soniya: joyida turganda, gaz bosilganda, vosita yer tortganda
-  fuel: 15000, burn: [0.004, 0.045, 0.06], low: 0.15, gift: 10,
+  // Yoqilg'i: salarka va benzin litri. Sarf dvigatel kuchi va yukidan hisoblanadi (thirst, src/farm.ts). pace — o'yindagi soat haqiqiysidan shuncha barobar tez o'tadi
+  fuel: 15000, petrol: 13500, pace: 10, low: 0.15, gift: 10,
+  // Quyish tezligi, litr/soniya: kanistrdan va zapravkada
+  pourSpot: 9, pourPump: 22,
   // Yo'l belgisi, ustuncha yoki to'siqqa urilsa: bitta bazaviy hisoblash miqdori
   fine: 440000, fineEvery: 5,
 };
 /** Do'kondagi traktorlar: kuch, tezlik, burilish va tishlashish — birinchisiga nisbatan */
-export interface TractorDef { name: string; price: number; about: string; /** salarka baki, litr */ tank: number; power: number; top: number; turn: number; grip: number; paint: number }
+export interface TractorDef { /** dvigatel kuchi, ot kuchi: yoqilg'i sarfi shundan chiqadi */ hp: number; /** muravey: uch g'ildirakli yuk mototsikli, nechta press yoki yashik sig'adi */ moto?: number; name: string; price: number; about: string; /** salarka baki, litr */ tank: number; power: number; top: number; turn: number; grip: number; paint: number }
 /** Kombayn alohida sotib olinadi (UPS.comb) va o'rgich o'rnida yuradi, shuning uchun traktorlar ro'yxatida yo'q */
-export const COMBINE = 10, HARVESTER: TractorDef = { tank: 500, name: 'Xirmon', price: 0, about: '', power: 2.6, top: 0.95, turn: 1, grip: 1.45, paint: 0 };
+export const COMBINE = 10, HARVESTER: TractorDef = { hp: 330, tank: 500, name: 'Xirmon', price: 0, about: '', power: 2.6, top: 0.95, turn: 1, grip: 1.45, paint: 0 };
 export const TRACTORS: TractorDef[] = [
-  { tank: 130, name: 'Karvon', price: 0, about: 'Ishonchli, har ishga yaraydi', power: 1, top: 1, turn: 1, grip: 1, paint: 0 },
-  { tank: 130, name: 'Chaqmoq', price: 227e6, about: 'Yengil va juda tez', power: 1.2, top: 1.35, turn: 1.15, grip: 1.05, paint: 3 },
-  { tank: 160, name: 'Polvon', price: 340e6, about: "Qo'sh g'ildirak, og'ir ishga", power: 1.7, top: 1.12, turn: 1, grip: 1.25, paint: 2 },
-  { tank: 260, name: 'Alpomish', price: 550e6, about: "Zanjirli, eng kuchlisi", power: 2.4, top: 1.2, turn: 1.08, grip: 1.6, paint: 1 },
-  { tank: 200, name: 'Klass Arion 631', price: 0, about: "O'rta kuchli, hamma ishga", power: 1.15, top: 1.08, turn: 1.03, grip: 1.1, paint: 6 },
-  { tank: 70, name: 'Zahmat', price: 78.8e6, about: "Eski maktab: sodda va chidamli", power: 0.95, top: 0.96, turn: 1.12, grip: 0.98, paint: 2 },
-  { tank: 90, name: 'Paxtakor', price: 115.9e6, about: "Uch g'ildirakli, joyida buriladi", power: 0.9, top: 1.05, turn: 1.3, grip: 0.95, paint: 4 },
-  { tank: 300, name: 'Tulpor', price: 740e6, about: "Eng zamonaviysi: tez va kuchli", power: 2, top: 1.42, turn: 1.15, grip: 1.35, paint: 0 },
-  { tank: 410, name: "Bo'ron", price: 1493.6e6, about: "Gigant: olti g'ildirak, katta kuch", power: 2.8, top: 1.2, turn: 0.95, grip: 1.55, paint: 5 },
-  { tank: 600, name: 'Temirtan', price: 3200e6, about: "Butun zanjirli, loyda ham botmaydi", power: 3, top: 0.95, turn: 1.05, grip: 1.9, paint: 1 },
+  { hp: 110, tank: 130, name: 'Karvon', price: 0, about: 'Ishonchli, har ishga yaraydi', power: 1, top: 1, turn: 1, grip: 1, paint: 0 },
+  { hp: 90, tank: 130, name: 'Chaqmoq', price: 227e6, about: 'Yengil va juda tez', power: 1.2, top: 1.35, turn: 1.15, grip: 1.05, paint: 3 },
+  { hp: 130, tank: 160, name: 'Polvon', price: 340e6, about: "Qo'sh g'ildirak, og'ir ishga", power: 1.7, top: 1.12, turn: 1, grip: 1.25, paint: 2 },
+  { hp: 240, tank: 260, name: 'Alpomish', price: 550e6, about: "Zanjirli, eng kuchlisi", power: 2.4, top: 1.2, turn: 1.08, grip: 1.6, paint: 1 },
+  { hp: 165, tank: 200, name: 'Klass Arion 631', price: 0, about: "O'rta kuchli, hamma ishga", power: 1.15, top: 1.08, turn: 1.03, grip: 1.1, paint: 6 },
+  { hp: 60, tank: 70, name: 'Zahmat', price: 78.8e6, about: "Eski maktab: sodda va chidamli", power: 0.95, top: 0.96, turn: 1.12, grip: 0.98, paint: 2 },
+  { hp: 80, tank: 90, name: 'Paxtakor', price: 115.9e6, about: "Uch g'ildirakli, joyida buriladi", power: 0.9, top: 1.05, turn: 1.3, grip: 0.95, paint: 4 },
+  { hp: 200, tank: 300, name: 'Tulpor', price: 740e6, about: "Eng zamonaviysi: tez va kuchli", power: 2, top: 1.42, turn: 1.15, grip: 1.35, paint: 0 },
+  { hp: 420, tank: 410, name: "Bo'ron", price: 1493.6e6, about: "Gigant: olti g'ildirak, katta kuch", power: 2.8, top: 1.2, turn: 0.95, grip: 1.55, paint: 5 },
+  { hp: 620, tank: 600, name: 'Temirtan', price: 3200e6, about: "Butun zanjirli, loyda ham botmaydi", power: 3, top: 0.95, turn: 1.05, grip: 1.9, paint: 1 },
 ];
+/** Valdan aylanadigan vositalar dvigateldan qo'shimcha quvvat oladi, kVt */
+export const PTO: Partial<Record<ToolId, number>> = { baler: 22, mower: 26, digger: 18, planter: 6, sprayer: 9, picker: 8 };
 /** Vositalarning katta turi: keng ishlaydi, arava esa ko'proq oladi */
 export const BIGGER: Record<ToolId, { name: string; /** oddiy turining bozordagi narxi: u o'yinchida boshidan bor */ small: number; price: number; half: number; about: string }> = {
   plow: { name: 'Katta plug', small: 150000000, price: 200000000, half: 3.5, about: "14 korpusli, 7 metr kenglikda haydaydi" },

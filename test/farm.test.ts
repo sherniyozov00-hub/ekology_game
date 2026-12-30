@@ -1,5 +1,5 @@
 import { som } from '../src/som';
-import { burn, buyFuel, fine, litres, neighbour, room, tankOf } from '../src/farm';
+import { burn, buyFuel, fine, litres, neighbour, per100, room, spec, tank, thirst } from '../src/farm';
 import { bestKit, buyKit, fixCost, wearRate } from '../src/farm';
 import { LEVELS, board, climb, cleanName, fetchTop, levelOf, rivals, score } from '../src/rating';
 import { cleanCode, redeem } from '../src/promo';
@@ -295,14 +295,16 @@ describe('telefonga eslatma', () => {
 
 describe('salarka, jarima, pul', () => {
   it('yozuvi qisqa va tushunarli', () => { expect(som(15000)).toBe('15 ming'); expect(som(7.5e6)).toBe('7,5 mln'); expect(som(200e6)).toBe('200 mln'); expect(som(1493.6e6)).toBe('1,49 mlrd'); expect(som(999.9e6)).toBe('1 mlrd'); expect(som(999999)).toBe('1 mln'); expect(som(0)).toBe('0'); });
-  it("ishlaganda tez kamayadi, kuchli traktor ko'proq yoqadi", () => {
-    const use = (t: number, gas: number, load: number) => { const fm = newFarm(); fm.tractor = t; for (let i = 0; i < 60; i++) burn(fm, 1, gas, load); return (1 - fm.fuel) * tankOf(fm); };
-    expect(use(0, 1, 1)).toBeGreaterThan(use(0, 1, 0) * 1.8); expect(use(0, 1, 0)).toBeGreaterThan(use(0, 0, 0) * 5); expect(use(9, 1, 1)).toBeGreaterThan(use(0, 1, 1) * 1.5);
-    const fm = newFarm(); let t = 0; while (!burn(fm, 1, 1, 1)) t++; expect(t / 60).toBeGreaterThan(15); expect(t / 60).toBeLessThan(40); expect(burn(fm, 1, 1, 1)).toBe(false);   // bir bak yarim soatcha ishga yetadi
+  it("sarf dvigatel kuchi va yukiga bog'liq, haqiqiyga yaqin", () => {
+    const k = TRACTORS[0]; expect(thirst(k, 0)).toBeGreaterThan(1); expect(thirst(k, 0)).toBeLessThan(2.5); expect(thirst(k, 1, 0.8)).toBeGreaterThan(17); expect(thirst(k, 1, 0.8)).toBeLessThan(24);   // 110 ot kuchi: joyida 1–2,5, og'ir ishda 17–24 l/soat
+    expect(thirst(TRACTORS[9], 0.8)).toBeGreaterThan(thirst(k, 0.8) * 4); expect(thirst(k, 0.5, 0.6, 1)).toBeGreaterThan(thirst(k, 0.5)); for (const t of TRACTORS) { const s = spec(t); expect(s.road, t.name).toBeGreaterThan(3); expect(s.road, t.name).toBeLessThan(75); }
+    for (const t of TRACTORS) { const fm = newFarm(); fm.tractor = TRACTORS.indexOf(t); let s = 0; while (!burn(fm, 1, thirst(t, 0.85, 0.8), 4)) s++; expect(s / 60, t.name).toBeGreaterThan(15); expect(s / 60, t.name).toBeLessThan(75); expect(per100(fm)).toBeGreaterThan(5); expect(burn(fm, 1, 10)).toBe(false); }   // bir bak 15–75 daqiqa ishga yetadi
   });
-  it("litri 15 ming so'm, puli yetganicha quyiladi, qo'shni faqat chorasizga beradi", () => {
-    const fm = newFarm(); fm.fuel = 0; fm.coins = 1e6; expect(neighbour(fm)).toBe(false); expect(buyFuel(fm, 20)).toBe(20); expect(fm.coins).toBe(1e6 - 20 * 15000); expect(litres(fm)).toBeCloseTo(20, 5); expect(buyFuel(fm, 999)).toBe(46); expect(fm.coins).toBeLessThan(15000); fm.fuel = 0; expect(neighbour(fm)).toBe(true); expect(litres(fm)).toBeCloseTo(RULES.gift, 5); expect(neighbour(fm)).toBe(false);
-    fm.coins = 1e9; fm.fuel = 0.5; const n = room(fm); buyFuel(fm, n); expect(fm.fuel).toBeCloseTo(1, 1); expect(room(fm)).toBe(0);
+  it("har mashinaning o'z baki bor, istalgan litr quyiladi, qo'shni faqat chorasizga beradi", () => {
+    const fm = newFarm(); fm.tanks[0] = 0; fm.coins = 1e6; expect(neighbour(fm)).toBe(false); expect(buyFuel(fm, 17)).toBeCloseTo(17, 5); expect(fm.coins).toBe(1e6 - 17 * 15000); expect(litres(fm)).toBeCloseTo(17, 5); fm.tractor = 4; expect(tank(fm)).toBe(1); fm.tractor = 0;
+    expect(buyFuel(fm, 999)).toBeCloseTo((1e6 - 17 * 15000) / 15000, 3); expect(fm.coins).toBeLessThan(2); fm.tanks[0] = 0; expect(neighbour(fm)).toBe(true); expect(litres(fm)).toBeCloseTo(RULES.gift, 5); expect(neighbour(fm)).toBe(false);
+    fm.coins = 1e9; fm.tanks[0] = 0.5; buyFuel(fm, room(fm)); expect(tank(fm)).toBeCloseTo(1, 6); expect(room(fm)).toBe(0);
+    const o = JSON.parse(JSON.stringify(pack(fm))); delete o.tanks; o.fuel = 0.3; o.tractor = 4; expect(upgrade(o).tanks[4]).toBe(0.3); expect(upgrade(o).tanks[0]).toBe(1);
   });
   it('jarima qarzga botirmaydi', () => { const fm = newFarm(); fm.coins = 100; expect(fine(fm)).toBe(100); expect(fm.coins).toBe(0); fm.coins = 1e6; expect(fine(fm)).toBe(RULES.fine); });
   it("bitta dala bug'doyi 25–55 mln so'm beradi, katta plug bir necha hosilga yetadi", () => {
