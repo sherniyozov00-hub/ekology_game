@@ -91,13 +91,19 @@ O'yinda pul so'mda. Narxlar O'zbekiston bozoridagi 2026-yil narxlariga yaqin oli
 | Bug'doy, makka doni | 3 200 va 2 800 so'm/kg | OLX e'lonlari |
 | Sabzavot | kilosi 2 200 – 6 500 so'm hisobidan | yuz.uz, ulgurji narxlar, 2026-yil noyabr |
 | Salarka | 1 litri 15 000 so'm | loyiha egasi aytgan narx (gazeta.uz, sentabr). Yil oxirida zapravkalarda 16 700 – 18 500 |
+| Benzin (muravey) | 1 litri 13 500 so'm | AI-92, 2026-yil oxiri |
+| Muravey, Muravey Maxi | 32 va 54 mln | ishlatilgan Lochin e'lonlari 15 – 35 mln, yangisi qimmatroq |
+| Sigir | 25 mln | OLX: g'unajin 25 mln, 2026-yil yozi |
+| Sut, tuxum | litri 9 000, donasi 1 400 so'm hisobidan | taxminiy |
 | Jarima | 440 000 so'm | 1 BHM (2026-yil 1-sentabrdan) |
 
 Eski o'yinlar o'zi so'mga o'tadi: 1 tanga — 200 000 so'm.
 
-## Salarka
+## Yoqilg'i
 
-Bak hajmi traktorga qarab 66 dan 600 litrgacha. Xarita yonidagi halqa bakni ko'rsatadi, 15% dan kam qolsa qizarib uradi. Halqani bosib, istalgan joyda 20 l, 50 l yoki to'la bak olinadi. Zapravkada (asosiy yo'lda, bozor yo'lida va janubiy bazada) to'xtalsa, katta tugma bilan to'ldiriladi. Salarka tugasa dvigatel o'chadi. Pul ham bo'lmasa, qo'shni 10 litr bepul beradi. Sarf va narx: `RULES.burn`, `RULES.fuel`.
+Traktorlar salarka, muraveylar benzin yoqadi. Har birining o'z baki bor. Sarf dvigatel kuchi, tezlik, yuk, ulangan vosita va eskirishdan hisoblanadi (`thirst`, `src/farm.ts`), ekranda **litr/soat** va **litr/100 km** bo'lib ko'rinadi. Karvon yo'lda soatiga taxminan 15 litr, shudgorda 14 litr yoqadi, bitta bak 15 dan 75 daqiqagacha o'yinga yetadi. O'yindagi soat haqiqiysidan 10 barobar tez o'tadi (`RULES.pace`).
+
+Xarita yonidagi halqa bakni ko'rsatadi, 15% dan kam qolsa qizarib uradi. Halqa bosilsa, litr tanlanadi va mashina turgan joyida kanistrdan quyiladi. Yoqilg'i yo'lda tugasa ham shunday. Zapravkada (bozor yo'li, Toza qishloq va janubiy baza) kolonkadan tezroq quyiladi, yonida moyka bor. Pul ham bo'lmasa, qo'shni 10 litr bepul beradi. Shoxobcha `src/zapravka.ts` da.
 
 ## Yo'l, to'siq va jarima
 
@@ -115,9 +121,28 @@ Pul yonidagi **+** bosiladi (garajda ham, o'yinda ham, suv oynasidan ham kirilad
 
 Kodlarning o'zi repozitoriyda yo'q: ular `android/kalit/promokod.txt` da (git'ga tushmaydi), o'yinda esa faqat teskari ochilmaydigan izi turadi (`src/promo.json`). Yangi kodlar: `promokod.txt` ni tahrirlab, `node tools/promokod.mjs`.
 
-## Traktorlar
+## Traktorlar va muraveylar
 
-O'n xil traktor bor. Yangi beshtasi (`src/fleet.ts`): **Zahmat** (oddiy, dvigateli ochiq), **Paxtakor** (uch g'ildirakli, soyabonli), **Tulpor** (zamonaviy), **Bo'ron** (gigant), **Temirtan** (butun zanjirli). Do'kondagi rasmlari `python3 tools/pics.py` bilan yangilanadi.
+O'n xil traktor bor: `src/tractorModel.ts` va `src/fleet.ts`. **Muravey** va **Muravey Maxi** (`src/muravey.ts`) uch g'ildirakli yuk mototsikllari: vosita ulanmaydi, o'z kuzovida 4 va 6 ta yuk tashiydi, traktordan tez va tejamli. Do'kondagi rasmlar `python3 tools/pics.py` bilan yangilanadi.
+
+GPS yo'naltirgich ("Ferma" bo'limida) dalada keyingi qatorni ko'k chiziq bilan ko'rsatadi va rulni shu chiziqda ushlab turadi. Gaz pedali ikki marta tez bosilsa, qulflanadi (`src/gps.ts`).
+
+## Hayvonlar
+
+`src/farmyard.ts`, narxlari `STOCK` da (`src/config.ts`). Hammasi pichan yoki somon yeydi, och qolsa mahsulot bermaydi.
+
+| Joyi | Nima beradi |
+|---|---|
+| Qo'yxona | jun |
+| Otxona | go'ng, tuproqni kuchaytiradi |
+| Molxona | sut: bitta sigir 2 soatda to'rtta bidon. Sigir 25 mln, 8 tagacha |
+| Tovuqxona | tuxum: 10 ta tovuq 1,5 soatda bitta taglik. 10 tasi 1 mln, 40 tagacha |
+
+Tayyor idishlar qo'ra yonida turadi, aravada bozorga yoki somonxonaga olib boriladi. Sigir, tovuq va xo'roz modellari `tools/mol.py` va `tools/mol.mjs` bilan yasalgan.
+
+## Bozor va buyurtmalar
+
+`src/orders.ts`. Narxlar har kuni o'zgaradi va hamma telefonda bir xil bo'ladi. Maktab, do'kon, bog'cha va oshxona hosilga buyurtma beradi: manziliga yetkazilsa, bozordan 35–80% ko'p to'laydi. Ro'yxat ☰ menyusidagi "Bozor" da.
 
 ## Salon
 
@@ -141,7 +166,7 @@ Ball faqat qilingan ish uchun (`src/rating.ts`): promokod va xarid ball qo'shmay
 
 ## Tuning
 
-Do'kondagi "Tuning" bo'limi hamma traktorga ishlaydi. 13 xil qism bor: nomer (matni o'zgaradi, oldi, orqasi, yoni va tomiga taqiladi), tonirovka, faralar, tom chirog'i, mayoq, old himoya, tutun quvuri, disklar, naqsh, bayroq, ostki nur, taqinchoq va signal. Olingan qism hamma traktorga taqiladi, "Zavod" tanlansa asl holiga qaytadi. Ro'yxat va narxlar `src/tunes.ts` da, qismlarning o'zi `src/tuning.ts` da.
+Do'kondagi "Tuning" bo'limi hamma traktorga ishlaydi. 20 dan ortiq qism bor. Ko'rinish uchun: nomer (matni o'zgaradi), tonirovka, faralar, ish chiroqlari, tom chirog'i, mayoq, old himoya, panjara, soyabon, tom usti, loy to'sgich, ko'zgu, tutun quvuri, disklar, naqsh, ostki nur, signal. Foydasi bori: motor (kuch yoki tejash), qo'shimcha bak, balonlar (loy yoki yo'l uchun), quyosh paneli. Olingan qism hamma traktorga taqiladi, "Zavod" tanlansa asl holiga qaytadi. Ro'yxat va narxlar `src/tunes.ts` da, qismlarning o'zi `src/tuning.ts` da.
 
 Kabina oynalari haqiqatan orqani ko'rsatadi (`src/mirror.ts`): orqaga qaragan kamera soniyasiga 15 marta kichik rasm chizadi. Yomg'irda laboyga tomchi tushadi, dvornik artadi.
 
@@ -213,7 +238,7 @@ Har kuni kechqurun yoki garajga qaytganda qilingan ishlar sanaladi: haydash, tek
 
 ## Vaqt va ob-havo
 
-Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yonadi. Vaqti-vaqti bilan yomg'ir yog'adi: yerlarni namlaydi va suv zaxirasiga qo'shiladi, keyin kamalak chiqadi. Hammasi `src/weather.ts` da.
+Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yonadi. Vaqti-vaqti bilan yomg'ir yog'adi: yer, asfalt, o't va traktor ho'l bo'ladi, ko'lmak yig'iladi, g'ildirakdan suv va loy sachraydi, keyin kamalak chiqadi va asta quriydi. Yomg'ir qachon kelishi menyuda yozilgan, tunda "Tong ottirish" tugmasi chiqadi. Hammasi `src/weather.ts` da.
 
 ## Ovozlar
 
@@ -253,7 +278,10 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/remind.ts` | Telefonga eslatma ro'yxati |
 | `src/builds.ts` | Xaritadagi katta binolar |
 | `src/gate.ts` | Xo'jalik nomi yozilgan darvoza |
-| `src/farmyard.ts` | Qo'yxona, otxona, hayvonlar, pichan g'aramlari |
+| `src/farmyard.ts` | Qo'yxona, otxona, molxona, tovuqxona, hayvonlar, pichan g'aramlari |
+| `src/muravey.ts`, `src/zapravka.ts` | Yuk mototsikllari va haydovchi; yoqilg'i shoxobchasi, moyka |
+| `src/orders.ts`, `src/gps.ts` | Kunlik narx va buyurtmalar; dalada yo'naltirgich |
+| `src/lawn.ts`, `src/rain.ts` | Zich maysa; yomg'ir tomchilari |
 | `src/sound.ts` | Ovozlar: dvigatel aralashmasi, masofa va yo'nalish |
 | `src/trees.ts` | Terak, chinor, majnuntol, o'rik, archa, buta va o't: kod bilan o'stiriladi, barg va po'stlog'i haqiqiy suratdan |
 | `src/relief.ts` | Yer va tog' rangi: o'tloq, quruq joy, tuproq, qoya, qor |
@@ -270,6 +298,7 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/main.ts` | Ekran, boshqaruv, kamera, karta |
 | `tools/pack.mjs` | Modellarni `public/models.glb` ga yig'adi |
 | `tools/animals.py`, `tools/extra.mjs` | Ot, qo'y va Klass modelini tayyorlab, `models.glb` ga qo'shadi (`pack.mjs` dan keyin, shu tartibda) |
+| `tools/mol.py`, `tools/mol.mjs` | Sigir, tovuq va xo'rozni yasab, `models.glb` ga qo'shadi |
 | `tools/trim.mjs` | Ishlatilmaydigan modellarni `models.glb` dan olib tashlaydi |
 | `tools/sounds.py` | Yozuvlardan o'yin ovozlarini tayyorlaydi |
 
