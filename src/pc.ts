@@ -4,7 +4,7 @@
 /** Tugma va uning ekranda ko'rinadigan harfi */
 const CAPS: [string, string][] = [['#gas', 'W'], ['#brake', 'S'], ['#lift', 'F'], ['#now', 'Q'], ['#tree', 'T'], ['#back', 'B'], ['#view', 'C'], ['#act', 'Probel'], ['#hint', 'Enter'], ['#pour', 'G'], ['#dung', 'R'], ['#mapbox', 'M'], ['.sh-play', 'Probel']];
 /** Bosilganda tugmaning o'zi bosilgandek ishlaydigan harflar */
-const TAPS: Record<string, string> = { KeyQ: '#now', Tab: '#now', KeyT: '#tree', KeyB: '#back', KeyC: '#view', KeyV: '#view', KeyF: '#lift', KeyG: '#pour', KeyR: '#dung', Space: '#act', KeyE: '#act', Enter: '#hint', NumpadEnter: '#hint' };
+const TAPS: Record<string, string> = { KeyQ: '#now', Tab: '#now', KeyT: '#tree', KeyB: '#back', KeyC: '#view', KeyV: '#view', KeyF: '#lift', KeyX: '#gps', KeyG: '#pour', KeyR: '#dung', Space: '#act', KeyE: '#act', Enter: '#hint', NumpadEnter: '#hint' };
 const DRIVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 interface Host { app: HTMLElement; shopping(): boolean; sheet(): string; closeSheet(): void; shopKey(code: string): boolean; map(): void; horn(): void; mute(): void; zoom(k: number): void; pause(on: boolean): void; keys: Set<string>; wake(): void }

@@ -1,3 +1,5 @@
+import { choose, follow, passes } from '../src/gps';
+import { Vehicle, type Env, type Rig } from '../src/physics';
 import { CLIENTS, deliver, fillOrders, loadFor, orderAt, rate } from '../src/orders';
 import { som } from '../src/som';
 import { burn, buyFuel, fine, fuelPrice, litres, mods, neighbour, per100, petrol, ride, room, spec, tank, tankOf, thirst } from '../src/farm';
@@ -40,6 +42,14 @@ describe('bozor', () => {
     expect(orderAt(fm, c.x + 5, c.z)).toBe(0); expect(orderAt(fm, c.x + 50, c.z)).toBe(-1); const was = fm.coins, r = deliver(fm, 0); expect(r.n).toBe(3); expect(r.full).toBe(false); expect(fm.cart).toEqual(['beda']); expect(fm.coins - was).toBeGreaterThan(worth(Array(3).fill(o.crop), fm) * 1.3);
     fm.store = Array(9).fill(o.crop); fm.cart = []; expect(loadFor(fm, 0, 8)).toBe(o.need - 3); expect(deliver(fm, 0).full).toBe(true); expect(fm.orders.done).toBe(1); expect(fm.orders.list.length).toBe(3); for (let k = 0; k < 200; k++) { fm.orders.list.shift(); fillOrders(fm.orders); expect(new Set(fm.orders.list.map(q => q.crop)).size).toBe(3); }
     expect(upgrade(JSON.parse(JSON.stringify(pack(fm)))).orders.done).toBe(1); const q = JSON.parse(JSON.stringify(pack(fm))); delete q.orders; expect(upgrade(q).orders.list).toEqual([]);
+  });
+});
+
+describe('GPS', () => {
+  it("yo'laklar dalani ochiq joy qoldirmay qoplaydi", () => { for (const size of [26, 30, 44.5, 60, 71, 7]) for (const half of [2.5, 3.2, 3.5, 5, 6]) { const l = passes(size, half); expect(l[0] - half).toBeLessThanOrEqual(0.001); expect(l[l.length - 1] + half).toBeGreaterThanOrEqual(size - 0.001); for (let i = 1; i < l.length; i++) expect(l[i] - l[i - 1]).toBeLessThanOrEqual(half * 1.95); } });
+  it("qiya kirgan traktorni yo'lakka qaytaradi", () => {
+    const k = 0, d = FIELDS[k], none: Rig = { mount: true, mass: 1500, axle: 2, drag: 3000, body: [] }, env: Env = { height: () => 0, surface: () => 'soil', hit: () => null, allowed: () => true };
+    for (const a0 of [0.35, -0.35, Math.PI + 0.3, Math.PI / 2 - 0.3, -Math.PI / 2 + 0.25]) { const p = { x: d.x + d.w * 0.5, z: d.z + d.h * 0.5, a: a0 }, v = new Vehicle(); v.place(p, env); let pass = null as ReturnType<typeof choose>, off = 9; for (let t = 0; t < 14; t += 1 / 60) { pass = choose(k, p.x, p.z, p.a, 2.5, pass); v.step(p, env, none, 0.6, pass ? follow(pass, p.x, p.z, p.a, v.v) : 0, 1 / 60, true); off = Math.abs((pass!.ns ? p.x : p.z) - pass!.at); } expect(off, String(a0)).toBeLessThan(0.12); }
   });
 });
 

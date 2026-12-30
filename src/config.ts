@@ -108,6 +108,8 @@ export const RULES = {
   fuel: 15000, petrol: 13500, pace: 10, low: 0.15, gift: 10,
   // Quyish tezligi, litr/soniya: kanistrdan va zapravkada
   pourSpot: 9, pourPump: 22,
+  // Yuvish: zapravkadagi moyka
+  wash: 60000,
   // Yo'l belgisi, ustuncha yoki to'siqqa urilsa: bitta bazaviy hisoblash miqdori
   fine: 440000, fineEvery: 5,
 };
@@ -148,8 +150,9 @@ export const BIGGER: Record<ToolId, { name: string; /** oddiy turining bozordagi
 export const BIG_CART = 14;
 /** Ferma uchun qurilmalar: bir marta sotib olinadi */
 /** earn — soatiga necha so'm keltiradi */
-export type UpId = 'pump' | 'drip' | 'auto' | 'solar' | 'bees' | 'silo' | 'comb' | 'wind' | 'biogas' | 'sexh';
+export type UpId = 'gps' | 'pump' | 'drip' | 'auto' | 'solar' | 'bees' | 'silo' | 'comb' | 'wind' | 'biogas' | 'sexh';
 export const UPS: Record<UpId, { name: string; price: number; about: string; earn?: number; /** kartadagi qisqa nomi */ card?: string }> = {
+  gps: { name: "GPS yo'naltirgich", card: 'GPS', price: 38000000, about: "Dalada rulni o'zi ushlaydi: qatorlar to'g'ri chiqadi, orada joy qolmaydi" },
   pump: { name: 'Nasos', price: 45000000, about: "Suv zaxirasi 300 ga chiqadi va o'zi asta to'lib turadi" },
   drip: { name: 'Aqlli tomchilatish', price: 70000000, about: "Tomchilatib sug'orilganda ham ekin tez o'sadi" },
   auto: { name: "Avto sug'orish", price: 100000000, about: "Tomorqani o'zi sug'orib turadi" },
