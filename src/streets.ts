@@ -209,8 +209,8 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   const A = 6.9 + WIDER, Z0 = NODE + 5.6; sign('stop', A, Z0, S); sign('stop', -A, -Z0, N); sign('main', -Z0 - 1.4, A, W); sign('main', Z0 + 1.4, -A, E);
   for (const { x, a, b } of VILLAGES) { const m = (a + b) / 2; sign('walk', x + 7.5 + WIDER, m + 2.4, S); sign('walk', x - 7.5 - WIDER, m - 2.4, N); }
   // Qishloq nomi va tezlik chegarasi: [qishloq, x, z, qaragan tomoni]
-  for (const [i, x, z, a] of [[0, 8.5 + WIDER, -41.5, S], [0, -8.5 - WIDER, -126, N], [1, 8.5 + WIDER, 121, S], [1, -10.4 - WIDER, 45.6, N], [2, WEST + 8.5 + WIDER, -33, S], [2, WEST - 8.5 - WIDER, -138, N], [3, EAST + 8.5 + WIDER, 107, S], [3, EAST - 8.5 - WIDER, 13.6, N]] as [number, number, number, number][]) sign(`name${i}`, x, z, a, 1.9);
-  for (const [x, z, a] of [[A, -33.5, S], [-A, -138.5, N], [A, 126.5, S], [-A, 18.6, N], [WEST + A, -26, S], [WEST - A, -164, N], [EAST + A, 114, S], [EAST - A, -14, N]]) sign('speed', x, z, a);
+  for (const [i, x, z, a] of [[0, 8.5 + WIDER, -53.5, S], [0, -8.5 - WIDER, -126, N], [1, 8.5 + WIDER, 121, S], [1, -10.4 - WIDER, 45.6, N], [2, WEST + 8.5 + WIDER, -33, S], [2, WEST - 8.5 - WIDER, -138, N], [3, EAST + 8.5 + WIDER, 107, S], [3, EAST - 8.5 - WIDER, 13.6, N]] as [number, number, number, number][]) sign(`name${i}`, x, z, a, 1.9);
+  for (const [x, z, a] of [[A, -50.5, S], [-A, -138.5, N], [A, 126.5, S], [-A, 18.6, N], [WEST + A, -26, S], [WEST - A, -164, N], [EAST + A, 114, S], [EAST - A, -14, N]]) sign('speed', x, z, a);
   sign('farm', -106, A, W); sign('farm', -78, -A, E); sign('farm', 78, -A, E); sign('farm', 44, A, W);
   const far = (rows: [number, string][], x: number, z: number, a: number) => soft.sign(guide(rows), 'rect', 2.5, 0.12 + 0.56 * rows.length, x, z, a, 1.75 + rows.length * 0.12);
   far([[-P, 'Garaj'], [P, 'Bozor'], [0, 'Qishloq']], 8.4 + WIDER, 58, S); far([[P, 'Garaj'], [-P, 'Bozor']], -8.4 - WIDER, -38.5, N); far([[0, 'Tomorqa'], [P, 'Garaj']], 71, -8.3 - WIDER, E); far([[0, 'Bozor'], [-P, 'Garaj']], -40, 8.9 + WIDER, W); far([[P, 'Tomorqa']], -123, 8.9 + WIDER, W); far([[0, 'Tomorqa']], -69, -8.3 - WIDER, E);

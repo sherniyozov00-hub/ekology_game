@@ -49,7 +49,7 @@ const YARD_X = [-89.7, -128.3, -165.3, -203.9], YARD = 30, yard = (col: number, 
 export const FIELDS: FieldDef[] = [
   { x: 14, z: -46.5, w: 40, h: 30 },
   { x: 18, z: 16.5, w: 34, h: 30, wild: true },
-  { x: -42.5, z: 16.5, w: 26, h: 30, wild: true },
+  { x: -44, z: 16.5, w: 26, h: 30, wild: true },
   { x: 66, z: -46.5, w: 40, h: 30, wild: true },
   { x: 66, z: 16.5, w: 40, h: 30, wild: true, lone: true },
   // Tomorqa: har bir ekinning o'z yeri
