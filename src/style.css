@@ -225,5 +225,8 @@ u.hi, u.lo { display: inline-block; width: 0; height: 0; border: 4.500px solid t
 
 /* Hayvonlar */
 .o-row small { font-size: 13px; font-weight: 600; color: #cdbfa8; } .o-row span.bad { color: #ff9d80; } .o-row i.m-feed b { background: linear-gradient(90deg, #d9b84a, #f2dc7c); } .o-row i.m-feed.low b { background: #e2603c; } .o-row button small { display: block; color: #eaffd9; font-size: 12px; font-weight: 600; margin-top: -2px; } .o-row button.way { background: linear-gradient(#5b4a36, #3d3021); border-color: #a58a66; } .o-row button.poor { filter: saturate(.25) brightness(.8); }
-#herd { width: 100%; height: 40px; margin-top: 7px; border-radius: 10px; background: linear-gradient(#6fc94d, #3c8a2b); border: 1.5px solid #a3ec7f; color: #fff; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; } #herd svg { width: 22px; height: 22px; } #herd[hidden] { display: none; } #crop:not(.open).pen .calm { display: block !important; }
+#herd { width: 100%; height: 40px; margin-top: 7px; border-radius: 10px; background: linear-gradient(#6fc94d, #3c8a2b); border: 1.5px solid #a3ec7f; color: #fff; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; } #herd svg { width: 22px; height: 22px; } #herd[hidden] { display: none; } #crop:not(.open).pen .c-note.calm:not([hidden]) { display: block !important; }
 #sheet.mol .o-row button { min-width: 62px; line-height: 1.1; }
+/* Menyu: past yotiq ekranda besh ustun, balandligi ekranga sig'adi */
+@media (max-height: 440px) { #menubox { width: 412px; padding: 8px 9px 9px; } .mb-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; } .mb-grid button { height: 62px; font-size: 13px; } .mb-sky { margin-bottom: 6px; } .mb-top { margin-bottom: 6px; } }
+@media (max-height: 375px) { #menubox { top: 58px; } .mb-grid button { height: 56px; gap: 2px; } .mb-grid svg { width: 25px; height: 25px; } .mb-eco { height: 38px; } }
