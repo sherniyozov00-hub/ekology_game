@@ -29,6 +29,15 @@ export function leafTexture(cv: HTMLCanvasElement, fill: [number, number, number
   const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true;
   return t;
 }
+/** Bir nechta qismli varaq: har qismning shaffof joyi o'sha qismning o'rtacha rangi bilan to'ldiriladi */
+export function padTexture(cv: HTMLCanvasElement, rects: [number, number, number, number][]) {
+  const c = cv.getContext('2d')!, W = cv.width, H = cv.height, out = new Uint8Array(W * H * 4), to = new Uint32Array(out.buffer);
+  for (const [x, y, w, h] of rects) {
+    const d = c.getImageData(x, y, w, h).data, from = new Uint32Array(d.buffer); let r = 0, g = 0, b = 0, n = 1; for (let i = 0; i < d.length; i += 28) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    const pad = (r / n * 0.86 | 0) | (g / n * 0.86 | 0) << 8 | (b / n * 0.86 | 0) << 16; for (let j = 0, a = 0; j < h; j++) for (let i = 0, o = (H - 1 - y - j) * W + x; i < w; i++, a++, o++) { const q = from[a]; to[o] = (q >>> 24 > 150 ? q & 0xffffff : pad) | (q & 0xff000000); }
+  }
+  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
 export const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 export function leaf(c: CanvasRenderingContext2D, x: number, y: number, a: number, len: number, wide: number, hue: number, sat: number, lum: number) {
   c.save(); c.translate(x, y); c.rotate(a);
@@ -133,15 +142,20 @@ const LOOK: Record<Species, { near: number; seeds: number[]; tint: [number, numb
 export const TRUNK: Record<Species, number> = { terak: 0.32, chinor: 0.5, tol: 0.5, orik: 0.24, archa: 0.34, buta: 0 };
 
 /* ---------- Materiallar ---------- */
-export function leafMaterial(map: THREE.Texture | null, sway: number, fade = true) {
+/** crop — ekin: ildizi joyida turadi, uchi shamol to'lqini bilan egiladi va to'lqin o'tganda yarqiraydi */
+export function leafMaterial(map: THREE.Texture | null, sway: number, fade = true, crop = false) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, ...(map ? { alphaTest: 0.42, alphaToCoverage: true } : {}) });
   m.onBeforeCompile = (s, r) => {
-    wire(s as never, r); s.uniforms.uTime = wind; s.uniforms.uSway = { value: sway }; s.uniforms.uClear = fade ? clear : { value: new THREE.Vector2(0.1, 0.3) };
-    s.vertexShader = 'uniform float uTime, uSway;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    wire(s as never, r); s.uniforms.uTime = wind; s.uniforms.uSway = { value: sway }; s.uniforms.uCrop = { value: crop ? 1 : 0 }; s.uniforms.uClear = fade ? clear : { value: new THREE.Vector2(0.1, 0.3) };
+    s.vertexShader = 'uniform float uTime, uSway, uCrop;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
+      if (uCrop > .5) {
+        vec2 w = (instanceMatrix * vec4(transformed, 1.)).xz; float g = .5 + .5 * sin(dot(w, vec2(.17, .11)) - uTime * 1.5 + sin(w.y * .13 + uTime * .3) * 1.7), q = sin(uTime * 3.3 + w.x * 1.7 + w.y * 1.3), y = max(0., position.y), b = (g * g * .16 + q * .022) * uSway * y * min(1., y * .8 + .2);
+        vec3 d = transpose(mat3(instanceMatrix)) * vec3(.84, 0., .54); transformed.xz += d.xz / max(.0001, dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz)) * b; transformed.y -= b * .25; vColor.rgb *= 1. + (g - .5) * .16 * uSway;
+      } else {
       float ph = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .17, hg = max(0., position.y) * .1;
       transformed.x += (sin(uTime * 1.1 + ph) * hg * hg * .5 + sin(uTime * 3.7 + position.x * 2. + position.y * 1.7 + ph) * .035) * uSway;
-      transformed.z += (cos(uTime * .9 + ph) * hg * hg * .4 + cos(uTime * 3.1 + position.z * 2.3 + ph) * .035) * uSway;
+      transformed.z += (cos(uTime * .9 + ph) * hg * hg * .4 + cos(uTime * 3.1 + position.z * 2.3 + ph) * .035) * uSway; }
       #endif`);
     // Ikki tomoni bir xil yoritiladi: barglar dog'-dog' bo'lib ko'rinmaydi
     s.fragmentShader = 'uniform vec2 uClear;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')

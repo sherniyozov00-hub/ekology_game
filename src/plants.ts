@@ -1,9 +1,9 @@
 // Ekinlar va yerlar ko'rinishi: o'simliklar, mevalar, taxta belgi, panjara, jihozlar. Rasmlar kod bilan chiziladi.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CROPS, type CropId, type FieldCrop, type Produce } from './config';
+import { CROPS, type CropId } from './config';
 import { box, group, joined, solid, type Model, type Part } from './models';
-import { canvas, leaf, leafMaterial, leafTexture } from './trees';
+import { canvas, leaf } from './trees';
 
 type C2 = CanvasRenderingContext2D;
 const rng = (seed: number) => { let a = seed * 131 + 7; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
@@ -23,41 +23,8 @@ function sunflower(c: C2, x: number, y: number, R: number, r: () => number) {
 }
 /** Ko'sak: ochilgan paxta tolasi */
 const boll = (c: C2, x: number, y: number, R: number, r: () => number) => { for (let i = 0; i < 5; i++) leaf(c, x, y + R * 0.5, i * 1.257, R * 1.35, R * 0.3, 30, 34, 34); for (let i = 0; i < 9; i++) { const a = i * 0.8, d = i ? R * 0.55 : 0; dot(c, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.9, R * (0.55 + r() * 0.16), i % 3 ? '#ffffff' : '#ebe7dc'); } };
-const FIELD: Record<FieldCrop, (c: C2, r: () => number) => void> = {
-  paxta(c, r) { for (let i = 0; i < 22; i++) { const x = r() * 256, h = 62 + r() * 50, b = (r() - 0.5) * 18; line(c, `hsl(${8 + r() * 14} 34% ${30 + r() * 8}%)`, 3, x, 128, x + b * 0.3, 128 - h / 2, x + b, 128 - h); for (let k = 0; k < 12; k++) { const t = 0.2 + r() * 0.8, px = x + b * t * t + (r() - 0.5) * 32, py = 128 - h * t; line(c, 'hsl(14 30% 36%)', 1.2, x + b * t * t, py + 5, px, py); for (const s of [-0.9, 0, 0.9]) leaf(c, px, py, -Math.PI / 2 + s + (r() - 0.5) * 0.7, 12 + r() * 5, 4.6, 104 + r() * 16, 40, 27 + r() * 15); } } },
-  makka(c, r) { for (let i = 0; i < 13; i++) { const x = 10 + i * 19.5 + (r() - 0.5) * 9, h = 205 + r() * 36, b = (r() - 0.5) * 12; line(c, `hsl(${84 + r() * 10} 42% 38%)`, 6, x, 256, x, 256 - h / 2, x + b, 256 - h); for (let k = 0; k < 9; k++) { const t = 0.14 + k * 0.088, s = k % 2 ? 1 : -1, y = 256 - h * t, L = 38 + r() * 26, l = 30 + r() * 16; for (const [w, d] of [[6, 0], [2, 12]]) line(c, `hsl(${92 + r() * 12} 48% ${l + d}%)`, w, x + b * t, y, x + s * L * 0.6, y - 34 - r() * 10, x + s * L, y - 2 + r() * 26); } const ey = 256 - h * 0.5, s = i % 2 ? 1 : -1; c.save(); c.translate(x + s * 5, ey); c.rotate(s * 0.35); dot(c, 0, -9, 6.4, '#f0c22e', 17); for (let q = 0; q < 10; q++) for (const w of [-3, 0, 3]) dot(c, w, -23 + q * 2.8, 1.3, q % 2 ? '#fbe27a' : '#d99a16'); leaf(c, 0, 8, -Math.PI / 2 - 0.35, 26, 5, 92, 46, 44); leaf(c, 0, 8, -Math.PI / 2 + 0.4, 24, 5, 96, 46, 38); c.restore(); for (let q = 0; q < 7; q++) line(c, 'hsl(44 52% 62%)', 2, x + b, 256 - h, x + b + (q - 3) * 3, 256 - h - 10, x + b + (q - 3) * 6, 256 - h - 11 + Math.abs(q - 3) * 4); } },
-  kungaboqar(c, r) { for (let i = 0; i < 8; i++) { const x = 16 + i * 32 + (r() - 0.5) * 12, h = 176 + r() * 38, b = (r() - 0.5) * 14; line(c, 'hsl(92 40% 36%)', 6, x, 256, x, 256 - h / 2, x + b, 256 - h); for (let k = 0; k < 8; k++) { const t = 0.16 + k * 0.095; broad(c, x + b * t * t, 256 - h * t, (k % 2 ? -0.35 : -2.8) + (r() - 0.5) * 0.7, 34 + r() * 9, 12, 96 + r() * 14, 44, 31 + r() * 12); } sunflower(c, x + b, 256 - h + 2, 12.5 + r() * 3, r); } },
-  beda(c, r) { for (let i = 0; i < 62; i++) { const x = r() * 256, h = 58 + r() * 58, b = (r() - 0.5) * 22; line(c, `hsl(${96 + r() * 16} 42% ${26 + r() * 12}%)`, 2, x, 128, x + b * 0.3, 128 - h / 2, x + b, 128 - h); for (let k = 0; k < 8; k++) { const t = 0.25 + r() * 0.75; for (const s of [-1, 0, 1]) leaf(c, x + b * t * t, 128 - h * t, -Math.PI / 2 + s * 0.8 + (r() - 0.5), 9 + r() * 5, 3.4, 98 + r() * 18, 44, 32 + r() * 14); } if (i % 3 === 0) for (let k = 0; k < 9; k++) dot(c, x + b + (r() - 0.5) * 8, 128 - h - 1 + (r() - 0.5) * 12, 2.3, `hsl(${272 + r() * 14} 52% ${58 + r() * 14}%)`); } },
-  bugdoy(c, r) { for (let i = 0; i < 74; i++) { const x = r() * 256, h = 74 + r() * 30, b = (r() - 0.5) * 20; line(c, `hsl(${42 + r() * 8} 55% ${48 + r() * 12}%)`, 1.7, x, 128, x + b * 0.2, 128 - h / 2, x + b, 128 - h); if (i % 2) leaf(c, x + b * 0.2, 128 - h * 0.45, -Math.PI / 2 + (r() - 0.5) * 2, 24, 2.4, 46, 48, 54); const a = Math.atan2(-h / 2, b * 0.8); for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { const px = x + b + Math.cos(a) * k * 3, py = 128 - h + Math.sin(a) * k * 3; dot(c, px + s * 1.8, py, 2.6, `hsl(${40 + r() * 6} 72% ${54 + r() * 14}%)`, 1.7, a); line(c, 'hsl(46 60% 66%)', 0.8, px, py, px + Math.cos(a + s * 0.35) * 11, py + Math.sin(a + s * 0.35) * 11); } } },
-};
-/* ---------- Tomorqa: har bir o'simlik alohida, 256×256, ildizi pastda ---------- */
-type YardCrop = Exclude<CropId, FieldCrop | 'olma' | Produce>;
-const bush = (c: C2, r: () => number, o: { n: number; w: number; h: number; L: number; W: number; hue: number; sat: number; lum: number }) => {
-  for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i / 8 - 0.5) * 1.9; line(c, `hsl(${o.hue - 6} 40% 30%)`, 5, 128, 252, 128 + Math.cos(a) * o.w * 0.4, 252 + Math.sin(a) * o.h * 0.5, 128 + Math.cos(a) * o.w * 0.85, 252 + Math.sin(a) * o.h * 0.86); }
-  for (let i = 0; i < o.n; i++) { const t = i / o.n, a = -Math.PI * (0.04 + r() * 0.92), d = Math.sqrt(r()) * 0.9, x = 128 + Math.cos(a) * o.w * d, y = 244 + Math.sin(a) * o.h * d; broad(c, x, y, a + (r() - 0.5) * 1.8, o.L * (0.75 + r() * 0.5), o.W * (0.8 + r() * 0.4), o.hue + (r() - 0.5) * 12, o.sat, o.lum - 9 + t * 15 + (r() - 0.5) * 7); }
-};
 const blossom = (c: C2, x: number, y: number, R: number, color: string, mid: string) => { for (let q = 0; q < 5; q++) dot(c, x + Math.cos(q * 1.257 - 1.57) * R, y + Math.sin(q * 1.257 - 1.57) * R, R * 0.82, color, R * 0.68, q * 1.257 - 1.57); dot(c, x, y, R * 0.42, mid); };
-const YARD: Record<YardCrop, (c: C2, r: () => number) => void> = {
-  kartoshka(c, r) { bush(c, r, { n: 74, w: 108, h: 176, L: 46, W: 17, hue: 98, sat: 44, lum: 35 }); for (let i = 0; i < 3; i++) { const x = 78 + i * 46 + r() * 14, y = 30 + r() * 34; line(c, 'hsl(96 40% 36%)', 3, x, y + 30, x, y); blossom(c, x, y, 8.5, i % 3 ? '#fffdf4' : '#efe2fb', '#f3b82e'); } },
-  sabzi(c, r) { dot(c, 128, 247, 17, '#ee7a1c', 15); line(c, '#ffa654', 3, 116, 238, 140, 238); for (let k = 0; k < 17; k++) { const a = -Math.PI / 2 + (k / 16 - 0.5) * 2.1 + (r() - 0.5) * 0.15, L = 150 + r() * 82, ex = 128 + Math.cos(a) * L * 0.72, ey = 236 + Math.sin(a) * L; line(c, 'hsl(98 46% 34%)', 3.4, 128, 238, 128 + Math.cos(a) * L * 0.2, 236 + Math.sin(a) * L * 0.6, ex, ey); for (let q = 0; q < 26; q++) { const t = 0.28 + q / 26 * 0.72, px = 128 + (ex - 128) * t, py = 238 + (ey - 238) * t, l = 25 * (1.3 - t); for (const s of [-1, 1]) { const b = a + s * 0.85, qx = px + Math.cos(b) * l, qy = py + Math.sin(b) * l, col = `hsl(${94 + r() * 16} 50% ${32 + r() * 18}%)`; line(c, col, 1.9, px, py, qx, qy); for (const u of [0.45, 0.8]) for (const v of [-1, 1]) line(c, col, 1.4, px + (qx - px) * u, py + (qy - py) * u, px + (qx - px) * u + Math.cos(b + v * 0.8) * l * 0.34, py + (qy - py) * u + Math.sin(b + v * 0.8) * l * 0.34); } } } },
-  piyoz(c, r) { for (let k = 0; k < 13; k++) { const L = 150 + r() * 82, b = (k - 6) * 9 + (r() - 0.5) * 12, h = 116 + r() * 22, l = 33 + r() * 14; line(c, `hsl(${h} 36% ${l}%)`, 10, 128 + (k - 6) * 1.4, 226, 128 + b * 0.35, 226 - L * 0.6, 128 + b * 1.25, 226 - L); line(c, `hsl(${h} 40% ${l + 15}%)`, 2.6, 126 + (k - 6) * 1.4, 226, 126 + b * 0.35, 226 - L * 0.6, 126 + b * 1.25, 230 - L); } const g = c.createRadialGradient(118, 226, 3, 128, 236, 32); g.addColorStop(0, '#f2bd7c'); g.addColorStop(1, '#a95f28'); dot(c, 128, 236, 29, g, 22); for (const q of [-14, 0, 14]) line(c, '#8f4d1f', 1.6, 128, 214, 128 + q * 1.7, 234, 128 + q * 0.6, 256); },
-  gul(c, r) { const hue = [352, 332, 46, 16, 286, 2]; for (let i = 0; i < 9; i++) for (const s of [-1, 1]) broad(c, 128 + (r() - 0.5) * 60, 252, -Math.PI / 2 + s * (0.15 + r() * 0.5), 110 + r() * 46, 13, 106 + r() * 12, 38, 33 + r() * 10); for (let i = 0; i < 8; i++) { const x = 32 + i * 27 + (r() - 0.5) * 12, y = 44 + r() * 60, u = hue[Math.floor(r() * 6)], w = r() < 0.16, L = w ? 91 : 55; line(c, 'hsl(104 42% 34%)', 5.5, 128 + (x - 128) * 0.45, 252, x + (r() - 0.5) * 10, 170, x, y + 14); for (const [dx, k, l] of [[-10, 12, -4], [10, 12, -8], [0, 13, 7]]) { c.fillStyle = `hsl(${u} ${w ? 12 : 78}% ${L + l}%)`; c.beginPath(); c.moveTo(x + dx * 0.5, y + 24); c.bezierCurveTo(x + dx - k * 1.7, y + 15, x + dx - k, y - 16, x + dx * 1.15, y - 31); c.bezierCurveTo(x + dx + k, y - 16, x + dx + k * 1.7, y + 15, x + dx * 0.5, y + 24); c.fill(); } } },
-  nihol(c, r) { line(c, '#c79a5e', 9, 152, 252, 152, 66); line(c, '#6b4d33', 10, 128, 252, 124, 150, 128, 34); line(c, '#e2553a', 4, 126, 128, 154, 128); for (let k = 0; k < 92; k++) { const t = r(), y = 18 + t * 128, d = (16 + Math.sin(t * 3.1) * 62) * (r() * 2 - 1), a = Math.atan2(-10, d); if (k % 6 === 0) line(c, '#6b4d33', 3, 128, y + 18, 128 + d * 0.8, y); broad(c, 128 + d * 0.8, y, a + (r() - 0.5) * 1.2, 34 + r() * 12, 11, 90 + r() * 16, 46, 32 + r() * 16); } },
-  pomidor(c, r) { line(c, '#b98650', 9, 128, 252, 128, 6); bush(c, r, { n: 80, w: 82, h: 226, L: 40, W: 13, hue: 106, sat: 40, lum: 33 }); for (let i = 0; i < 6; i++) blossom(c, 74 + r() * 108, 30 + r() * 110, 5, '#ffd83a', '#e79a14'); },
-  tarvuz(c, r) { for (let i = 0; i < 8; i++) { const a = -Math.PI * (i + 0.5) / 8; line(c, 'hsl(100 40% 32%)', 5, 128, 250, 128 + Math.cos(a) * 70, 200 + Math.sin(a) * 40, 128 + Math.cos(a) * 118, 244 + Math.sin(a) * 76); } for (let i = 0; i < 46; i++) { const a = -Math.PI * r(), d = 28 + r() * 92, x = 128 + Math.cos(a) * d, y = 246 + Math.sin(a) * d * 0.9; for (const q of [-0.75, 0, 0.75]) broad(c, x, y, a + q + (r() - 0.5) * 0.4, 31 + r() * 9, 10, 108 + r() * 14, 34, 30 + r() * 16); } for (let i = 0; i < 4; i++) blossom(c, 50 + r() * 156, 170 + r() * 40, 6, '#ffe04a', '#e79a14'); },
-  qovun(c, r) { for (let i = 0; i < 8; i++) { const a = -Math.PI * (i + 0.5) / 8; line(c, 'hsl(92 42% 36%)', 5, 128, 250, 128 + Math.cos(a) * 70, 200 + Math.sin(a) * 40, 128 + Math.cos(a) * 118, 244 + Math.sin(a) * 76); } for (let i = 0; i < 44; i++) { const a = -Math.PI * r(), d = 26 + r() * 92, x = 128 + Math.cos(a) * d, y = 246 + Math.sin(a) * d * 0.9; broad(c, x, y, a + (r() - 0.5) * 1.6, 40 + r() * 10, 21, 90 + r() * 14, 44, 35 + r() * 15); } for (let i = 0; i < 5; i++) blossom(c, 50 + r() * 156, 166 + r() * 44, 6, '#ffd83a', '#e79a14'); },
-  karam(c, r) { for (let i = 0; i < 26; i++) { const a = -Math.PI * (0.02 + (i % 13) / 12 * 0.96), L = 92 + r() * 34 - (i > 12 ? 28 : 0); broad(c, 128 + Math.cos(a) * 14, 248, a + (r() - 0.5) * 0.2, L, 34, 124 + r() * 16, 24, 38 + (i > 12 ? 12 : 0) + r() * 8); } },
-};
-/** [balandlik, eni, tebranish] */
-const FORM: Record<YardCrop, [number, number, number]> = { kartoshka: [0.82, 0.98, 0.35], sabzi: [0.72, 0.85, 0.6], piyoz: [0.8, 0.74, 0.4], gul: [0.85, 0.9, 0.5], nihol: [1.75, 1.15, 0.5], pomidor: [1.45, 1.05, 0.35], tarvuz: [0.72, 1.45, 0.2], qovun: [0.68, 1.45, 0.2], karam: [0.55, 0.98, 0.15] };
-/** Yer bosqichi uchun: bir kvadrat metrda bitta o'simlik (yarim metrli to'r) */
-export interface Plant { geo: THREE.BufferGeometry; lite: THREE.BufferGeometry; mat: THREE.Material; fruit?: { geo: THREE.BufferGeometry; lite?: THREE.BufferGeometry; mat: THREE.Material }; single: boolean }
-/** Barg yashili tabiiyroq bo'ladi: neon yashil zaytun tusga suriladi, meva va gul rangiga tegilmaydi */
-function earthen(cv: HTMLCanvasElement) {
-  const c = cv.getContext('2d', { willReadFrequently: true })!, im = c.getImageData(0, 0, cv.width, cv.height), d = im.data;
-  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const r = d[i], g = d[i + 1], b = d[i + 2], k = Math.min(1, Math.max(0, (g - Math.max(r, b)) / Math.max(1, g) * 3)); if (!k) continue; const l = r * 0.3 + g * 0.59 + b * 0.11; d[i] = r + (l * 0.86 + r * 0.14 - r) * 0.52 * k; d[i + 1] = g + (l * 1.17 - g) * 0.55 * k; d[i + 2] = b + (l * 0.52 - b) * 0.5 * k; } c.putImageData(im, 0, 0);
-}
-const shiny = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x555555, shininess: 45 });
+export const shiny = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x555555, shininess: 45 });
 /** Rangli meva: paint(x,y,z) normallashgan nuqtaga rang beradi */
 /** Tarvuz: aniq qirrali, egri-bugri yo'l-yo'l po'stloq (o'qi x bo'ylab) */
 function melon(L: number, R: number, x: number, y: number, z: number, lite = false) {
@@ -68,38 +35,12 @@ function melon(L: number, R: number, x: number, y: number, z: number, lite = fal
 }
 function ball(rx: number, ry: number, rz: number, x: number, y: number, z: number, paint: (n: THREE.Vector3, c: THREE.Color) => void, seg = 14) { const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3), n = new THREE.Vector3(), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { n.fromBufferAttribute(p, i); paint(n, c); col.set([c.r, c.g, c.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g.scale(rx, ry, rz).translate(x, y, z); }
 /** lite — uzoqdan ko'rinadigan yengil nusxasi */
-const FRUIT: Partial<Record<YardCrop, (lite?: boolean) => THREE.BufferGeometry>> = {
-  pomidor: lite => { const r = rng(4), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 0.36 + i * 0.13; out.push(ball(0.1, 0.09, 0.1, Math.cos(a) * (0.26 + r() * 0.12), y, Math.sin(a) * (0.26 + r() * 0.12), (n, c) => c.set(n.y > 0.86 ? 0x3f7f2f : 0xe23524), lite ? 3 : 5)); } return mergeGeometries(out); },
-  tarvuz: lite => mergeGeometries([[0.4, 0.22, 0.26], [-0.38, -0.25, 0.21]].map(([x, z, R]) => melon(R * 1.22, R, x, R * 0.86, z, lite))),
-  qovun: lite => mergeGeometries([[0.42, 0.2, 0.26], [-0.4, -0.22, 0.22]].map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, lite ? 6 : 10))),
-  karam: lite => ball(0.27, 0.24, 0.27, 0, 0.27, 0, (n, c) => c.set(Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5 + n.y * 2)) < 0.16 ? 0xe6f2c0 : 0x9ccc68), lite ? 6 : 9),
+export const FRUIT: Partial<Record<CropId, (lite?: boolean) => THREE.BufferGeometry>> = {
+  pomidor: lite => { const r = rng(4), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 0.3 + i * 0.12, d = 0.24 + r() * 0.09, R = 0.058 + r() * 0.016; out.push(ball(R, R * 0.88, R, Math.cos(a) * d, y, Math.sin(a) * d, (n, c) => c.set(n.y > 0.86 ? 0x3f7f2f : 0xe23524), lite ? 4 : 7)); } return mergeGeometries(out); },
+  tarvuz: lite => mergeGeometries([[0.3, 0.2, 0.2], [-0.34, -0.28, 0.12]].slice(0, lite ? 1 : 2).map(([x, z, R]) => melon(R * 1.16, R, x, R * 0.86, z, lite))),
+  qovun: lite => mergeGeometries([[0.3, 0.2, 0.17], [-0.36, -0.24, 0.12]].slice(0, lite ? 1 : 2).map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, lite ? 6 : 12))),
+  karam: lite => ball(0.185, 0.165, 0.185, 0, 0.2, 0, (n, c) => { const a = Math.atan2(n.x, n.z), v = Math.abs(Math.sin(a * 2.5 + n.y * 1.4)) < 0.1 || Math.abs(Math.sin(a * 7 + n.y * 9)) < 0.12; c.set(v ? 0xe3efbd : 0xb4d684).multiplyScalar(0.72 + 0.28 * Math.max(0, n.y)); }, lite ? 6 : 14),
 };
-export type Kit = Record<Exclude<CropId, 'olma' | Produce>, Plant>;
-export function plants(): Kit {
-  const out = {} as Kit, finish = (quads: THREE.BufferGeometry[], cv: HTMLCanvasElement, sway: number, wrap: boolean) => {
-    const geo = mergeGeometries(quads), N = geo.attributes.normal, P = geo.attributes.position, col = new Float32Array(P.count * 3);
-    for (let i = 0; i < N.count; i++) { N.setXYZ(i, 0, 1, 0); const s = 0.6 + Math.min(0.52, P.getY(i) * 0.9); col.set([s, s, s], i * 3); }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); earthen(cv); const map = leafTexture(cv, [70, 100, 44]); if (wrap) map.wrapS = THREE.RepeatWrapping; return { geo, mat: leafMaterial(map, sway, false) };
-  };
-  const TALL: Record<FieldCrop, number> = { beda: 0.72, bugdoy: 1.12, paxta: 0.95, makka: 2.25, kungaboqar: 1.85 };
-  (['beda', 'bugdoy', 'paxta', 'makka', 'kungaboqar'] as const).forEach((k, n) => {
-    const h = TALL[k], cv = canvas(256, h > 1.5 ? 256 : 128), r = rng(n + 40), quads: THREE.BufferGeometry[] = []; FIELD[k](cv.getContext('2d')!, rng(n + 3));
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const z = ((i + 0.5) / 4 - 0.5) * 2 + (r() - 0.5) * 0.12, x = ((j + 0.5) / 5 - 0.5) * 2 + (r() - 0.5) * 0.16, yaw = r() * 3.14, big = 0.86 + r() * 0.26; for (const t of [0, 1]) { const q = new THREE.PlaneGeometry(0.62 * big, h * big).translate(0, h * big / 2, 0).rotateX((t ? -1 : 1) * (0.28 + r() * 0.3) * (h > 1.5 ? 0.35 : 1)).rotateY(yaw + t * 1.57).translate(x, -0.02, z), u = q.attributes.uv, o = r(); for (let v = 0; v < u.count; v++) u.setX(v, o + u.getX(v) * 0.31); quads.push(q); } }
-    { const a = finish(quads, cv, 1, true), lite = a.geo.clone(), ix: number[] = []; const full = a.geo.index!; for (let q = 0; q < full.count / 6; q += 5) for (let e = 0; e < 6; e++) ix.push(full.getX(q * 6 + e)); lite.setIndex(ix); const c = lite.attributes.position; for (let q = 0; q < quads.length; q += 5) { let mx = 0, mz = 0; for (let e = 0; e < 4; e++) { mx += c.getX(q * 4 + e) / 4; mz += c.getZ(q * 4 + e) / 4; } for (let e = 0; e < 4; e++) { c.setX(q * 4 + e, mx * 0.75 + (c.getX(q * 4 + e) - mx) * 2.7); c.setZ(q * 4 + e, mz * 0.75 + (c.getZ(q * 4 + e) - mz) * 2.7); } } out[k] = { ...a, lite, single: false }; }
-    if (k === 'paxta') { // ochilgan ko'saklar alohida qatlam: ekin pishganda paydo bo'ladi
-      const cb = canvas(128, 128), c = cb.getContext('2d')!, q = rng(8), list: THREE.BufferGeometry[] = []; for (let i = 0; i < 11; i++) boll(c, 14 + q() * 100, 14 + q() * 100, 7 + q() * 3, q);
-      for (let i = 0; i < 14; i++) list.push(new THREE.PlaneGeometry(0.62, 0.62).rotateX(-0.25 - q() * 0.9).rotateY(q() * 6.28).translate((q() - 0.5) * 1.7, 0.42 + q() * 0.42, (q() - 0.5) * 1.7));
-      const b = finish(list, cb, 0.8, false); out.paxta.fruit = { geo: b.geo, mat: b.mat };
-    }
-  });
-  (Object.keys(YARD) as YardCrop[]).forEach((k, n) => {
-    const cv = canvas(256, 256), [h, w, sway] = FORM[k], low = k === 'tarvuz' || k === 'qovun' || k === 'karam'; YARD[k](cv.getContext('2d')!, rng(n + 11)); const quads: THREE.BufferGeometry[] = [];
-    for (const a of [0.2, 1.25, 2.3]) quads.push(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0).rotateX(low ? 0.25 : 0.06).rotateY(a)); for (const a of [0.7, 2.8, 4.9]) quads.push(new THREE.PlaneGeometry(w * 0.95, h * 0.95).translate(0, h * 0.475, 0).rotateX(low ? 1 : 0.62).rotateY(a).translate(0, 0.02, 0));
-    const f = FRUIT[k], made = finish(quads, cv, sway, false), lite = made.geo.clone(); lite.setIndex(Array.from({ length: 12 }, (_, e) => made.geo.index!.getX(e))); out[k] = { ...made, lite, single: true, fruit: f ? { geo: f(), lite: f(true), mat: shiny } : undefined };
-  });
-  return out;
-}
-
 /* ---------- Yashik ---------- */
 export function crate(): { wood: Model; heap: Model } {
   const w: Model = [box(1.3, 0.12, 1.3, 0x9a6a3c, 0, 0.12, 0)];

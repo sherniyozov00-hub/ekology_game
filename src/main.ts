@@ -26,7 +26,8 @@ import { pools, wetable } from './streets';
 import { FAB, inFab, ROAD, BASES, CANALS, CROSSES, FLUMES, PADS, POND, ROADS, TRACKS, VILLAGES, nearWater, onBridge, verge } from './map';
 import { Herd, portrait } from './farmyard';
 import { Sound } from './sound';
-import { cropPic, plants, stagePic } from './plants';
+import { FRUIT, cropPic, shiny as juicy, stagePic } from './plants';
+import { plants } from './ekin';
 import { Shop } from './shop';
 import { Furrow, type Spot3 } from './soil';
 import { natureReady } from './nature';
@@ -166,7 +167,7 @@ async function start() {
   await natureReady(); const world = buildWorld(scene); await stage(60);
   const goods = goodsModel(), tractor = new Tractor(scene, goods);
   await document.fonts?.load('700 34px Rubik').catch(() => null);
-  const kit = plants(), views = FIELDS.map((_, k) => new FieldView(scene, k, kit)), solids = still.build(scene);
+  const kit = plants(FRUIT, juicy), views = FIELDS.map((_, k) => new FieldView(scene, k, kit)), solids = still.build(scene);
   const loose = new Goods(scene, goods, 200), stack = new Goods(scene, goods, RULES.storage + 4), rain = new Rain(scene), bits = new Bits(scene);
   // Shudgor notekis va yumshoq, boronalangan yer tekis
   tilth.at = (x, z) => { const k = fieldAt(x, z); if (k < 0 || !fm.fields[k].own) return [0.03, 1]; return ([[0.05, 0.9], [0.1, 0.45], [0.16, 0.8], [0.15, 2.1], [0.03, 0.8], [0.11, 1.6], [0.05, 0.6], [0.09, 0.5], [0.02, 0.35]] as [number, number][])[fm.fields[k].look[cellAt(k, x, z)]] ?? [0.05, 0.8]; };
