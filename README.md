@@ -53,18 +53,18 @@ Birinchi ochilishda so'raladi, garajda nom bosilsa o'zgaradi. Nom garajda, hovli
 
 ## Do'kon
 
-O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va tangaga olinadi. O'yin ichida ☰ menyusidagi "Garaj" do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
+O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va so'mga olinadi. O'yin ichida ☰ menyusidagi "Garaj" do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.
 
 "Ferma" bo'limida qurilmalar bor: kuchli nasos (suv zaxirasi 300, o'zi sekin to'ladi), aqlli tomchilatish (ekin sekinlashmaydi), avto sug'orish va quyosh paneli. Katta maqsadlar ham shu yerda (`src/builds.ts`), tanlansa kamera xaritadagi joyini ko'rsatadi:
 
 | Nomi | Narxi | Foydasi |
 |---|---|---|
-| Asalarichilik | 5 000 | hosil 10% ko'p, soatiga 12 tanga |
-| Don ombori | 9 000 | don ikki barobar qimmatga sotiladi |
-| Xirmon kombayni | 12 000 | o'zi o'radi, o'zi press qiladi |
-| Shamol turbinasi | 15 000 | soatiga 45 tanga |
-| Biogaz stansiyasi | 25 000 | tuproq kuchi o'zi tiklanadi, soatiga 40 tanga |
-| Qayta ishlash sexi | 45 000 | sabzavot va meva 1,5 barobar qimmatga sotiladi |
+| Asalarichilik | 300 mln | hosil 10% ko'p, soatiga 2,4 mln |
+| Don ombori | 1,5 mlrd | don ikki barobar qimmatga sotiladi |
+| Xirmon kombayni | 2,17 mlrd | o'zi o'radi, o'zi press qiladi |
+| Shamol turbinasi | 3 mlrd | soatiga 9 mln |
+| Biogaz stansiyasi | 5 mlrd | tuproq kuchi o'zi tiklanadi, soatiga 8 mln |
+| Qayta ishlash sexi | 9 mlrd | sabzavot va meva 1,5 barobar qimmatga sotiladi |
 
 Kombayn olinsa, o'rgich tanlanganda o'yinchi kombaynga o'tiradi, boshqa vositada esa o'z traktori qoladi (`rides`, `src/farm.ts`).
 
@@ -76,9 +76,42 @@ O'yin havolasi kompyuter brauzerida ham ochiladi: tugmalar ustida harflari ko'ri
 
 O'yin havola orqali ochiladi: https://sherniyozov00-hub.github.io/ekology_game/. Safari'da "Ulashish", keyin "Bosh ekranga qo'shish" bosilsa, ilovadek to'liq ekranda va internetsiz ishlaydi. Sahifani yangilash: `npx vite build && node tools/sahifa.mjs`, keyin `build/sahifa` ichidagilar `gh-pages` shoxiga qo'yiladi.
 
+## Pul va narxlar
+
+O'yinda pul so'mda. Narxlar O'zbekiston bozoridagi 2026-yil narxlariga yaqin olingan va hammasi `src/config.ts` da turadi.
+
+| Narsa | O'yindagi narxi | Qayerdan olingan |
+|---|---|---|
+| Kichik traktorlar (Zahmat, Paxtakor, Chaqmoq) | 78,8 – 227 mln | agro-market.uz: TTZ mini traktor, MTZ-80, MTZ-82.1 |
+| O'rta va katta traktorlar | 340 mln – 1,49 mlrd | glotr.uz, agrobaza.uz: Belarus 80X va 1221.3, Zoomlion, Case Puma 210 |
+| Plug: oddiy va katta | 150 va 200 mln | loyiha egasi aytgan narx, glotr.uz dagi Plug 4 3+1 ga yaqin |
+| Borona, selka, press | 90 – 260 mln | glotr.uz, OLX, prom.uz, agro-market.uz |
+| Purkagich, arava | 16,5 – 95 mln | zavodzkt.uz, prom.uz |
+| Kombayn | 2,17 mlrd | agro-market.uz: Case IH |
+| Bug'doy, makka doni | 3 200 va 2 800 so'm/kg | OLX e'lonlari |
+| Sabzavot | kilosi 2 200 – 6 500 so'm hisobidan | yuz.uz, ulgurji narxlar, 2026-yil noyabr |
+| Salarka | 1 litri 15 000 so'm | loyiha egasi aytgan narx (gazeta.uz, sentabr). Yil oxirida zapravkalarda 16 700 – 18 500 |
+| Jarima | 440 000 so'm | 1 BHM (2026-yil 1-sentabrdan) |
+
+Eski o'yinlar o'zi so'mga o'tadi: 1 tanga — 200 000 so'm.
+
+## Salarka
+
+Bak hajmi traktorga qarab 66 dan 600 litrgacha. Xarita yonidagi halqa bakni ko'rsatadi, 15% dan kam qolsa qizarib uradi. Halqani bosib, istalgan joyda 20 l, 50 l yoki to'la bak olinadi. Zapravkada (asosiy yo'lda, bozor yo'lida va janubiy bazada) to'xtalsa, katta tugma bilan to'ldiriladi. Salarka tugasa dvigatel o'chadi. Pul ham bo'lmasa, qo'shni 10 litr bepul beradi. Sarf va narx: `RULES.burn`, `RULES.fuel`.
+
+## Yo'l, to'siq va jarima
+
+Yo'l eni 13 metr, ikki qator. Aylanma yo'lning tashqi tomonida, burchaklarda, ko'prik va tunnel oldida temir to'siq bor: undan o'tib bo'lmaydi. To'siq, yo'l belgisi yoki avtobusga urilsa, traktor to'xtaydi, jarima yoziladi va traktor eskiradi. Ketma-ket urilishda jarima 5 soniyada bir marta (`RULES.fine`, `RULES.fineEvery`).
+
+## Yashil tashabbuslar fabrikasi
+
+Asosiy yo'lning g'arbida, qo'yxona yonidagi oynali pavilyon. Traktor bilan ichiga kirib, narigi tomonidan chiqsa bo'ladi. Ichida tanlov g'oliblarining 12 ta harakatlanadigan maketi va qolgan g'oliblar taxtasi bor. To'xtab "Ko'rish" bosilsa yoki ☰ menyudan "Ko'rgazma" tanlansa, kamera maketdan maketga o'tadi.
+
+Ro'yxat `src/winners.ts` da: nomi, bir gaplik izohi va (rozi bo'lsa) muallifi. Loyihalar yashiltashabbus.uz saytidan olingan, maketlar o'yin uchun kod bilan yasalgan. Fond nomi va loyihalarni e'lon qilishdan oldin fondning roziligi kerak.
+
 ## Promokod
 
-Tanga yonidagi **+** bosiladi (garajda ham, o'yinda ham, suv oynasidan ham kiriladi), kod yoziladi, «Olish» bosiladi. Kod telefonning o'zida tekshiriladi: server ham, internet ham kerak emas. Bitta telefonda har kod bir marta ishlaydi, o'yin yangidan boshlansa ham.
+Pul yonidagi **+** bosiladi (garajda ham, o'yinda ham, suv oynasidan ham kiriladi), kod yoziladi, «Olish» bosiladi. Kod telefonning o'zida tekshiriladi: server ham, internet ham kerak emas. Pul yetmagan narsani olmoqchi bo'lganda ham shu oyna o'zi ochiladi. Bitta o'yinda har kod bir marta ishlaydi. O'yin yangidan boshlansa, kodlar yana ishlaydi. Summalar: 200 mln dan 20 mlrd so'mgacha.
 
 Kodlarning o'zi repozitoriyda yo'q: ular `android/kalit/promokod.txt` da (git'ga tushmaydi), o'yinda esa faqat teskari ochilmaydigan izi turadi (`src/promo.json`). Yangi kodlar: `promokod.txt` ni tahrirlab, `node tools/promokod.mjs`.
 
@@ -100,7 +133,7 @@ mp3 fayllar `public/music` ga qo'yiladi, ro'yxati `src/songs.json` da: `[{ "file
 
 ## Ekran
 
-Haydash paytida faqat rul, pedallar, vosita, xarita va tanga ko'rinadi. Qolgani kerak bo'lganda chiqadi: suv — ekin suv so'raganda, tabiat ko'rsatkichi — o'zgarganda, tezlik — yurganda, nihol — to'xtaganda. Dala paneli yig'iq turadi, bosilsa datchiklar va o'sish bosqichlari ochiladi. Maslahat 9 soniyadan keyin rasmga aylanadi. Kompyuterda tugma harflari birinchi 40 soniya ko'rinadi, keyin menyudagi "Tugmalar" bilan yoqiladi.
+Haydash paytida faqat rul, pedallar, vosita, xarita, salarka va pul ko'rinadi. Qolgani kerak bo'lganda chiqadi: suv — ekin suv so'raganda, tabiat ko'rsatkichi — o'zgarganda, tezlik — yurganda, nihol — to'xtaganda. Dala paneli yig'iq turadi, bosilsa datchiklar va o'sish bosqichlari ochiladi. Maslahat 9 soniyadan keyin rasmga aylanadi. Kompyuterda tugma harflari birinchi 40 soniya ko'rinadi, keyin menyudagi "Tugmalar" bilan yoqiladi.
 
 ## Reyting
 
@@ -147,7 +180,7 @@ Vosita dalaga kirganda, unga ish bo'lsa, o'zi tushadi va daladan chiqqanda o'zi 
 - **Katta dalalar:** bug'doy, beda, paxta, makkajo'xori, kungaboqar. O'rgich bilan o'riladi, keyin press qilinadi. Urug' selka ulanganda chiqadigan qatordan tanlanadi.
 - **Almashlab ekish:** har bir hosil tuproq kuchini oladi, bir ekin ketma-ket ekilsa yer yana ham tez charchaydi. Beda aksincha tuproqni boyitadi. Beda o'zi qayta o'sadi, uni istalgan payt haydab, o'rniga boshqa ekin ekish mumkin.
 - **Tomorqa:** sabzi, kartoshka, piyoz, gul, olma, nihol, pomidor, tarvuz, qovun, karam. Har birining o'z yeri, panjarasi va taxta belgisi bor, yig'gich (olma esa olma tergich) bilan yig'iladi va yashikka tushadi. Nihol yeri ekish uchun bepul nihol beradi.
-- **Qo'yxona va otxona:** beda yoki somon o'ramini aravada yo'ldagi oq halqaga olib borsangiz, oxur to'ladi. To'q qo'ylar jun beradi, to'q otlardan go'ng chiqadi, u tuproqqa bepul o'g'it bo'ladi (go'ng bo'lmasa, o'g'it 12 tanga).
+- **Qo'yxona va otxona:** beda yoki somon o'ramini aravada yo'ldagi oq halqaga olib borsangiz, oxur to'ladi. To'q qo'ylar jun beradi, to'q otlardan go'ng chiqadi, u tuproqqa bepul o'g'it bo'ladi (go'ng bo'lmasa, o'g'it 3,5 mln so'm).
 - **Holat paneli:** yerga yaqinlashsangiz, chap tepada ekin nomi, o'sishi, qolgan vaqti, kutilayotgan hosil va datchik ko'rsatkichlari chiqadi.
 - **Garaj:** traktor kiradi, domkratda ko'tarilib ta'mirlanadi, rangi almashtiriladi. Yonidagi ayvonda ulanmagan vositalar turadi, bo'sh joylariga traktorni qo'yish mumkin.
 - **Somonxona:** garaj oldidagi qizil bino, ikki tomoni ochiq. Chapda o'ramlar, o'ngda yashiklar taxlanadi. Ayvon, garaj va somonxona ichiga kirib, to'xtab turish mumkin.
@@ -156,7 +189,7 @@ Vosita dalaga kirganda, unga ish bo'lsa, o'zi tushadi va daladan chiqqanda o'zi 
 
 - O'yin boshida 300 kg bug'doy urug'i va 100 birlik suv bepul beriladi. Katta dalaga 300 kg atrofida urug' ketadi. Urug' 100 kg lik qopda sotiladi, narxi `CROPS` dagi `seed`.
 - **Oddiy sug'orish:** katta dalaga 30 suv. Suv bir chetdan narigi chetga 9–13 soniyada yetadi, yer shu iz bo'ylab qorayadi. **Tomchilatish:** 12 suv, 6 soat davom etadi, ekin sal sekinroq o'sadi.
-- Suv tugasa, 50 birligi 10 tangaga olinadi. Yomg'ir ham zaxiraga ozroq qo'shadi.
+- Suv tugasa, 50 birligi 300 ming so'mga olinadi. Yomg'ir ham zaxiraga ozroq qo'shadi.
 
 ## Tasvir sifati
 
@@ -176,7 +209,7 @@ Har bir olingan yer yonida stansiya turadi: shamolga qarab buriladigan parrak, a
 
 ## Kun yakuni
 
-Har kuni kechqurun yoki garajga qaytganda qilingan ishlar sanaladi: haydash, tekislash, ekish, sug'orish, tejalgan suv, hosil, axlat, daraxt. Hosil sifatiga qarab 1–3 yulduz va qo'shimcha tanga beriladi. Hisob `src/farm.ts` dagi `prize` da. Garajdagi aylana tugma o'yinni boshidan boshlaydi.
+Har kuni kechqurun yoki garajga qaytganda qilingan ishlar sanaladi: haydash, tekislash, ekish, sug'orish, tejalgan suv, hosil, axlat, daraxt. Hosil sifatiga qarab 1–3 yulduz va qo'shimcha pul beriladi. Hisob `src/farm.ts` dagi `prize` da. Garajdagi aylana tugma o'yinni boshidan boshlaydi.
 
 ## Vaqt va ob-havo
 
@@ -194,7 +227,7 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `hitch`, `clang`, `door` | arava ulanishi, zarba, yuk tushishi |
 | `sheep1`–`sheep3`, `neigh`, `snort1`, `snort2` | qo'y va ot |
 | `rooster`, `hen`, `cow`, `dog`, `birds` | qishloq va tabiat |
-| `tyres`, `water`, `coin` | g'ildirak shovqini, suv, tanga |
+| `tyres`, `water`, `coin` | g'ildirak shovqini, suv, pul |
 | `rain`, `thunder`, `night` | yomg'ir, momaqaldiroq, tungi chigirtkalar |
 
 ## Fayllar
@@ -222,7 +255,11 @@ Bir kun 9 daqiqa: tong, kun, oqshom, tun. Tunda traktor va ko'cha chiroqlari yon
 | `src/gate.ts` | Xo'jalik nomi yozilgan darvoza |
 | `src/farmyard.ts` | Qo'yxona, otxona, hayvonlar, pichan g'aramlari |
 | `src/sound.ts` | Ovozlar: dvigatel aralashmasi, masofa va yo'nalish |
-| `src/trees.ts` | Terak, chinor, majnuntol, o'rik, archa, buta va o't: kod bilan o'stiriladi |
+| `src/trees.ts` | Terak, chinor, majnuntol, o'rik, archa, buta va o't: kod bilan o'stiriladi, barg va po'stlog'i haqiqiy suratdan |
+| `src/relief.ts` | Yer va tog' rangi: o'tloq, quruq joy, tuproq, qoya, qor |
+| `src/nature.ts`, `src/nature/` | Barg, po'stloq, o't va tuproq suratlari (`tools/nature.py` tayyorlaydi) |
+| `src/fabrika.ts`, `src/winners.ts` | Yashil tashabbuslar fabrikasi: zal, maketlar, ro'yxat |
+| `src/som.ts` | Pulni qisqa yozish |
 | `src/plants.ts` | Ekinlar, yashiklar, yer belgilari |
 | `src/garage.ts` | Garaj, asboblar, domkratlar, ayvon |
 | `src/tractorModel.ts` | Traktor modeli (o'zimizniki, kod bilan yasalgan) |

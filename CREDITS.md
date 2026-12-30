@@ -39,3 +39,7 @@ Ikkala modelni ham loyiha egasi qo'lda yasagan.
 - `assets/black-horse.glb`: ot (oyoqlari joyiga qo'yildi, qismlari silliq birlashtirildi)
 
 Qo'y modeli kod bilan yasalgan (`tools/animals.py`).
+
+## Daraxt, o't va tuproq suratlari
+
+Barg, po'stloq, o't va tuproq rasmlari `@dgreenheck/ez-tree` paketidan (Daniel Greenheck, MIT litsenziyasi) olinib, `tools/nature.py` bilan qayta ishlangan. https://github.com/dgreenheck/ez-tree

@@ -1,6 +1,6 @@
 // Hudud: relyef, tog'lar, daryo, yo'llar, qishloq va daraxtlar.
 import * as THREE from 'three';
-import { PENS, POLES_EW, POLES_NS, FIELDS, BARN, MARKET, STORAGE, VALLEY, riverX } from './config';
+import { RULES, STATIONS, PENS, POLES_EW, POLES_NS, FIELDS, BARN, MARKET, STORAGE, VALLEY, riverX } from './config';
 import { cellPos } from './farm';
 import { buildGarages } from './garage';
 import { buildIrrigation } from './irrigation';
@@ -217,15 +217,17 @@ function village(scene: THREE.Scene) {
   for (const [i, z] of [-122, -104, -60, -44].entries()) homes.push([i % 2 ? 'small_farmhouse' : 'small_farmhouse_blue', -265 - WIDER, z, P / 2], [i % 2 ? 'small_farmhouse_blue' : 'small_farmhouse', -235 + WIDER, z - 5, -P / 2]);
   for (const [i, z] of [28, 46, 64, 82, 98].entries()) homes.push([i % 2 ? 'small_farmhouse' : 'small_farmhouse_blue', 275 + WIDER, z, -P / 2]);
   buildHomes(scene, homes.map(([, x, z, r]) => [x, z, r]), (x, z) => mesh(x, z), addWall); for (const [, x, z] of homes) HOMES.push([x, z]);
-  for (const [x, z, r] of [[273 + WIDER, 9, -P / 2], [-264 - WIDER, -20, P / 2]]) { const s = plate("DO'KON", 3.5, 0.84, '#a8261c'); s.position.set(x + Math.sin(r) * 3.24, mesh(x, z) + 3.75, z + Math.cos(r) * 3.24); s.rotation.y = r; scene.add(s); }
-  put('rural_school', -270 - WIDER, -82, P / 2); put('roadside_shop', 273 + WIDER, 9, -P / 2); put('roadside_shop', -264 - WIDER, -20, P / 2); put('rural_water_tower', -276, -112); put('rural_water_tower', 290, 60);
+  for (const [x, z, r] of [[273 + WIDER, 14, -P / 2], [-264 - WIDER, -20, P / 2]]) { const s = plate("DO'KON", 3.5, 0.84, '#a8261c'); s.position.set(x + Math.sin(r) * 3.24, mesh(x, z) + 3.75, z + Math.cos(r) * 3.24); s.rotation.y = r; scene.add(s); }
+  put('rural_school', -270 - WIDER, -82, P / 2); put('roadside_shop', 273 + WIDER, 14, -P / 2); put('roadside_shop', -264 - WIDER, -20, P / 2); put('rural_water_tower', -276, -112); put('rural_water_tower', 290, 60);
   { // Issiqxona plyonkasi yarim shaffof: ichidagi ko'chatlar ko'rinib turadi
     const film = new THREE.MeshPhongMaterial({ color: 0xdfeee9, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, shininess: 70, specular: 0x8a9296 }); film.onBeforeCompile = (s, r) => wire(s as never, r); film.customProgramCacheKey = () => 'plyonka';
     const glass = model('greenhouse').map(q => q.mat.name === 'lona' ? { ...q, mat: film } : q); for (const z of [66, 78]) put('greenhouse', -38, z, P / 2, true, glass); }
    put('windmill_water_pump', 72, -72);
   for (const [x, z, a] of [[118, 300, -2.3], [-168, -272, 0.8], [-300, 120, 1.9], [320, -140, -1.2]]) put('mountain_cabin', x, z, a); put('stone_shelter', -330, -60, 1.2); put('stone_shelter', 60, 340, 2.6);
   // Janubiy baza: yoqilg'i shoxobchasi, siloslar, suv minorasi, issiqxonalar
-  put('farm_fuel_station', 111, 98, P / 2, false); for (const [u, v, w, d] of [[0, -1.5, 3.8, 2.1], [2, 2.4, 0.9, 0.6], [-2.1, 2, 0.5, 0.4], [-4.4, -4.1, 0.2, 0.2], [4.4, -4.1, 0.2, 0.2], [-4.4, 3.4, 0.2, 0.2], [4.4, 3.4, 0.2, 0.2]]) addWall(111 + v, 98 - u, d, w);   // shiypon tagiga kirsa bo'ladi: faqat sisterna, nasos va ustunlar to'siq put('grain_silos_pair', 124, 80); put('water_tank_tower', 134, 96); put('greenhouse', 110, 74); put('weathered_barn', 40, 74, 0);
+  for (const s of STATIONS) { put('farm_fuel_station', s.x, s.z, s.rot, false); const C = Math.cos(s.rot), S = Math.sin(s.rot); for (const [u, v, w, d] of [[0, -1.5, 3.8, 2.1], [2, 2.4, 0.9, 0.6], [-2.1, 2, 0.5, 0.4], [-4.4, -4.1, 0.2, 0.2], [4.4, -4.1, 0.2, 0.2], [-4.4, 3.4, 0.2, 0.2], [4.4, 3.4, 0.2, 0.2]]) addWall(s.x + u * C + v * S, s.z - u * S + v * C, w, d, s.rot);
+    const X = s.rot ? s.x + 7.6 : s.x - 11.6, Z = s.rot ? s.z + 7 : -11.6, t = plate(`Salarka ${RULES.fuel.toLocaleString('ru').replace(/\s/g, ' ')} so'm`, 3.4, 0.78, '#b8351f'), a = s.rot ? 0 : P / 2; for (const k of [0, P]) { const q = k ? t.clone() : t; q.position.set(X + Math.sin(a + k) * 0.07, 3.3, Z + Math.cos(a + k) * 0.07); q.rotation.y = a + k; scene.add(q); } still.add([box(3.6, 0.98, 0.1, 0x7c1f12, 0, 3.3, 0), ...[-1.5, 1.5].map(q => box(0.12, 3.8, 0.12, 0x59646c, q, 1.9, 0))], X, 0, Z, a); for (const q of [-1.5, 1.5]) addPost(X + q * Math.cos(a), Z - q * Math.sin(a), 0.12); }
+   // shiypon tagiga kirsa bo'ladi: faqat sisterna, nasos va ustunlar to'siq put('grain_silos_pair', 124, 80); put('water_tank_tower', 134, 96); put('greenhouse', 110, 74); put('weathered_barn', 40, 74, 0);
   // Sharqiy baza: quyosh stansiyasi; asalarichilik, suv tegirmoni, baliq hovuzi
   put('rural_solar_power_plant', 208, -104); put('apiary_beehives', -38, 124); put('apiary_beehives', 112, -132, 0.4); put('water_wheel_mill', riverX(26) - 17, 26, P); put('weathered_barn', -234, -8 - 14, P / 2);
   for (const [x, z, a] of [[-310, 40, 0.4], [36, 300, 1.2], [330, 40, 2.2]]) { put('pond_with_pier', x, z, a, false); addPost(x, z, 6); }

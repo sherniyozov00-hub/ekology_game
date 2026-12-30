@@ -95,7 +95,7 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   for (const v of VILLAGES) zs.push(flat(ROAD * 2 - 1.2, 3.2, v.x, 0.08, (v.a + v.b) / 2)); put(scene, zs, mz, 3); put(scene, as, ma, 3); put(scene, lines, white, 3);
 
   /* ---------- Tuproq yo'llarning asfaltga tutashuvi ---------- */
-  const gravel = tex(512, 512, c => { tone(c, 512, 512, [189, 162, 116], 26); blot(c, 512, 512, 14, 33); }), mg = gritty(new THREE.MeshLambertMaterial({ map: gravel, ...OFF(3) }), 'dirt', 0.55), ap: THREE.BufferGeometry[] = [];
+  const gravel = tex(512, 512, c => { tone(c, 512, 512, [163, 141, 107], 26); blot(c, 512, 512, 14, 33); }), mg = gritty(new THREE.MeshLambertMaterial({ map: gravel, ...OFF(3) }), 'dirt', 0.55), ap: THREE.BufferGeometry[] = [];
   for (const l of lanes) { const h = l.half, R = 3.4, p = new THREE.Shape(); p.moveTo(-h - R, 0); p.lineTo(h + R, 0); p.absarc(h + R, R, R, -Math.PI / 2, -Math.PI, true); p.lineTo(-h, R); p.absarc(-h - R, R, R, 0, -Math.PI / 2, true); const g = new THREE.ShapeGeometry(p, 10).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 6, u.getY(i) / 6); if (l.dir === 's') g.rotateY(Math.PI); if (l.dir === 'w') g.rotateY(Math.PI / 2); if (l.dir === 'e') g.rotateY(-Math.PI / 2); ap.push(g.translate(l.x, 0.064, l.z)); }
   if (ap.length) put(scene, ap, mg, 1);
 
@@ -176,7 +176,7 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   };
   const G = ROAD + 1.4, ew = (z: number, a: number, b: number, side: number) => guard(Array.from({ length: Math.max(1, Math.round((b - a) / 14)) + 1 }, (_, i, l = Math.max(1, Math.round((b - a) / 14))): [number, number] => [a + (b - a) * i / l, z]), side), ns = (x: number, a: number, b: number, side: number) => guard(Array.from({ length: Math.max(1, Math.round((b - a) / 14)) + 1 }, (_, i, l = Math.max(1, Math.round((b - a) / 14))): [number, number] => [x, a + (b - a) * i / l]), side);
   // Ko'prik oldi va tunnel og'zi
-  for (const r of ROADS) if (r.ew) { const rx = riverX(r.at); for (const k of [-1, 1]) { ew(r.at + k * G, rx - 32, rx - 16.2, -k); ew(r.at + k * G, rx + 16.2, rx + (r.at ? 26 : 20.2), -k); } }
+  for (const r of ROADS) if (r.ew) { const rx = riverX(r.at); for (const k of [-1, 1]) { ew(r.at + k * G, rx - (r.at || k > 0 ? 32 : 18.4), rx - 16.2, -k); ew(r.at + k * G, rx + 16.2, rx + (r.at ? 26 : 20.2), -k); } }
   for (const k of [-1, 1]) for (const [a, b] of [[12 - END, 40 - END], [END - 40, END - 12]]) { ew(k * G, a, b, -k); ns(k * G, a, b, k); }
   // Aylanma yo'lning tashqi tomoni: bekat, qishloq va dala yo'li og'zi ochiq qoladi, burchaklarda egri to'siq
   const open = (x: number, z: number) => BAYS.some(b => { const [u, w] = inBay(b, x, z); return Math.abs(u) < BAY.half + BAY.taper + 3 && w > 0 && w < ROAD + 8; }) || VILLAGES.some(v => Math.abs(x - v.x) < ROAD + 6 && z > v.a - 6 && z < v.b + 6) || lanes.some(l => Math.abs(x - l.x) < l.half + 9 && Math.abs(z - l.z) < l.half + 9) || CROSSES.some(c => Math.abs(x - c.x) < NODE + 9 && Math.abs(z - c.z) < NODE + 9);

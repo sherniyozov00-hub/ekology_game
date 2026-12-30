@@ -49,7 +49,7 @@ const YARD_X = [-89.7, -128.3, -165.3, -203.9], YARD = 30, yard = (col: number, 
 export const FIELDS: FieldDef[] = [
   { x: 14, z: -46.5, w: 40, h: 30 },
   { x: 18, z: 16.5, w: 34, h: 30, wild: true },
-  { x: -47.5, z: 16.5, w: 30, h: 30, wild: true },
+  { x: -42.5, z: 16.5, w: 26, h: 30, wild: true },
   { x: 66, z: -46.5, w: 40, h: 30, wild: true },
   { x: 66, z: 16.5, w: 40, h: 30, wild: true, lone: true },
   // Tomorqa: har bir ekinning o'z yeri
@@ -84,7 +84,7 @@ export const PENS: Record<Beast, Pen> = {
   horse: { name: 'Otxona', x0: -111, z0: -40, x1: -89, z1: -21, barn: { x: -100, z: -44, w: 22, h: 8 }, drop: { x: -118, z: -37 }, count: 4 },
 };
 /** Yoqilg'i shoxobchalari: r — shu masofada to'xtasa, bak to'ldiriladi */
-export const STATIONS: { x: number; z: number; r: number }[] = [{ x: 111, z: 98, r: 11 }];
+export const STATIONS: { x: number; z: number; r: number; rot: number }[] = [{ x: 119, z: -21, r: 12, rot: 0 }, { x: 111, z: 98, r: 11, rot: Math.PI / 2 }];
 export const HAY = { x: -118, z0: -60, z1: -6.5 };   // qo'ralar orasidagi yo'l
 /** Bosh ayvon: sakkiz bo'lma, vositalar shu yerda turadi. Boshqa bazalarda ayvon SHED_W enida va bo'sh */
 export const AYVON = { x: -86.25, z: -72, w: 50, h: 13 }, SHED_W = 37.5, BAY_W = 6.25;
