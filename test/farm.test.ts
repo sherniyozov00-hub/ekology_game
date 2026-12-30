@@ -1,3 +1,4 @@
+import { CLIENTS, deliver, fillOrders, loadFor, orderAt, rate } from '../src/orders';
 import { som } from '../src/som';
 import { burn, buyFuel, fine, fuelPrice, litres, mods, neighbour, per100, petrol, ride, room, spec, tank, tankOf, thirst } from '../src/farm';
 import { bestKit, buyKit, fixCost, wearRate } from '../src/farm';
@@ -26,6 +27,19 @@ describe('tuning foydasi', () => {
   it("motor, bak, balon va quyosh paneli haydashga ta'sir qiladi", () => {
     const fm = newFarm(); fm.coins = 1e9; const T = TRACTORS[0].tank; expect(tankOf(fm)).toBe(T); buyPart(fm, 'tank', 2); expect(tankOf(fm)).toBe(Math.round(T * 1.8)); buyPart(fm, 'motor', 1); buyPart(fm, 'rack', 2); expect(mods(fm).fuel).toBeCloseTo(0.85 * 0.94, 5); expect(mods(fm).power).toBeLessThan(1);
     buyPart(fm, 'motor', 3); expect(mods(fm).power).toBeCloseTo(1.25, 5); buyPart(fm, 'tyre', 1); expect(mods(fm).grip).toBeGreaterThan(1.1); expect(mods(fm).fast).toBeLessThan(1); fm.tractor = 4; expect(mods(fm).power).toBe(1);
+  });
+});
+
+describe('bozor', () => {
+  it("narx 0,8–1,3 oralig'ida, kun sayin o'zgaradi, sotuvga ta'sir qiladi", () => {
+    let same = 0; for (let d = 20000; d < 20100; d++) for (const c of ['sabzi', 'olma', 'beda'] as CropId[]) { const r = rate(c, d); expect(r).toBeGreaterThanOrEqual(0.8); expect(r).toBeLessThanOrEqual(1.3); if (r === rate(c, d + 1)) same++; } expect(same).toBeLessThan(120);
+    const fm = newFarm(); expect(worth(['sabzi'], fm)).toBe(CROPS.sabzi.price); fm.daily.day = 20003; expect(worth(['sabzi'], fm)).toBe(Math.round(CROPS.sabzi.price * rate('sabzi', 20003)));
+  });
+  it("doim uchta har xil buyurtma, topshirilsa bozordan qimmat to'lanadi va yangisi keladi", () => {
+    const fm = newFarm(); fm.daily.day = 20003; fillOrders(fm.orders); expect(fm.orders.list.length).toBe(3); expect(new Set(fm.orders.list.map(o => o.who)).size).toBe(3); const o = fm.orders.list[0], c = CLIENTS[o.who]; fm.cart = Array(3).fill(o.crop); fm.cart.push('beda');
+    expect(orderAt(fm, c.x + 5, c.z)).toBe(0); expect(orderAt(fm, c.x + 50, c.z)).toBe(-1); const was = fm.coins, r = deliver(fm, 0); expect(r.n).toBe(3); expect(r.full).toBe(false); expect(fm.cart).toEqual(['beda']); expect(fm.coins - was).toBeGreaterThan(worth(Array(3).fill(o.crop), fm) * 1.3);
+    fm.store = Array(9).fill(o.crop); fm.cart = []; expect(loadFor(fm, 0, 8)).toBe(o.need - 3); expect(deliver(fm, 0).full).toBe(true); expect(fm.orders.done).toBe(1); expect(fm.orders.list.length).toBe(3); for (let k = 0; k < 200; k++) { fm.orders.list.shift(); fillOrders(fm.orders); expect(new Set(fm.orders.list.map(q => q.crop)).size).toBe(3); }
+    expect(upgrade(JSON.parse(JSON.stringify(pack(fm)))).orders.done).toBe(1); const q = JSON.parse(JSON.stringify(pack(fm))); delete q.orders; expect(upgrade(q).orders.list).toEqual([]);
   });
 });
 

@@ -13,7 +13,7 @@ export class Weather {
   /** Fara va tom chiroqlarining kuchi (tuningdan) */
   beam = 1;
   time = 0.15; rain = 0; gloom = 0; night = 0; dusk = 0; cast: 'clear' | 'rain' = 'clear';
-  private wait = 400; private damp = 0; private pool = 0; private flash = 0; private bolt = 9; private bow = 0; private t = 0;
+  wait = 400; private damp = 0; private pool = 0; private flash = 0; private bolt = 9; private bow = 0; private t = 0;
   private drops: THREE.LineSegments; private arc: THREE.Mesh; private stars: THREE.Points; private uni = { t: { value: 0 }, amt: { value: 0 }, at: { value: new THREE.Vector3() }, light: { value: 1 }, blow: { value: new THREE.Vector2() } };
   constructor(scene: THREE.Scene, private L: Lights, private on: { thunder(): void; dawn(): void }) {
     /* Yomg'ir: kamera atrofidagi qutida tomchi chiziqlari, hammasi videokartada hisoblanadi */
@@ -43,6 +43,8 @@ export class Weather {
   get wet() { return this.damp; }
   /** Sinov va do'kon uchun: ho'llikni darrov o'rnatadi */
   soak(damp: number, pool = damp, rain = 0) { this.damp = damp; this.pool = pool; this.rain = this.gloom = rain; if (rain) { this.cast = 'rain'; this.wait = 60; } }
+  /** Tun o'tkazib yuboriladi: tong otadi */
+  skipNight() { if (this.time > 0.5) this.on.dawn(); this.time = 0.012; }
   /** Vaqtni yurgizadi. Yomg'ir kuchini qaytaradi */
   tick(dt: number): number {
     this.t += dt; const was = this.time; this.time = (this.time + dt / DAY) % 1; if (this.time < was) this.on.dawn();
