@@ -92,9 +92,16 @@ export function group(m: Model, shadow = true): THREE.Group {
   return g;
 }
 
+/** Og'ir bo'lak o'rtasidan ikkiga bo'linaveradi: soya va rasm faqat kerakli tomonini chizadi */
+function split(geos: THREE.BufferGeometry[], at: [number, number][], cap = 36000): THREE.BufferGeometry[][] {
+  const size = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count), sum = geos.reduce((s, g) => s + size(g), 0); if (sum < cap || geos.length < 2) return [geos];
+  const span = [0, 1].map(k => { const v = at.map(q => q[k]); return Math.max(...v) - Math.min(...v); }), k = span[0] > span[1] ? 0 : 1; if (span[k] < 24) return [geos];
+  const order = geos.map((_, i) => i).sort((a, b) => at[a][k] - at[b][k]); let half = 0, n = 0; while (n < order.length - 1 && half < sum / 2) half += size(geos[order[n++]]); const L = order.slice(0, n), R = order.slice(n);
+  return [...split(L.map(i => geos[i]), L.map(i => at[i]), cap), ...split(R.map(i => geos[i]), R.map(i => at[i]), cap)];
+}
 /** Qimirlamaydigan narsalar material va hudud bo'yicha birlashadi: ekranda ko'rinmagan hudud chizilmaydi */
 export class Batch {
-  private buckets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[]; shade: boolean }>(); private seen = new Map<THREE.Material, string>(); private twin = new Map<string, THREE.Material>();
+  private buckets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[]; at: [number, number][]; shade: boolean }>(); private seen = new Map<THREE.Material, string>(); private twin = new Map<string, THREE.Material>();
   /** Bir xil ko'rinadigan materiallar bitta deb hisoblanadi: ular bitta chaqiruvda chiziladi. Rasmsiz materialning rangi nuqtalarga yoziladi */
   private same(m: THREE.Material): string {
     let id = this.seen.get(m); if (id !== undefined) return id; const q = m as THREE.MeshLambertMaterial & { shininess?: number; specular?: THREE.Color }, own = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile');
@@ -113,14 +120,14 @@ export class Batch {
       geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv');
     }
     const k = `${id}|${Object.keys(geo.attributes).sort()}|${!!geo.index}|${Math.floor(x / this.cell)},${Math.floor(z / this.cell)},${shade}`, b = this.buckets.get(k); mat = this.twin.get(id)!;
-    if (b) b.geos.push(geo); else this.buckets.set(k, { mat, geos: [geo], shade });
+    if (b) { b.geos.push(geo); b.at.push([x, z]); } else this.buckets.set(k, { mat, geos: [geo], at: [[x, z]], shade });
   }
   /** Yig'ilgan bo'laklar: soya beradiganlari qaytariladi */
   build(scene: THREE.Object3D): THREE.Mesh[] {
     // Kam uchburchakli material butun karta uchun bitta bo'lak bo'ladi: mayda chaqiruvlar kamayadi
     const whole = new Map<string, [string, number][]>(); for (const [k, b] of this.buckets) { const p = k.split('|'); p.splice(p.length - 1, 1, k.slice(k.lastIndexOf(',') + 1)); const id = p.join('|'), n = b.geos.reduce((s, g) => s + g.attributes.position.count, 0), l = whole.get(id); if (l) l.push([k, n]); else whole.set(id, [[k, n]]); }
-    for (const l of whole.values()) if (l.length > 1 && l.reduce((s, e) => s + e[1], 0) < 9000) { const first = this.buckets.get(l[0][0])!; for (const [k] of l.slice(1)) { first.geos.push(...this.buckets.get(k)!.geos); this.buckets.delete(k); } }
-    const out: THREE.Mesh[] = []; for (const { mat, geos, shade } of this.buckets.values()) { const o = new THREE.Mesh(mergeGeometries(geos), mat); o.castShadow = shade; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); if (shade && !mat.transparent) out.push(o); } this.buckets.clear(); return out;
+    for (const l of whole.values()) if (l.length > 1 && l.reduce((s, e) => s + e[1], 0) < 9000) { const first = this.buckets.get(l[0][0])!; for (const [k] of l.slice(1)) { first.geos.push(...this.buckets.get(k)!.geos); first.at.push(...this.buckets.get(k)!.at); this.buckets.delete(k); } }
+    const out: THREE.Mesh[] = []; for (const { mat, geos, at, shade } of this.buckets.values()) for (const part of split(geos, at)) { const o = new THREE.Mesh(mergeGeometries(part), mat); o.castShadow = shade; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); if (shade && !mat.transparent) out.push(o); } this.buckets.clear(); return out;
   }
 }
 /** Sahnaga qotirilgan hamma mayda buyumlar shu yerga yig'iladi va oxirida bir marta quriladi */

@@ -51,7 +51,7 @@ const YARD: Record<YardCrop, (c: C2, r: () => number) => void> = {
 /** [balandlik, eni, tebranish] */
 const FORM: Record<YardCrop, [number, number, number]> = { kartoshka: [0.82, 0.98, 0.35], sabzi: [0.72, 0.85, 0.6], piyoz: [0.8, 0.74, 0.4], gul: [0.85, 0.9, 0.5], nihol: [1.75, 1.15, 0.5], pomidor: [1.45, 1.05, 0.35], tarvuz: [0.72, 1.45, 0.2], qovun: [0.68, 1.45, 0.2], karam: [0.55, 0.98, 0.15] };
 /** Yer bosqichi uchun: bir kvadrat metrda bitta o'simlik (yarim metrli to'r) */
-export interface Plant { geo: THREE.BufferGeometry; lite: THREE.BufferGeometry; mat: THREE.Material; fruit?: { geo: THREE.BufferGeometry; mat: THREE.Material }; single: boolean }
+export interface Plant { geo: THREE.BufferGeometry; lite: THREE.BufferGeometry; mat: THREE.Material; fruit?: { geo: THREE.BufferGeometry; lite?: THREE.BufferGeometry; mat: THREE.Material }; single: boolean }
 /** Barg yashili tabiiyroq bo'ladi: neon yashil zaytun tusga suriladi, meva va gul rangiga tegilmaydi */
 function earthen(cv: HTMLCanvasElement) {
   const c = cv.getContext('2d', { willReadFrequently: true })!, im = c.getImageData(0, 0, cv.width, cv.height), d = im.data;
@@ -60,18 +60,19 @@ function earthen(cv: HTMLCanvasElement) {
 const shiny = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x555555, shininess: 45 });
 /** Rangli meva: paint(x,y,z) normallashgan nuqtaga rang beradi */
 /** Tarvuz: aniq qirrali, egri-bugri yo'l-yo'l po'stloq (o'qi x bo'ylab) */
-function melon(L: number, R: number, x: number, y: number, z: number) {
-  const N = 18, M = 7, pos: number[] = [], nor: number[] = [], col: number[] = [], A = new THREE.Color(0x174a24), B = new THREE.Color(0x86bf5a), C = new THREE.Color(0xc9cf8a);
+function melon(L: number, R: number, x: number, y: number, z: number, lite = false) {
+  const N = lite ? 9 : 18, M = lite ? 4 : 7, pos: number[] = [], nor: number[] = [], col: number[] = [], A = new THREE.Color(0x174a24), B = new THREE.Color(0x86bf5a), C = new THREE.Color(0xc9cf8a);
   const at = (i: number, k: number) => { const t = k / M * Math.PI, a = (i + (k % 2 ? 0.22 : -0.22)) / N * Math.PI * 2 + (i % 2 ? 0.05 : -0.05); return [Math.cos(t), Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a)]; };
   for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const a = at(i, k), b = at(i + 1, k), c = at(i + 1, k + 1), d = at(i, k + 1), q = i % 2 ? A : k === 3 && i % 6 === 2 ? C : B; for (const v of k === 0 ? [a, c, d] : k === M - 1 ? [a, b, d] : [a, b, c, a, c, d]) { pos.push(x + v[0] * L, y + v[1] * R, z + v[2] * R); nor.push(v[0], v[1], v[2]); col.push(q.r, q.g, q.b); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return g;
 }
 function ball(rx: number, ry: number, rz: number, x: number, y: number, z: number, paint: (n: THREE.Vector3, c: THREE.Color) => void, seg = 14) { const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3), n = new THREE.Vector3(), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { n.fromBufferAttribute(p, i); paint(n, c); col.set([c.r, c.g, c.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g.scale(rx, ry, rz).translate(x, y, z); }
-const FRUIT: Partial<Record<YardCrop, () => THREE.BufferGeometry>> = {
-  pomidor: () => { const r = rng(4), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 0.36 + i * 0.13; out.push(ball(0.1, 0.09, 0.1, Math.cos(a) * (0.26 + r() * 0.12), y, Math.sin(a) * (0.26 + r() * 0.12), (n, c) => c.set(n.y > 0.86 ? 0x3f7f2f : 0xe23524), 5)); } return mergeGeometries(out); },
-  tarvuz: () => mergeGeometries([[0.4, 0.22, 0.26], [-0.38, -0.25, 0.21]].map(([x, z, R]) => melon(R * 1.22, R, x, R * 0.86, z))),
-  qovun: () => mergeGeometries([[0.42, 0.2, 0.26], [-0.4, -0.22, 0.22]].map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, 10))),
-  karam: () => ball(0.27, 0.24, 0.27, 0, 0.27, 0, (n, c) => c.set(Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5 + n.y * 2)) < 0.16 ? 0xe6f2c0 : 0x9ccc68), 9),
+/** lite — uzoqdan ko'rinadigan yengil nusxasi */
+const FRUIT: Partial<Record<YardCrop, (lite?: boolean) => THREE.BufferGeometry>> = {
+  pomidor: lite => { const r = rng(4), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 0.36 + i * 0.13; out.push(ball(0.1, 0.09, 0.1, Math.cos(a) * (0.26 + r() * 0.12), y, Math.sin(a) * (0.26 + r() * 0.12), (n, c) => c.set(n.y > 0.86 ? 0x3f7f2f : 0xe23524), lite ? 3 : 5)); } return mergeGeometries(out); },
+  tarvuz: lite => mergeGeometries([[0.4, 0.22, 0.26], [-0.38, -0.25, 0.21]].map(([x, z, R]) => melon(R * 1.22, R, x, R * 0.86, z, lite))),
+  qovun: lite => mergeGeometries([[0.42, 0.2, 0.26], [-0.4, -0.22, 0.22]].map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, lite ? 6 : 10))),
+  karam: lite => ball(0.27, 0.24, 0.27, 0, 0.27, 0, (n, c) => c.set(Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5 + n.y * 2)) < 0.16 ? 0xe6f2c0 : 0x9ccc68), lite ? 6 : 9),
 };
 export type Kit = Record<Exclude<CropId, 'olma' | Produce>, Plant>;
 export function plants(): Kit {
@@ -94,7 +95,7 @@ export function plants(): Kit {
   (Object.keys(YARD) as YardCrop[]).forEach((k, n) => {
     const cv = canvas(256, 256), [h, w, sway] = FORM[k], low = k === 'tarvuz' || k === 'qovun' || k === 'karam'; YARD[k](cv.getContext('2d')!, rng(n + 11)); const quads: THREE.BufferGeometry[] = [];
     for (const a of [0.2, 1.25, 2.3]) quads.push(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0).rotateX(low ? 0.25 : 0.06).rotateY(a)); for (const a of [0.7, 2.8, 4.9]) quads.push(new THREE.PlaneGeometry(w * 0.95, h * 0.95).translate(0, h * 0.475, 0).rotateX(low ? 1 : 0.62).rotateY(a).translate(0, 0.02, 0));
-    const f = FRUIT[k], made = finish(quads, cv, sway, false), lite = made.geo.clone(); lite.setIndex(Array.from({ length: 12 }, (_, e) => made.geo.index!.getX(e))); out[k] = { ...made, lite, single: true, fruit: f ? { geo: f(), mat: shiny } : undefined };
+    const f = FRUIT[k], made = finish(quads, cv, sway, false), lite = made.geo.clone(); lite.setIndex(Array.from({ length: 12 }, (_, e) => made.geo.index!.getX(e))); out[k] = { ...made, lite, single: true, fruit: f ? { geo: f(), lite: f(true), mat: shiny } : undefined };
   });
   return out;
 }
