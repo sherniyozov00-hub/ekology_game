@@ -3,7 +3,7 @@ import '@fontsource/rubik/latin-700.css';
 import './fast';
 import './style.css';
 import * as THREE from 'three';
-import { COMBINE, STATIONS, isYard, KITS, KIT_AT, SEEDS, type CropId, type FieldCrop, START, HALL, PENS, CROPS, FIELDS, GARAGE, MARKET, PAINTS, RULES, STORAGE, TOOLS, TRACTORS, VALLEY, riverX, type Beast, type ToolId, BARN, atStore } from './config';
+import { laneEast, COMBINE, STATIONS, isYard, KITS, KIT_AT, SEEDS, type CropId, type FieldCrop, START, HALL, PENS, CROPS, FIELDS, GARAGE, MARKET, PAINTS, RULES, STORAGE, TOOLS, TRACTORS, VALLEY, riverX, type Beast, type ToolId, BARN, atStore } from './config';
 import { GIFTS, GOALS, WEEK, have, roll, takeGift, takeGoal, takeWeek, today, waiting, weekHave } from './daily';
 import { hasPhone, isOn, plan as planNotes, setWish, wish } from './remind';
 import { Gate } from './gate';
@@ -21,7 +21,7 @@ import { Station, tone, wetTone } from './sensors';
 import { Life } from './life';
 import { flowWater } from './water';
 import { pools, wetable } from './streets';
-import { BASES, CANALS, CROSSES, FLUMES, PADS, POND, ROADS, TRACKS, VILLAGES, nearWater, onBridge } from './map';
+import { ROAD, BASES, CANALS, CROSSES, FLUMES, PADS, POND, ROADS, TRACKS, VILLAGES, nearWater, onBridge } from './map';
 import { Herd } from './farmyard';
 import { Sound } from './sound';
 import { cropPic, plants, stagePic } from './plants';
@@ -33,7 +33,7 @@ import pics from './pics.json';
 import { kitModel, kitTable } from './kits';
 import { fused, group, loadModels, model, still } from './models';
 import { partBales, stepBale, type Env } from './physics';
-import { addWall, moveWall, buildWorld, indoors, addPost, allowedAt, groundY, hitAt, inField, onDirt, onRoad, onWalk, rideY, footprints, soft, surfaceAt, tilth, appleTree, type Wall } from './world';
+import { crossed, addWall, moveWall, buildWorld, indoors, addPost, allowedAt, groundY, hitAt, inField, onDirt, onRoad, onWalk, rideY, footprints, soft, surfaceAt, tilth, appleTree, type Wall } from './world';
 import { Forest, Grass, TRUNK, blow, type Species, type Spot } from './trees';
 import { PIPE, WHEELS, gloss, paint } from './tractorModel';
 import { beam } from './tuning';
@@ -189,7 +189,7 @@ async function start() {
   const furrow = new Furrow(scene, groundY, (x, z) => surfaceAt(x, z) === 'grass' && !hitAt(x, z, 0.1)), wildest = (x: number, z: number) => wild(x, z) && !furrow.has(x, z), SOD: Partial<Record<ToolId, 'plow' | 'till' | 'flat' | 'mown'>> = { plow: 'plow', harrow: 'till', leveler: 'flat', mower: 'mown' };
   const turfs = [new Grass(scene, groundY, wildest), new Grass(scene, groundY, (x, z) => wildest(x, z) && patch(x, z, 0), ['#d8301f', '#e2452b', '#c9281c']), new Grass(scene, groundY, (x, z) => wildest(x, z) && patch(x, z, 2.4), ['#f4f1e6', '#f2c62e', '#8f6bd1', '#f4f1e6'])], grass = { update: (x: number, z: number) => { for (const g of turfs) g.update(x, z); }, thin: () => { for (const g of turfs) g.thin(); } };
   const dust = new Dust(scene), car = tractor.phys;
-  const env: Env = { height: rideY, surface: surfaceAt, hit: hitAt, allowed: allowedAt };
+  const env: Env = { height: rideY, surface: surfaceAt, hit: hitAt, allowed: allowedAt, crossed };
 
   /* Axlat va nihollar */
   const trash = litterModel()[0], piles = new THREE.InstancedMesh(trash.geo, trash.mat, RULES.litterMax + 4); piles.castShadow = true; piles.frustumCulled = false; scene.add(piles);
@@ -215,7 +215,7 @@ async function start() {
   const aside = (x: number, z: number): [number, number] | null => { const h = Math.abs(z) < Math.abs(x); for (let k = 0; k < 9; k++) { const X = h ? x : x + Math.sign(x) * k * 0.8, Z = h ? z + Math.sign(z) * k * 0.8 : z; if (!onRoad(X, Z, 1.8) && !onWalk(X, Z, 0.9) && !onDirt(X, Z, 0.9) && !inField(X, Z, 0.8) && !hitAt(X, Z, 1.2)) return [X, Z]; } return null; };
   fm.litter = fm.litter.flatMap(l => { const q = aside(l.x, l.z); return q ? [{ ...l, x: q[0], z: q[1] }] : []; });
   function addLitter(x: number, z: number) { const q = aside(x, z); if (!q) return; [x, z] = q; if (fm.litter.length < RULES.litterMax && !fm.litter.some(l => Math.hypot(l.x - x, l.z - z) < 4)) { fm.litter.push({ x, z, rot: x * 3 }); showLitter(); } }
-  if (!fm.litter.length && !fm.cleaned) for (let i = 0; i < RULES.litterStart; i++) { const s = i % 2 ? 7 : -7, d = -100 + i * 25; if (Math.abs(d) < 14) continue; if (i % 3) addLitter(d, s); else addLitter(s, d); }
+  if (!fm.litter.length && !fm.cleaned) for (let i = 0; i < RULES.litterStart; i++) { const s = (ROAD + 3) * (i % 2 ? 1 : -1), d = -100 + i * 25; if (Math.abs(d) < 14) continue; if (i % 3) addLitter(d, s); else addLitter(s, d); }
   for (const t of fm.trees) addPost(t.x, t.z, TRUNK[KIND[t.kind]] * 0.7);
 
   /* Nishon ko'rsatkichi */
@@ -351,6 +351,11 @@ async function start() {
   function pop(x: number, y: number, z: number, html: string) {
     proj.set(x, groundY(x, z) + y, z).project(camera); if (proj.z > 1) return;
     const e = document.createElement('div'); e.className = 'pop'; e.innerHTML = html; e.style.left = `${(proj.x + 1) / 2 * app.clientWidth - 20}px`; e.style.top = `${(1 - proj.y) / 2 * app.clientHeight}px`; app.append(e); setTimeout(() => e.remove(), 1100);
+  }
+  /* Jarima: yo'l to'sig'i, belgi yoki avtobusga urilganda yoziladi. Ketma-ket urilishda har safar emas, bir necha soniyada bir marta */
+  let finedAt = -99; const FAULTS = { rail: "To'siqqa urildingiz", sign: "Yo'l belgisini yiqitdingiz", bus: 'Avtobusga urildingiz' };
+  function penalty(why: keyof typeof FAULTS) {
+    if (clock - finedAt < RULES.fineEvery) return; finedAt = clock; const n = fine(fm), e = document.createElement('div'); fm.wear = Math.min(1, fm.wear + RULES.fineWear); e.id = 'fine'; e.setAttribute('role', 'alert'); e.innerHTML = `${ICON.warn}<span>${FAULTS[why]}</span><b>${n ? `Jarima −${soms(n)}` : 'Ogohlantirish'}</b>`; document.querySelector('#fine')?.remove(); app.append(e); setTimeout(() => e.remove(), 3200); setTimeout(() => beep(262, 196), 220); hud(); save();
   }
   let need: '' | 'up' | 'down' = '', act: (() => void) | null = null, task: Task | null = null;
   /** Ekranda faqat hozir kerak narsa turadi: green — oxirgi ko'rsatilgan tabiat holati, said — maslahat qachon o'zgargani */
@@ -568,7 +573,7 @@ async function start() {
     c.fillStyle = '#c9ab7a'; for (const [a, b, x, z] of PADS) c.fillRect(a, b, x - a, z - b); for (const t of TRACKS) line(t.pts, 6, '#c9ab7a');
     line(Array.from({ length: 90 }, (_, i): [number, number] => { const z = -HALF + i * 10; return [riverX(z), z]; }), 21, '#46a5d0');
     for (const l of CANALS) { line(l, 9, '#b9a273'); line(l, 5, '#3f9fc9'); } c.fillStyle = '#3f9fc9'; c.fillRect(POND.x - POND.w, POND.z - POND.d, POND.w * 2, POND.d * 2); for (const l of FLUMES) line(l, 2.2, '#5fc0e6');
-    for (const r of ROADS) line(r.ew ? [[r.a, r.at], [r.b, r.at]] : [[r.at, r.a], [r.at, r.b]], 9, '#565b61'); for (const q of CROSSES) { c.fillStyle = '#565b61'; c.fillRect(q.x - 6, q.z - 6, 12, 12); }
+    for (const r of ROADS) line(r.ew ? [[r.a, r.at], [r.b, r.at]] : [[r.at, r.a], [r.at, r.b]], ROAD * 2 + 1, '#565b61'); for (const q of CROSSES) { c.fillStyle = '#565b61'; c.fillRect(q.x - ROAD - 2, q.z - ROAD - 2, ROAD * 2 + 4, ROAD * 2 + 4); }
     c.fillStyle = '#3f7f39'; for (const t of world.spots) if (t.t !== 'buta') { c.beginPath(); c.arc(t.x, t.z, t.t === 'chinor' ? 3.6 : 2.3, 0, 7); c.fill(); }
     c.fillStyle = '#a8502f'; for (const w of footprints()) { c.save(); c.translate(w.x, w.z); c.rotate(-w.rot); c.fillRect(-w.w, -w.d, w.w * 2, w.d * 2); c.restore(); }
     c.beginPath(); c.rect(-HALF, -HALF, HALF * 2, HALF * 2); c.moveTo(VALLEY, 0); c.arc(0, 0, VALLEY, 0, Math.PI * 2, true); c.fillStyle = '#8f867a'; c.fill('evenodd'); return cv;
@@ -597,7 +602,7 @@ async function start() {
     at2.drawImage(base, 0, 0, 1024, 1024); plots(at2, AP, AS); at2.textAlign = 'center'; at2.lineJoin = 'round';
     const tag = (x: number, z: number, t: string, size = 19, ink = '#fff') => { at2.font = `700 ${size}px Rubik, sans-serif`; const [a, b] = AP(x, z); at2.lineWidth = 5; at2.strokeStyle = '#2b1c0fcc'; at2.strokeText(t, a, b); at2.fillStyle = ink; at2.fillText(t, a, b); };
     FIELDS.forEach((d, k) => { const X = d.x + d.w / 2, Z = d.z + d.h / 2 + 3; if (!fm.fields[k].own) return tag(X, Z, "Bo'sh", 21); const o = info(fm, k), n = d.crop ? 19 : 25; if (isYard(k)) { if (o.state !== 'grow' && o.state !== 'ripe') return; const [a, b] = AP(X, Z - 3); at2.fillStyle = o.state === 'ripe' ? '#ffd34a' : o.left < 0 ? '#4db8ff' : '#5fd14a'; at2.strokeStyle = '#1b1208'; at2.lineWidth = 3; at2.beginPath(); at2.arc(a, b, 7, 0, 7); at2.fill(); at2.stroke(); return; } if (o.state === 'ripe' || o.state === 'cut') tag(X, Z, 'Pishdi', n, '#ffd34a'); else if (o.state === 'grow') tag(X, Z, o.left < 0 ? 'Suv' : o.left >= 3600 ? hours(o.left).slice(0, 4) : `${Math.ceil(o.left / 60)} daq`, n, o.left < 0 ? '#8fd3ff' : '#fff'); }); for (const [x, z, c] of PLACES) { const [a, b] = AP(x, z); at2.fillStyle = c; at2.strokeStyle = '#fff'; at2.lineWidth = 3; at2.beginPath(); at2.arc(a, b, 9, 0, 7); at2.fill(); at2.stroke(); }
-    const T = 27; tag(GARAGE.x + 6, GARAGE.z - 17, 'Garaj', T); tag(BARN.x - 6, BARN.z + 30, 'Somonxona', T); tag(MARKET.x + 22, MARKET.z + 22, 'Bozor', T); tag(BASES[0].x, BASES[0].z - 17, 'Baza 2', T); tag(BASES[1].x - 10, BASES[1].z - 17, 'Baza 3', T); tag(-94, 72, 'Tomorqa', T); tag(-156, -16, "Qo'yxona", T); tag(POND.x + 6, POND.z - 22, 'Hovuz', T); tag(riverX(-150) + 26, -168, "To'g'on", T); for (const v of [VILLAGES[2], VILLAGES[3]]) tag(v.x + Math.sign(v.x) * 62, (v.a + v.b) / 2, v.name, T);
+    const T = 27; tag(GARAGE.x + 6, GARAGE.z - 17, 'Garaj', T); tag(BARN.x - 6, BARN.z + 30, 'Somonxona', T); tag(MARKET.x + 22, MARKET.z + 22, 'Bozor', T); tag(BASES[0].x, BASES[0].z - 17, 'Baza 2', T); tag(BASES[1].x - 10, BASES[1].z - 17, 'Baza 3', T); tag(-131, 72, 'Tomorqa', T); tag(-156, -16, "Qo'yxona", T); tag(POND.x + 6, POND.z - 22, 'Hovuz', T); tag(riverX(-150) + 26, -168, "To'g'on", T); for (const v of [VILLAGES[2], VILLAGES[3]]) tag(v.x + Math.sign(v.x) * 62, (v.a + v.b) / 2, v.name, T);
     const goal = way ?? task; if (goal) { at2.strokeStyle = way ? '#ff6bd6' : '#ffc42e'; at2.lineWidth = 6; at2.beginPath(); at2.arc(...AP(goal.x, goal.z), 15 + Math.sin(clock * 6) * 4, 0, 7); at2.stroke(); } arrow(at2, ...AP(fm.x, fm.z), 1.15);
   }
   $('#map').addEventListener('pointerdown', e => { e.preventDefault(); wake(); $('#atlas').hidden = false; atlas(); });
@@ -635,7 +640,7 @@ async function start() {
   const posts: (Station | undefined)[] = [];
   function station(k: number): Station {
     if (posts[k]) return posts[k]!; const d = FIELDS[k], spots: [number, number, number][] = [], ends: [number, number, number][] = [], yard = !!d.crop, S = d.z + d.h, busy = (x: number, z: number) => onRoad(x, z, 1.2) || onWalk(x, z, 0.5) || onDirt(x, z, 0.3) || nearWater(x, z, 0.6) || !!hitAt(x, z, 0.7) || world.spots.some(t => Math.hypot(t.x - x, t.z - z) < 2.6) || Math.abs(groundY(x, z)) > 0.6 || fieldAt(x, z, 0.4) >= 0;
-    if (yard) spots.push(d.x < -100 ? [d.x + 3, S + 0.55, 0] : [d.x + d.w - 3, S + 0.55, 0]);
+    if (yard) spots.push(laneEast(d) ? [d.x + 3, S + 0.55, 0] : [d.x + d.w - 3, S + 0.55, 0]);
     else for (const o of [2.6, 3.4]) for (const u of [0.24, 0.76, 0.12, 0.88, 0.4, 0.6]) { const x = d.x + d.w * u, z = d.z + d.h * u, near = d.z < 0 ? [[x, S + o, 0], [x, d.z - o, Math.PI]] : [[x, d.z - o, Math.PI], [x, S + o, 0]]; spots.push(...near as [number, number, number][]); ends.push([d.x + d.w + o, z, Math.PI / 2], [d.x - o, z, -Math.PI / 2]); } spots.push(...ends);   // traktor sharq-g'arb yo'nalishida qatnaydi: dala boshlari bo'sh qoladi
     const wide = yard ? 0 : 1.9, fit = ([x, z, a]: [number, number, number]) => [-wide, 0, wide, yard ? 0 : 3.6].every(q => !busy(x + Math.cos(a) * q, z - Math.sin(a) * q)), [x, z, a] = spots.find(fit) ?? spots.find(([x, z]) => !busy(x, z)) ?? spots[0];
     if (!yard) for (const q of [0, wide, -wide, 3.6]) addPost(x + Math.cos(a) * q, z - Math.sin(a) * q, 0.24); return posts[k] = new Station(scene, k, x, groundY(x, z), z, a);
@@ -666,11 +671,11 @@ async function start() {
     car.slick = weather.wet * 0.2;
     car.step(fm, env, tractor.rig(fm, deep && fm.tool !== 'cart' && fm.tool !== 'mower' ? heavy(fm, ...tractor.toolPos(fm)) : 1), gas, turn, dt, deep && (inSoil || turf));
     pinned = gas && Math.abs(car.v) < 0.45 && Math.sign(pinned || gas) === gas ? pinned + gas * dt : 0;
-    if (car.bang > 0.8 && clock - hitAtTime > 0.25) { hitAtTime = clock; thud(car.bang); fm.wear = Math.min(1, fm.wear + car.bang * RULES.wearPerHit * wearRate(fm)); shake = Math.min(0.4, car.bang * 0.05); }
+    if (car.bang > 0.8 && clock - hitAtTime > 0.25) { hitAtTime = clock; thud(car.bang); fm.wear = Math.min(1, fm.wear + car.bang * RULES.wearPerHit * wearRate(fm)); shake = Math.min(0.4, car.bang * 0.05); } if (car.struck > 1.2 && car.what) penalty(car.what);
     { const [tx, tz] = tractor.toolPos(fm), S = Math.sin(fm.a), C = Math.cos(fm.a), me = [{ x: fm.x, z: fm.z, r: 1.6 }, { x: fm.x + S * 3, z: fm.z + C * 3, r: 1.3 }, { x: tx, z: tz, r: 1.8 }]; buses.forEach((b, i) => { if (b.step(dt, [...me, { x: buses[1 - i].at.x, z: buses[1 - i].at.z, r: 5.5 }], camera.position)) snd.play('door', { gain: 0.35, rate: 1.5 }); }); }
     if (bayWait > 0 && (bayWait -= dt) <= 0) showParked();
     working = Math.max(0, working - dt); rain.night = weather.night; rain.step(dt); for (const v of views) v.stream(dt);
-    { const S = Math.sin(fm.a), C = Math.cos(fm.a), [tx, tz] = tractor.toolPos(fm); if (soft.step(dt, [{ x: fm.x + S * 1.2, z: fm.z + C * 1.2, r: 1.2 }, { x: fm.x + S * 3.2, z: fm.z + C * 3.2, r: 1 }, { x: fm.x, z: fm.z, r: 1.4 }, { x: tx, z: tz, r: 1.5 }], car.v)) { thud(2.2); shake = Math.max(shake, 0.1); } }
+    { const S = Math.sin(fm.a), C = Math.cos(fm.a), [tx, tz] = tractor.toolPos(fm); if (soft.step(dt, [{ x: fm.x + S * 1.2, z: fm.z + C * 1.2, r: 1.2 }, { x: fm.x + S * 3.2, z: fm.z + C * 3.2, r: 1 }, { x: fm.x, z: fm.z, r: 1.4 }, { x: tx, z: tz, r: 1.5 }], car.v)) { thud(2.2); shake = Math.max(shake, 0.1); car.v *= 0.45; penalty('sign'); } }
     /* Vosita faqat richag bilan tushirilganda ishlaydi va aynan yurgan yo'lida iz qoldiradi */
     const [tx, tz] = tractor.toolPos(fm), at = { x: tx, z: tz, a: car.trail }, wheel = { x: fm.x, z: fm.z, a: fm.a }, tk = fieldAt(tx, tz, 1); deep = sunk && fm.tool !== 'cart' && tractor.lift < 0.3;
     if (tk >= 0 && deep && car.v > 0.25 && claimLand(fm, tk)) { views[tk].ground(fm); views[tk].flush(0, true); pop(tx, 3, tz, `${ICON.leaf} Yangi yer`); beep(440, 554, 659, 880); }   // bo'sh yer: hayday boshlasangiz, o'zingizniki

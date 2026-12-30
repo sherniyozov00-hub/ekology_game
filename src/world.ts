@@ -8,10 +8,10 @@ import { ANI, gritty, wire } from './look';
 import { buildBarn, buildHomes, buildMarket, plate } from './village';
 import { metres, waterMaterial } from './water';
 import { craggy } from './relief';
-import { BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
+import { ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
 import { box, cut, gather, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
-import { buildStreets, type Soft } from './streets';
+import { SIDE, buildStreets, type Soft } from './streets';
 import { buildFarmyard } from './farmyard';
 import { seeThrough, TRUNK, type Species, type Spot } from './trees';
 
@@ -31,9 +31,9 @@ function land(x: number, z: number): number {
   const ridge = (s: number, o: number) => 1 - Math.abs(noise(x / s + o, z / s - o) * 2 - 1);
   let m = smooth(VALLEY - 4, VALLEY + 130, r) * smooth(8, 75, river);
   const road = roadGap(x, z);
-  if (Math.hypot(x, z) < VALLEY + 14) m *= smooth(9, 26, road);
+  if (Math.hypot(x, z) < VALLEY + 14) m *= smooth(9 + WIDER, 26 + WIDER, road);
   const peaks = ridge(120, 7) ** 2 * 105 + ridge(48, 31) * 34 + noise(x / 17, z / 17) * 9;
-  let bumps = (noise(x / 26, z / 26) - 0.5) * 2 + (noise(x / 70 + 3, z / 70) - 0.5) * 3.2; bumps *= smooth(125, 210, Math.hypot(x, z)) * smooth(8, 24, road); if (bumps) for (const [a, b, c, d] of FLATS) bumps *= smooth(0, 14, Math.max(a - x, x - c, b - z, z - d));
+  let bumps = (noise(x / 26, z / 26) - 0.5) * 2 + (noise(x / 70 + 3, z / 70) - 0.5) * 3.2; bumps *= smooth(125, 210, Math.hypot(x, z)) * smooth(8 + WIDER, 24 + WIDER, road); if (bumps) for (const [a, b, c, d] of FLATS) bumps *= smooth(0, 14, Math.max(a - x, x - c, b - z, z - d));
   // Yog'och ko'prik uchlarida qirg'oq ko'tarilgan: dala yo'li ko'prikka tekis chiqadi
   const near = 1 - smooth(5, 13, Math.abs(z - BRIDGE.z)); return m * (14 + peaks) + bumps - 4.2 * (1 - smooth(5, 13 - near * 4.5, river));
 }
@@ -64,7 +64,8 @@ export function rideY(x: number, z: number): number {
 
 /* ---------- To'siqlar: tana — aylana, bino — burilgan to'rtburchak ---------- */
 export interface Post { x: number; z: number; r: number }
-export interface Wall { x: number; z: number; w: number; d: number; c: number; s: number; R: number; low: boolean }
+/** guard — yo'l to'sig'i yoki avtobus: urilsa jarima yoziladi */
+export interface Wall { x: number; z: number; w: number; d: number; c: number; s: number; R: number; low: boolean; guard?: 'rail' | 'bus' }
 const cells = new Map<string, Post[]>(), walls: Wall[] = [], posts: Post[] = [], CS = 10;
 export function addPost(x: number, z: number, r: number) { const p = { x, z, r }, k = `${Math.floor(x / CS)},${Math.floor(z / CS)}`, l = cells.get(k); posts.push(p); if (l) l.push(p); else cells.set(k, [p]); }
 /** w, d — yarim o'lchamlar */
@@ -84,9 +85,17 @@ export function hitAt(x: number, z: number, r: number, high = false): Hit | null
     const lx = ox * w.c - oz * w.s, lz = ox * w.s + oz * w.c, cx = Math.max(-w.w, Math.min(w.w, lx)), cz = Math.max(-w.d, Math.min(w.d, lz)); let nx = lx - cx, nz = lz - cz, d = Math.hypot(nx, nz), depth = r - d;
     if (d < 1e-6) { const px = w.w - Math.abs(lx), pz = w.d - Math.abs(lz); if (px < pz) { nx = Math.sign(lx) || 1; nz = 0; depth = r + px; } else { nx = 0; nz = Math.sign(lz) || 1; depth = r + pz; } d = 1; }
     if (depth <= 0 || (best && depth <= best.depth)) continue;
-    best = { nx: (nx * w.c + nz * w.s) / d, nz: (-nx * w.s + nz * w.c) / d, depth };
+    best = { nx: (nx * w.c + nz * w.s) / d, nz: (-nx * w.s + nz * w.c) / d, depth, guard: w.guard };
   }
   return best;
+}
+/** (ax, az) dan (bx, bz) ga siljiganda yupqa to'siqni kesib o'tdimi: tez kelgan yoki tiqilib qolgan traktor ham panjara ustidan o'tib ketmaydi */
+export function crossed(ax: number, az: number, bx: number, bz: number): boolean {
+  for (const w of walls) {
+    if (w.w > 0.5 && w.d > 0.5) continue; const ox = bx - w.x, oz = bz - w.z; if (Math.abs(ox) > w.R + 0.5 || Math.abs(oz) > w.R + 0.5) continue; const px = ax - w.x, pz = az - w.z;
+    const u0 = px * w.c - pz * w.s, v0 = px * w.s + pz * w.c, u1 = ox * w.c - oz * w.s, v1 = ox * w.s + oz * w.c; if (w.d < w.w ? v0 * v1 < 0 && Math.abs(u1) < w.w : u0 * u1 < 0 && Math.abs(v1) < w.d) return true;
+  }
+  return false;
 }
 /** Binolar izi: karta chizish uchun */
 export const footprints = () => walls.filter(w => w.w > 1.3 && w.d > 1.3 && !w.low && !nearWater(w.x, w.z, 0.5)).map(w => ({ x: w.x, z: w.z, w: w.w, d: w.d, rot: Math.atan2(w.s, w.c) }));
@@ -156,7 +165,7 @@ let earth: THREE.Material;
 export let soft: Soft;
 function roads(scene: THREE.Scene) {
   const opt = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-  soft = buildStreets(scene, (x, z, w, d) => addWall(x, z, w, d), addPost, mesh);
+  soft = buildStreets(scene, (x, z, w, d, rot = 0, guard) => { addWall(x, z, w, d, rot).guard = guard; }, addPost, mesh);
   // Tuproq yo'l va maydonchalar
   const soilTone = (c: CanvasRenderingContext2D, w: number, h: number) => { c.fillStyle = '#bfa377'; c.fillRect(0, 0, w, h); const q = rng(9); for (let i = 0; i < 60; i++) { const x = q() * w, y = q() * h, R = w * (0.04 + q() * 0.14), g = c.createRadialGradient(x, y, 0, x, y, R), k = q() < 0.5 ? '120,96,62' : '226,206,168'; g.addColorStop(0, `rgba(${k},.2)`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; for (const a of [0, -w, w]) for (const b of [0, -h, h]) { c.save(); c.translate(a, b); c.fillRect(x - R, y - R, R * 2, R * 2); c.restore(); } } for (let i = 0; i < 9000; i++) { const v = q(), s = w / 1024; c.fillStyle = v < 0.42 ? '#ab8f6199' : v < 0.85 ? '#cfb78c99' : '#947b52aa'; c.fillRect(q() * w, q() * h, (1 + q() * 4) * s, (1 + q() * 4) * s); } };
   const dirt = canvasTex(1024, 1024, c => soilTone(c, 1024, 1024)), dm = gritty(new THREE.MeshLambertMaterial({ map: dirt, ...opt }), 'dirt', 0.5);
@@ -200,16 +209,15 @@ function village(scene: THREE.Scene) {
   put('barn', -86, -95, P / 2); yard = buildFarmyard(scene, addWall, addPost, earth); garage = buildGarages(scene, (x, z, w, d) => addWall(x, z, w, d)); put('rural_water_tower', -14, -56); put('chicken_coop', -66, -12, P / 2); put('nelore_cattle_herd', -84, -28);
   // Qishloq
   const homes: [string, number, number, number][] = [
-    ['small_farmhouse', 15, -62, -P / 2], ['small_farmhouse_blue', 15, -82, -P / 2], ['small_farmhouse', -15, -92, P / 2], ['small_farmhouse_blue', 15, -102, -P / 2], ['small_farmhouse', -15, -114, P / 2],
-    ['small_farmhouse_blue', -15, 58, P / 2], ['small_farmhouse', 15, 62, -P / 2], ['small_farmhouse_blue', 15, 82, -P / 2], ['small_farmhouse', -15, 78, P / 2], ['small_farmhouse', -15, 98, P / 2],
-    ['small_farmhouse_blue', -80, 14, 0], ['small_farmhouse', -110, 14, 0], ['small_farmhouse', -98, -14, P],
+    ['small_farmhouse', 15 + WIDER, -62, -P / 2], ['small_farmhouse_blue', 15 + WIDER, -82, -P / 2], ['small_farmhouse', -15 - WIDER, -92, P / 2], ['small_farmhouse_blue', 15 + WIDER, -102, -P / 2], ['small_farmhouse', -15 - WIDER, -114, P / 2],
+    ['small_farmhouse_blue', -15 - WIDER, 58, P / 2], ['small_farmhouse', 15 + WIDER, 62, -P / 2], ['small_farmhouse_blue', 15 + WIDER, 82, -P / 2], ['small_farmhouse', -15 - WIDER, 78, P / 2], ['small_farmhouse', -15 - WIDER, 98, P / 2],
   ];
   // Yangi qishloqlar: g'arbda Bog'iston, daryo ortida Daryobod
-  for (const [i, z] of [-122, -104, -60, -44].entries()) homes.push([i % 2 ? 'small_farmhouse' : 'small_farmhouse_blue', -265, z, P / 2], [i % 2 ? 'small_farmhouse_blue' : 'small_farmhouse', -235, z - 5, -P / 2]);
-  for (const [i, z] of [28, 46, 64, 82, 98].entries()) homes.push([i % 2 ? 'small_farmhouse' : 'small_farmhouse_blue', 275, z, -P / 2]);
+  for (const [i, z] of [-122, -104, -60, -44].entries()) homes.push([i % 2 ? 'small_farmhouse' : 'small_farmhouse_blue', -265 - WIDER, z, P / 2], [i % 2 ? 'small_farmhouse_blue' : 'small_farmhouse', -235 + WIDER, z - 5, -P / 2]);
+  for (const [i, z] of [28, 46, 64, 82, 98].entries()) homes.push([i % 2 ? 'small_farmhouse' : 'small_farmhouse_blue', 275 + WIDER, z, -P / 2]);
   buildHomes(scene, homes.map(([, x, z, r]) => [x, z, r]), (x, z) => mesh(x, z), addWall); for (const [, x, z] of homes) HOMES.push([x, z]);
-  for (const [x, z, r] of [[273, 9, -P / 2], [-264, -20, P / 2]]) { const s = plate("DO'KON", 3.5, 0.84, '#a8261c'); s.position.set(x + Math.sin(r) * 3.24, mesh(x, z) + 3.75, z + Math.cos(r) * 3.24); s.rotation.y = r; scene.add(s); }
-  put('rural_school', -270, -82, P / 2); put('roadside_shop', 273, 9, -P / 2); put('roadside_shop', -264, -20, P / 2); put('rural_water_tower', -276, -112); put('rural_water_tower', 290, 60);
+  for (const [x, z, r] of [[273 + WIDER, 9, -P / 2], [-264 - WIDER, -20, P / 2]]) { const s = plate("DO'KON", 3.5, 0.84, '#a8261c'); s.position.set(x + Math.sin(r) * 3.24, mesh(x, z) + 3.75, z + Math.cos(r) * 3.24); s.rotation.y = r; scene.add(s); }
+  put('rural_school', -270 - WIDER, -82, P / 2); put('roadside_shop', 273 + WIDER, 9, -P / 2); put('roadside_shop', -264 - WIDER, -20, P / 2); put('rural_water_tower', -276, -112); put('rural_water_tower', 290, 60);
   { // Issiqxona plyonkasi yarim shaffof: ichidagi ko'chatlar ko'rinib turadi
     const film = new THREE.MeshPhongMaterial({ color: 0xdfeee9, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, shininess: 70, specular: 0x8a9296 }); film.onBeforeCompile = (s, r) => wire(s as never, r); film.customProgramCacheKey = () => 'plyonka';
     const glass = model('greenhouse').map(q => q.mat.name === 'lona' ? { ...q, mat: film } : q); for (const z of [66, 78]) put('greenhouse', -38, z, P / 2, true, glass); }
@@ -221,15 +229,17 @@ function village(scene: THREE.Scene) {
   put('rural_solar_power_plant', 208, -104); put('apiary_beehives', -38, 124); put('apiary_beehives', 112, -132, 0.4); put('water_wheel_mill', riverX(26) - 17, 26, P); put('weathered_barn', -234, -8 - 14, P / 2);
   for (const [x, z, a] of [[-310, 40, 0.4], [36, 300, 1.2], [330, 40, 2.2]]) { put('pond_with_pier', x, z, a, false); addPost(x, z, 6); }
   // Bozor
-  put('grain_warehouse', MARKET.x, MARKET.z - 19, 0, true, cut(model('grain_warehouse'), x => x < 10.42)); buildMarket(scene, MARKET.x, MARKET.z, addWall); put('grain_silos_pair', 168.5, -34, 0.3); put('small_farmhouse', 212, 15); put('small_farmhouse_blue', 176, 15);
-  for (const r of ROADS) if (r.ew) { const x = riverX(r.at); b.add(model('concrete_bridge'), x, 0, r.at, P / 2); for (const s of [-1, 1]) addWall(x, r.at + s * 5.1, 16, 0.3); }
-  b.add(model('wooden_bridge'), BRIDGE.x, 0.1, BRIDGE.z, P / 2); for (const s of [-1, 1]) addWall(BRIDGE.x, BRIDGE.z + s * 4, 12.4, 0.2);
-  for (const [x, z, r] of [[0, 2 - END, 0], [0, END - 2, P], [2 - END, 0, P / 2], [END - 2, 0, -P / 2]]) { put('tunnel_portal', x, z, r, false); const u = Math.sign(x) * 2.6, v = Math.sign(z) * 2.6; still.add([box(x ? 0.2 : 11, 7.2, x ? 11 : 0.2, 0x050607, 0, 3.4, 0)], x + u, 0, z + v, 0, 1, false); }
+  put('grain_warehouse', MARKET.x, MARKET.z - 19, 0, true, cut(model('grain_warehouse'), x => x < 10.42)); buildMarket(scene, MARKET.x, MARKET.z, addWall); put('grain_silos_pair', 168.5, -34, 0.3); put('small_farmhouse', 212, 15 + WIDER); put('small_farmhouse_blue', 176, 15 + WIDER);
+  const WIDE = (ROAD + 1.1) / 5.1, broad = model('concrete_bridge').map(q => ({ ...q, geo: q.geo.clone().scale(WIDE, 1, 1) }));   // ko'prik ham yo'lga mos keng
+  for (const r of ROADS) if (r.ew) { const x = riverX(r.at); b.add(broad, x, 0, r.at, P / 2); for (const s of [-1, 1]) addWall(x, r.at + s * 5.1 * WIDE, 16, 0.3).guard = 'rail'; }
+  b.add(model('wooden_bridge'), BRIDGE.x, 0.1, BRIDGE.z, P / 2); for (const s of [-1, 1]) addWall(BRIDGE.x, BRIDGE.z + s * 4, 12.4, 0.2).guard = 'rail';
+  const portal = model('tunnel_portal').map(q => ({ ...q, geo: q.geo.clone().scale(1.42, 1.12, 1) }));
+  for (const [x, z, r] of [[0, 2 - END, 0], [0, END - 2, P], [2 - END, 0, P / 2], [END - 2, 0, -P / 2]]) { b.add(portal, x, 0, z, r); const u = Math.sign(x) * 2.6, v = Math.sign(z) * 2.6; still.add([box(x ? 0.2 : 15.6, 8, x ? 15.6 : 0.2, 0x050607, 0, 3.8, 0)], x + u, 0, z + v, 0, 1, false); }
   { const q = rng(41); for (let z = -300; z < 300; z += 5) for (const s of [-1, 1]) if (q() < 0.55 && roadGap(riverX(z), z) > 18 && !onBridge(riverX(z), z, 8) && Math.abs(z + 150) > 12) for (let k = 0; k < 3; k++) { const Z = z + q() * 3, X = riverX(Z) + s * (10.6 + q() * 1.6); b.add(REEDS ??= reedClump(), X, mesh(X, Z) - 0.1, Z, q() * 6, 0.85 + q() * 0.6, false); } }
   // Simyog'ochlar va dala orqasidagi simto'rlar
   for (const p of model('wooden_utility_pole')) seeThrough(p.mat);
   const pole = (x: number, z: number, rot: number) => { put('wooden_utility_pole', x, z, rot, false); addPost(x, z, 0.16); };
-  for (const v of POLES_EW) pole(v, 7.5, P / 2); for (const v of POLES_NS) pole(-7.5, v, 0);
+  for (const v of POLES_EW) pole(v, SIDE, P / 2); for (const v of POLES_NS) pole(-SIDE, v, 0);
   FIELDS.forEach(f => { if (f.crop || f.rig) return; const z = f.z < 0 ? f.z - 6 : f.z + f.h + 6; if (onDirt(f.x + f.w / 2, z, 3) || roadGap(f.x + f.w / 2, z) < 12) return; for (let x = f.x + 3; x < f.x + f.w; x += 6) put('wire_fence', x, z, 0, false); addWall(f.x + f.w / 2, z, f.w / 2 + 1, 0.12); });
 }
 const HOMES: [number, number][] = [];
@@ -250,8 +260,8 @@ function stones(scene: THREE.Scene) {
   scatter('rock', 60, 120, 390, 0.5, 1.4, -0.2, 14); scatter('rock_large', 110, 400, 580, 0.8, 2.6, 4, 40);
 }
 
-/** Olma daraxti katak yonida, yerning chetida turadi */
-export const appleTree = (k: number, i: number): [number, number] => { const [x, z] = cellPos(k, i), mid = FIELDS[k].z + FIELDS[k].h / 2; return [x, z + Math.sign(z - mid) * 3.4]; };
+/** Olma daraxti o'z katagining shimoliy chetida turadi: qatorlar orasi 6 metr, traktor o'rtasidan o'tadi */
+export const appleTree = (k: number, i: number): [number, number] => { const [x, z] = cellPos(k, i); return [x, z - 2.6]; };
 
 /* ---------- Daraxtlar: har biri o'z o'rnida ---------- */
 function plantTrees(): Spot[] {
@@ -270,18 +280,18 @@ function plantTrees(): Spot[] {
   for (let x = -94; x <= -22; x += 4.2) put('terak', x + j(0.3), -86 + j(0.4), 0.88 + r() * 0.24, 3);
   // 2. Kanal bo'ylab ikki qator tol va terak, yo'llar bo'yida soyali daraxtlar
   for (const l of CANALS) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; for (let d = 6; d < L - 4; d += 6.2) for (const s of [-1, 1]) { const x = a[0] + (b[0] - a[0]) * d / L + nx * s * 8.2, z = a[1] + (b[1] - a[1]) * d / L + nz * s * 8.2; put(Math.floor(d / 6.2) % 5 === 2 ? 'tol' : 'terak', x + j(0.5), z + j(0.5), 0.82 + r() * 0.28, 4.2, 5); } }
-  for (const q of ROADS) for (let v = q.a + 14; v < q.b - 12; v += 8.5) for (const s of [-1, 1]) { const main = q.at === 0, far = Math.abs(v) > 108; if (main && !far) continue; const t: Species = main || Math.floor(v / 8.5) % 3 ? 'terak' : 'chinor'; put(t, (q.ew ? v : q.at + s * 11.5) + j(0.4), (q.ew ? q.at + s * 11.5 : v) + j(0.4), 0.82 + r() * 0.28, t === 'terak' ? 6 : 8, 4.5); }
+  for (const q of ROADS) for (let v = q.a + 14; v < q.b - 12; v += 8.5) for (const s of [-1, 1]) { const main = q.at === 0, far = Math.abs(v) > 108; if (main && !far) continue; const t: Species = main || Math.floor(v / 8.5) % 3 ? 'terak' : 'chinor'; put(t, (q.ew ? v : q.at + s * (11.5 + WIDER)) + j(0.4), (q.ew ? q.at + s * (11.5 + WIDER) : v) + j(0.4), 0.82 + r() * 0.28, t === 'terak' ? 6 : 8, 4.5); }
   // 3. Majnuntollar daryo bo'yida
   for (let z = -385; z < 385; z += 10) for (const s of [-1, 1]) { if (roadGap(riverX(z), z) < 22 || r() < 0.2) continue; const q = z + j(4); put('tol', riverX(q) + s * (14.5 + r() * 3), q, 0.8 + r() * 0.35, 8); }
   for (let z = -385; z < 385; z += 4) for (const s of [-1, 1]) if (r() < 0.5) put('buta', riverX(z) + s * (12.8 + r() * 5), z + j(2), 0.7 + r() * 0.6, 2.4);
-  // 4. Olma bog'i: daraxtlar yerning ikki chetida, o'rtasidan traktor o'tadi. Pastroqda o'rikzor
-  const k = FIELDS.findIndex(f => f.crop === 'olma'); for (let i = 0; i < 12; i++) { const [x, z] = appleTree(k, i); out.push({ t: 'orik', x, y: mesh(x, z) - 0.05, z, s: 1.18 }); }
-  for (const [x0, z0, x1, z1] of [[-52, 94, -26, 118], [-48, 134, -14, 216], [106, 134, 130, 168], [182, -214, 246, -150], [-196, 60, -142, 116], [-196, -132, -142, -76], [270, 128, 318, 200], [-318, -40, -274, 20], [100, -128, 134, -88]]) for (let x = x0; x <= x1; x += 6.2) for (let z = z0; z <= z1; z += 6.2) put('orik', x + j(0.25), z + j(0.25), 0.86 + r() * 0.26, 4);
+  // 4. Olma bog'i: qator-qator, orasidan traktor o'tadi. Pastroqda o'rikzor
+  const k = FIELDS.findIndex(f => f.crop === 'olma'); for (let i = 0; i < Math.round(FIELDS[k].w * FIELDS[k].h / FIELDS[k].cw! / FIELDS[k].ch!); i++) { const [x, z] = appleTree(k, i); out.push({ t: 'orik', x, y: mesh(x, z) - 0.05, z, s: 1.18 }); }
+  for (const [x0, z0, x1, z1] of [[-52, 94, -26, 118], [-48, 134, -14, 216], [106, 134, 130, 168], [182, -214, 246, -150], [-201, 97, -176, 122], [-162, 97, -138, 122], [-196, -132, -142, -76], [270, 128, 318, 200], [-318, -40, -274, 20], [100, -128, 134, -88]]) for (let x = x0; x <= x1; x += 6.2) for (let z = z0; z <= z1; z += 6.2) put('orik', x + j(0.25), z + j(0.25), 0.86 + r() * 0.26, 4);
   // 5. Hovli va uylar yonidagi soya daraxtlari
   for (const [x, z, s] of [[-32, -58, 1.12], [-62, -78, 1], [-33, -76, 1.05], [-104, -58, 1.1], [-88, -14, 1], [-20, -72, 0.95], [160, -24, 1.05], [214, -26, 1.1], [205, 30, 1]]) put('chinor', x, z, s, 6);
   for (const [x, z] of HOMES) { const o = Math.abs(x) < 40 ? Math.sign(x) : 0, q = o ? 0 : Math.sign(z); put('chinor', x + o * 9 + j(1), z + q * 9 + (r() < 0.5 ? 5 : -5), 0.75 + r() * 0.2, 6); for (let k = 0; k < 3; k++) put('orik', x + o * (6.5 + r() * 7) + j(3), z + q * 8 + j(7), 0.8 + r() * 0.25, 4.5); for (let k = 0; k < 4; k++) put('buta', x + o * 4.4 + j(4.6), z + j(4.8), 0.55 + r() * 0.35, 1.5, 3); }
   // 6. O'tloqdagi to'dalar: markazda katta daraxt, chetida mayda va buta
-  for (const [gx, gz, R] of [[104, 92, 26], [62, 128, 24], [-58, 132, 28], [-160, 58, 22], [-130, -72, 26], [-64, -140, 28], [64, -124, 26], [112, -104, 22], [196, 84, 22], [192, -92, 24], [-176, -34, 20], [28, 176, 22], [-24, -182, 20], [108, 168, 24], [-120, 158, 24], [-186, -110, 22], [-300, 210, 30], [-330, -130, 30], [-290, -210, 26], [-210, -290, 30], [-90, -300, 32], [70, -310, 32], [190, -300, 28], [310, -210, 30], [350, -40, 28], [330, 130, 30], [300, 240, 30], [200, 310, 30], [90, 290, 30], [-60, 300, 32], [-180, 290, 30], [-360, 20, 26], [-150, 330, 26], [150, -360, 26], [225, 190, 20], [-226, 60, 12], [-228, 110, 10], [40, -110, 20]]) {
+  for (const [gx, gz, R] of [[104, 92, 26], [62, 128, 24], [-58, 132, 28], [-130, -72, 26], [-64, -140, 28], [64, -124, 26], [112, -104, 22], [196, 84, 22], [192, -92, 24], [-176, -34, 20], [28, 176, 22], [-24, -182, 20], [108, 168, 24], [-120, 158, 24], [-186, -110, 22], [-300, 210, 30], [-330, -130, 30], [-290, -210, 26], [-210, -290, 30], [-90, -300, 32], [70, -310, 32], [190, -300, 28], [310, -210, 30], [350, -40, 28], [330, 130, 30], [300, 240, 30], [200, 310, 30], [90, 290, 30], [-60, 300, 32], [-180, 290, 30], [-360, 20, 26], [-150, 330, 26], [150, -360, 26], [225, 190, 20], [-226, 60, 12], [-228, 110, 10], [40, -110, 20]]) {
     for (let k = 0; k < 60; k++) { const a = r() * 6.283, d = R * Math.sqrt(r()), e = d / R; put('chinor', gx + Math.cos(a) * d, gz + Math.sin(a) * d * 0.8, (1.12 - e * 0.35) * (0.88 + r() * 0.24), 6.2 - e * 1.2); }
     for (let k = 0; k < 26; k++) { const a = r() * 6.283, d = R * (0.75 + r() * 0.5); put('buta', gx + Math.cos(a) * d, gz + Math.sin(a) * d * 0.8, 0.7 + r() * 0.8, 2.6); }
   }

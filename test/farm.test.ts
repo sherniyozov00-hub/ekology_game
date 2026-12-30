@@ -45,13 +45,14 @@ describe('tomorqa', () => {
     FIELDS.forEach((a, i) => FIELDS.forEach((b, j) => { if (i < j) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.z + a.h <= b.z || b.z + b.h <= a.z).toBe(true); }));
   });
   it("sabzi yashikka yig'iladi, so'ng yana yumshatib ekiladi", () => {
-    const fm = newFarm(), k = K('sabzi'); expect(sweep(fm, k, 'baler')).toBe(0); expect(sweep(fm, k, 'digger')).toBe(7); expect(fm.bales.every(b => b.box && b.c === 'sabzi')).toBe(true);
-    expect(fm.fields[k].s.every(s => s === 0)).toBe(true); fm.seeds.sabzi = 100; sweep(fm, k, 'plow'); sweep(fm, k, 'leveler'); sweep(fm, k, 'planter'); expect(fm.fields[k].c.every(c => c === 'sabzi')).toBe(true);
+    const fm = newFarm(), k = K('sabzi'); expect(sweep(fm, k, 'baler')).toBe(0); expect(sweep(fm, k, 'digger')).toBe(14); expect(fm.bales.every(b => b.box && b.c === 'sabzi')).toBe(true);
+    expect(fm.fields[k].s.every(s => s === 0)).toBe(true); fm.seeds.sabzi = 300; sweep(fm, k, 'plow'); sweep(fm, k, 'leveler'); sweep(fm, k, 'planter'); expect(fm.fields[k].c.every(c => c === 'sabzi')).toBe(true);
   });
   it("olma bog'i haydab tashlanmaydi, hosili qayta pishadi", () => {
-    const fm = newFarm(), k = K('olma'); expect(fm.fields[k].s).toHaveLength(12); expect(sweep(fm, k, 'digger')).toBe(0); expect(sweep(fm, k, 'picker')).toBe(4); sweep(fm, k, 'plow'); expect(fm.fields[k].s.every(s => s === 2)).toBe(true);
+    const fm = newFarm(), k = K('olma'); expect(fm.fields[k].s).toHaveLength(30); expect(sweep(fm, k, 'digger')).toBe(0); expect(sweep(fm, k, 'picker')).toBe(7); sweep(fm, k, 'plow'); expect(fm.fields[k].s.every(s => s === 2)).toBe(true);
   });
-  it('nihol yeri ekish uchun nihol beradi', () => { const fm = newFarm(), k = K('nihol'); fm.fields[k].g.fill(1); expect(sweep(fm, k, 'digger')).toBe(0); expect(fm.saplings).toBe(10); });
+  it('nihol yeri ekish uchun nihol beradi', () => { const fm = newFarm(), k = K('nihol'); fm.fields[k].g.fill(1); expect(sweep(fm, k, 'digger')).toBe(0); expect(fm.saplings).toBe(14); });
+  it('tomorqa yerlari avvalgidan uch barobardan katta', () => { FIELDS.forEach((f, k) => { if (isYard(k)) expect(f.w * f.h).toBeGreaterThanOrEqual(24 * 12 * 3); }); });
   it("eski o'lchamdagi tomorqa ekinlari yangi yerga ko'chadi", () => { const fm = newFarm(), k = K('sabzi'), n = 14 * 6, o = JSON.parse(JSON.stringify(fm)); o.fields[k] = { ...o.fields[k], cols: 14, rows: 6, s: Array.from({ length: n }, (_, i) => (i % 14 < 7 ? 2 : 1)), g: Array(n).fill(0.5), c: Array(n).fill('sabzi'), look: Array(n).fill(2), dir: Array(n).fill(31) }; const f = upgrade(o).fields[k]; expect(f.s.length).toBe(newFarm().fields[k].s.length); expect(f.s[0]).toBe(2); expect(f.s[f.cols - 1]).toBe(1); expect(f.g[0]).toBe(0.5); });
   it('katak joyi teskarisiga ham mos', () => { FIELDS.forEach((_, k) => { const [x, z] = cellPos(k, 7); expect(fieldAt(x, z)).toBe(k); expect(cellAt(k, x, z)).toBe(7); }); });
 });

@@ -3,7 +3,7 @@ import { GATE, REEL, baler, digger, flatbed, harrow, mower, picker, planter, spr
 import * as THREE from 'three';
 import { wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BIG_CART, COMBINE, HARVESTER, CROPS, FIELDS, RULES, TRACTORS, type CropId, type ToolId } from './config';
+import { laneEast, BIG_CART, COMBINE, HARVESTER, CROPS, FIELDS, RULES, TRACTORS, type CropId, type ToolId } from './config';
 import { isComb, bare, cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, type Farm, light } from './farm';
 import { LOOKS, SoilMap, wildMaterial, type Rect, type Spot3 } from './soil';
 import { APPLES, crate, fence, yardCorner, type Kit } from './plants';
@@ -308,7 +308,7 @@ export class FieldView {
     if (ridge) { this.pool = new THREE.Mesh(new THREE.PlaneGeometry(d.w - 0.6, d.h - 0.4).rotateX(-Math.PI / 2), POOL.clone()); this.pool.position.set(cx, 0.13, cz); this.pool.renderOrder = 1; scene.add(this.pool); }
     if (d.crop) { // panjara ikki uzun tomonda, uchlari traktor kirishi uchun ochiq
       const f = fence(d.w + 1.4); for (const s of [-1, 1]) { still.add(f, cx, 0, cz + s * (d.h / 2 + 1)); addWall(cx, cz + s * (d.h / 2 + 1), d.w / 2 + 0.7, 0.1, 0, true); }
-      const left = d.x < -100, b = yardCorner(d.crop); b.position.set(left ? d.x + d.w - 2.6 : d.x + 2.6, 0, d.z + d.h + 1); b.rotation.y = 0; scene.add(b); addWall(b.position.x, b.position.z, 1.6, 0.2, 0, true); this.sign.visible = false;
+      const left = laneEast(d), b = yardCorner(d.crop); b.position.set(left ? d.x + d.w - 2.6 : d.x + 2.6, 0, d.z + d.h + 1); b.rotation.y = 0; scene.add(b); addWall(b.position.x, b.position.z, 1.6, 0.2, 0, true); this.sign.visible = false;
     } else { this.sign.add(group(model('farm_sign'))); this.sign.position.set(cx, 0, d.z < 0 ? d.z + d.h + 1.6 : d.z - 1.6); this.sign.rotation.y = d.z < 0 ? 0 : Math.PI; if (roadGap(cx, d.z + d.h + 1.6) > 30 && d.lone) { this.sign.position.set(d.jet === 'w' ? d.x + d.w + 1.6 : d.x - 1.6, 0, cz); this.sign.rotation.y = d.jet === 'w' ? Math.PI / 2 : -Math.PI / 2; } scene.add(this.sign); }
   }
   /** Ekinlar faqat yer olinganda yaratiladi va ekranda ko'rinmasa chizilmaydi */
@@ -324,8 +324,8 @@ export class FieldView {
   private bed(c: CropId) { const q = this.kit[c as Exclude<CropId, 'olma' | 'jun'>], d = FIELDS[this.k], n = Math.round(d.w * d.h / cw(this.k) / ch(this.k)), o = this.add(this.far ? q.lite : q.geo, q.mat, n * (q.single ? 4 : 1), false); this.plants.set(c, o); if (q.fruit) this.fruit = this.add(q.fruit.geo, q.fruit.mat, n * (q.single ? 4 : 1), false); return o; }
   /** Yaqin dalada to'r zich bo'ladi: pushta va shudgor haqiqiy relyef. Uzoqda tekis taxta yetadi */
   near(x: number, z: number): number {
-    const d = FIELDS[this.k], q = Math.hypot(Math.max(d.x - x, 0, x - d.x - d.w), Math.max(d.z - z, 0, z - d.z - d.h)), on = !!this.soil && d.crop !== 'olma' && q < (d.crop ? 55 : 30);
-    if (on) this.fine ??= new THREE.PlaneGeometry(d.w, d.h, d.crop ? 56 : Math.round(d.w * 3.4), d.crop ? 96 : Math.round(d.h * 3.4)).rotateX(-Math.PI / 2); const g = on ? this.fine! : this.flat; if (this.mesh.geometry !== g) this.mesh.geometry = g;
+    const d = FIELDS[this.k], q = Math.hypot(Math.max(d.x - x, 0, x - d.x - d.w), Math.max(d.z - z, 0, z - d.z - d.h)), on = !!this.soil && d.crop !== 'olma' && q < (d.crop ? 20 : 30);
+    if (on) this.fine ??= new THREE.PlaneGeometry(d.w, d.h, d.crop ? 64 : Math.round(d.w * 3.4), d.crop ? 200 : Math.round(d.h * 3.4)).rotateX(-Math.PI / 2); const g = on ? this.fine! : this.flat; if (this.mesh.geometry !== g) this.mesh.geometry = g;
     // Uzoqda: mevalar chizilmaydi, o'simliklar yengil shaklga o'tadi
     if (this.fruit) { this.fruit.visible = this.fruit.count > 0 && q < (d.crop ? 70 : 150); this.fruit.castShadow = !!d.crop && q < 22; } if (this.apples) this.apples.visible = q < 130; if (this.pool) this.pool.visible = this.damp > 0.75 && q < 90;
     const far = q > 75; if (far !== this.far) { this.far = far; for (const [c, o] of this.plants) { const p = this.kit[c as Exclude<CropId, 'olma' | 'jun'>]; o.geometry = far ? p.lite : p.geo; } } for (const o of this.plants.values()) o.visible = o.count > 0 && q < 330; if (this.baby) this.baby.visible = this.baby.count > 0 && q < 95; if (this.hose) this.hose.visible = this.dripping && q < 190; if (this.heap) this.heap.visible = this.heap.count > 0 && q < 260; if (this.bugs) this.bugs.visible = this.bugs.count > 0 && q < 45; this.dist = q; return q;
@@ -366,7 +366,7 @@ export class FieldView {
   /** Holati o'zgargan, lekin hali chizilmagan kataklar */
   ground(fm: Farm) {
     const f = fm.fields[this.k]; if (!FIELDS[this.k].crop) this.sign.visible = !f.own; if (!f.own) return;
-    if (!this.soil) { const yard = !!FIELDS[this.k].crop; this.soil = new SoilMap(FIELDS[this.k], FIELDS[this.k].crop === 'olma' ? 10 : !yard && FIELDS[this.k].w * FIELDS[this.k].h > 1300 ? 17 : 24, yard ? 20 : FIELDS[this.k].w * FIELDS[this.k].h > 1300 ? 13 : 16); this.mesh.material = this.soil.mat; this.wet(this.damp); }
+    if (!this.soil) { const yard = !!FIELDS[this.k].crop; this.soil = new SoilMap(FIELDS[this.k], FIELDS[this.k].crop === 'olma' ? 10 : yard ? 18 : FIELDS[this.k].w * FIELDS[this.k].h > 1300 ? 17 : 24, yard ? 15 : FIELDS[this.k].w * FIELDS[this.k].h > 1300 ? 13 : 16); this.mesh.material = this.soil.mat; this.wet(this.damp); }
     for (let i = 0; i < f.s.length; i++) { const t = f.look[i]; if (this.seen[i] === t) continue; this.seen[i] = t; this.soil.cell(this.rect(i), LOOKS[t], f.dir[i] / 20); }
   }
   /** Vosita p dan q gacha yurdi: aynan shu yo'l bo'ylab uning izi chiziladi. done — hozir ishlangan kataklar */

@@ -33,9 +33,11 @@ const LOTOK: Cut[] = [[0.62, 1.32, GREY], [0.58, 0.98, GREY], [0.34, 0.72, 0xa9a
 export interface Jet { x: number; y: number; z: number; a: number; wide: number; far: number; /** Buralish markazi: suv yo'lga emas, faqat dalaga tushishi uchun ichkariga surilgan */ mid?: number }
 /** out — dala chetigacha masofa, sign — chet qaysi tomonda. Chetga kam, o'rtaga ko'proq buraladi */
 const aim = (out: number, far: number, sign: number, inner: number) => { const o = Math.asin(Math.min(1, out / far)); return { wide: o + inner, mid: sign * (o - inner) / 2 }; };
+/** Tomorqa purkagichi suvni yerning o'rtasidan sal nariga otadi */
+const YARD_FAR = 16.6;
 /** Har bir yerning sug'orish nuqtalari: tomorqada panjara bo'ylab purkagichlar, dalada ikkita katta to'p */
 export function jetsOf(k: number): Jet[] {
-  const d = FIELDS[k], X = d.x + d.w / 2; if (isYard(k)) return [-1, 1].flatMap(s => [0.18, 0.5, 0.82].map(u => ({ x: d.x + d.w * u, y: 1.25, z: d.z + d.h / 2 + s * (d.h / 2 + 0.85), a: s > 0 ? Math.PI : 0, far: 7.2, ...(u === 0.5 ? { wide: 2.4 } : aim(d.w * 0.16, 7.2, (u > 0.5 ? 1 : -1) * (s > 0 ? -1 : 1), 1.2)) })));
+  const d = FIELDS[k], X = d.x + d.w / 2; if (isYard(k)) return [-1, 1].flatMap(s => [0.18, 0.5, 0.82].map(u => ({ x: d.x + d.w * u, y: 1.25, z: d.z + d.h / 2 + s * (d.h / 2 + 0.85), a: s > 0 ? Math.PI : 0, far: YARD_FAR, ...(u === 0.5 ? { wide: 2 } : aim(d.w * 0.16, YARD_FAR, (u > 0.5 ? 1 : -1) * (s > 0 ? -1 : 1), 1.2)) })));
   const side = d.jet ?? (d.z < 0 ? 'n' : 's'), a = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[side], flat = side === 'n' || side === 's', far = (flat ? d.h : d.w) * 0.96, out = (flat ? d.w : d.h) * 0.22, turn = side === 'n' || side === 'e' ? 1 : -1;
   return [-1, 1].map(s => (flat ? { x: X + s * d.w * 0.26, y: 1.7, z: side === 'n' ? d.z - 2.2 : d.z + d.h + 2.2, a, far, ...aim(out, far, s * turn, 0.75) } : { x: side === 'w' ? d.x - 2.2 : d.x + d.w + 2.2, y: 1.7, z: d.z + d.h / 2 + s * d.h * 0.26, a, far, ...aim(out, far, s * turn, 0.75) }));
 }
@@ -60,7 +62,7 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
   // Suv taqsimlagich: ko'k temir darvoza va qizil g'ildirak
   const gate = (w: number): Part[] => [box(0.3, 2.3, 0.4, GREY, -w / 2, 1.15, 0), box(0.3, 2.3, 0.4, GREY, w / 2, 1.15, 0), box(w + 0.5, 0.24, 0.5, 0xcfd0c8, 0, 2.35, 0), box(w - 0.2, 1.1, 0.08, STEEL, 0, 1.15, 0), cyl(0.05, 1.5, 0x9aa5ab, 0, 2.6, 0), solid(new THREE.TorusGeometry(0.34, 0.045, 6, 18).rotateX(Math.PI / 2), RED, 0, 3.05, 0), box(0.62, 0.04, 0.05, RED, 0, 3.05, 0), box(0.05, 0.04, 0.62, RED, 0, 3.05, 0)];
   for (const [x, z, a] of [[96, DAM_Z, 1.571], [-40, DAM_Z, 1.571], [-140, DAM_Z, 1.571], [-215, -80, 0], [-215, 30, 0], [-215, 150, 0]]) still.add(one(gate(3.2)), x, 0, z, a);
-  still.add(one([...gate(1.4), box(3.4, 0.5, 1.2, GREY, 2.4, 0.85, 0)]), -211.4, 0, 21, 0);
+  still.add(one([...gate(1.4), box(3.4, 0.5, 1.2, GREY, 2.4, 0.85, 0)]), -211.4, 0, 17, 0);
 
   /* To'g'on: daryoni to'sib, suvni kanalga buradi */
   { const X = riverX(DAM_Z), p: Part[] = []; for (let i = 0; i <= 5; i++) { const x = -11.5 + i * 4.6; p.push(box(1, 6.2, 5.4, GREY, x, -1.6, 0), box(1.2, 0.2, 5.8, 0xcfd0c8, x, 1.55, 0)); if (i < 5) p.push(box(3.6, 3.4, 0.16, STEEL, x + 2.3, -1.1, -1), cyl(0.06, 2.6, 0x9aa5ab, x + 2.3, 2.1, -1), solid(new THREE.TorusGeometry(0.42, 0.05, 6, 18).rotateX(Math.PI / 2), RED, x + 2.3, 3.2, -1), box(0.8, 0.05, 0.06, RED, x + 2.3, 3.2, -1), box(3.6, 0.25, 1.4, 0xd9f1f7, x + 2.3, -1.75, 1.5)); }

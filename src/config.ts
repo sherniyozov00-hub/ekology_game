@@ -15,17 +15,17 @@ export const CROPS: Record<CropId, CropDef> = {
   paxta: { seed: 1400000, hunger: 0.2, name: 'Paxta', grow: 4.75 * H, price: 4400000, by: 'baler', per: 22, tint: 0xf6f4ee },
   makka: { seed: 900000, hunger: 0.16, name: "Makkajo'xori", grow: 4.75 * H, price: 350000, by: 'baler', per: 20, don: 48, kg: 2800, feed: true, tint: 0xe9d24a },
   kungaboqar: { seed: 1100000, hunger: 0.16, name: 'Kungaboqar', grow: 4.75 * H, price: 300000, by: 'baler', per: 22, don: 17, kg: 8000, tint: 0xf5b81e },
-  sabzi: { seed: 900000, hunger: 0.1, name: 'Sabzi', grow: 4 * H, price: 1600000, by: 'digger', per: 10, tint: 0xff8a2a },
-  kartoshka: { seed: 2600000, hunger: 0.12, name: 'Kartoshka', grow: 4.5 * H, price: 2600000, by: 'digger', per: 10, tint: 0xd9b27a },
-  piyoz: { seed: 1200000, hunger: 0.1, name: 'Piyoz', grow: 4.25 * H, price: 1900000, by: 'digger', per: 10, tint: 0xd98a4a },
-  gul: { seed: 2400000, hunger: 0.06, name: 'Gullar', grow: 4 * H, price: 2100000, by: 'digger', per: 10, again: true, tint: 0xff6fa0 },
-  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 4.75 * H, price: 3200000, by: 'picker', per: 3, again: true, tint: 0xe5342a },
-  pomidor: { seed: 1800000, hunger: 0.12, name: 'Pomidor', grow: 4.5 * H, price: 2700000, by: 'digger', per: 10, tint: 0xe8402f },
-  tarvuz: { seed: 1600000, hunger: 0.13, name: 'Tarvuz', grow: 4.75 * H, price: 1800000, by: 'digger', per: 10, tint: 0x2f7d3a },
-  qovun: { seed: 1600000, hunger: 0.12, name: 'Qovun', grow: 4.75 * H, price: 2200000, by: 'digger', per: 10, tint: 0xf2c53d },
-  karam: { seed: 900000, hunger: 0.12, name: 'Karam', grow: 4.5 * H, price: 1500000, by: 'digger', per: 10, tint: 0xa9d06a },
+  sabzi: { seed: 900000, hunger: 0.1, name: 'Sabzi', grow: 4 * H, price: 1600000, by: 'digger', per: 16, tint: 0xff8a2a },
+  kartoshka: { seed: 2600000, hunger: 0.12, name: 'Kartoshka', grow: 4.5 * H, price: 2600000, by: 'digger', per: 16, tint: 0xd9b27a },
+  piyoz: { seed: 1200000, hunger: 0.1, name: 'Piyoz', grow: 4.25 * H, price: 1900000, by: 'digger', per: 16, tint: 0xd98a4a },
+  gul: { seed: 2400000, hunger: 0.06, name: 'Gullar', grow: 4 * H, price: 2100000, by: 'digger', per: 16, again: true, tint: 0xff6fa0 },
+  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 4.75 * H, price: 3200000, by: 'picker', per: 4, again: true, tint: 0xe5342a },
+  pomidor: { seed: 1800000, hunger: 0.12, name: 'Pomidor', grow: 4.5 * H, price: 2700000, by: 'digger', per: 16, tint: 0xe8402f },
+  tarvuz: { seed: 1600000, hunger: 0.13, name: 'Tarvuz', grow: 4.75 * H, price: 1800000, by: 'digger', per: 16, tint: 0x2f7d3a },
+  qovun: { seed: 1600000, hunger: 0.12, name: 'Qovun', grow: 4.75 * H, price: 2200000, by: 'digger', per: 16, tint: 0xf2c53d },
+  karam: { seed: 900000, hunger: 0.12, name: 'Karam', grow: 4.5 * H, price: 1500000, by: 'digger', per: 16, tint: 0xa9d06a },
   jun: { seed: 0, hunger: 0, name: 'Jun', grow: 4 * H, price: 1200000, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
-  nihol: { seed: 800000, hunger: 0.06, name: 'Nihollar', grow: 4 * H, price: 0, by: 'digger', per: 7, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
+  nihol: { seed: 800000, hunger: 0.06, name: 'Nihollar', grow: 4 * H, price: 0, by: 'digger', per: 16, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
 };
 /** half — yarim eni (m), speed — ish paytidagi eng katta tezlik (m/s) */
 export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; speed: number }> = {
@@ -44,16 +44,17 @@ export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; s
 /** wild — bo'sh yer: plug bilan kirilsa, o'zingizniki bo'ladi; lone — to'rt tomoni terakzor */
 /** jet — sug'orish quroli turgan tomon; rig — dalani bosib o'tadigan yomg'irlatgich mashina */
 export interface FieldDef { x: number; z: number; w: number; h: number; wild?: boolean; lone?: boolean; crop?: CropId; cw?: number; ch?: number; jet?: 'n' | 's' | 'e' | 'w'; rig?: boolean }
-const yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: col ? -90 : -122, z: 26 + row * 20, w: 24, h: 12, crop, ...o });
+/** Tomorqa yerlari: 30 × 30 metr, to'rt ustun, orasida ikkita yo'lak */
+const YARD_X = [-89.7, -128.3, -165.3, -203.9], YARD = 30, yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: YARD_X[col], z: 21 + row * 36.5, w: YARD, h: YARD, crop, ...o });
 export const FIELDS: FieldDef[] = [
-  { x: 12, z: -44, w: 40, h: 30 },
-  { x: 18, z: 14, w: 34, h: 30, wild: true },
-  { x: -48, z: 14, w: 30, h: 30, wild: true },
-  { x: 66, z: -44, w: 40, h: 30, wild: true },
-  { x: 66, z: 14, w: 40, h: 30, wild: true, lone: true },
+  { x: 14, z: -46.5, w: 40, h: 30 },
+  { x: 18, z: 16.5, w: 34, h: 30, wild: true },
+  { x: -47.5, z: 16.5, w: 30, h: 30, wild: true },
+  { x: 66, z: -46.5, w: 40, h: 30, wild: true },
+  { x: 66, z: 16.5, w: 40, h: 30, wild: true, lone: true },
   // Tomorqa: har bir ekinning o'z yeri
-  yard(1, 0, 'sabzi'), yard(0, 0, 'kartoshka'), yard(1, 1, 'gul'), yard(0, 1, 'piyoz'), yard(1, 2, 'olma', { cw: 4, ch: 6 }), yard(0, 2, 'nihol'),
-  yard(1, 3, 'pomidor'), yard(0, 3, 'tarvuz'), yard(1, 4, 'qovun'), yard(0, 4, 'karam'),
+  yard(0, 0, 'sabzi'), yard(1, 0, 'kartoshka'), yard(0, 1, 'gul'), yard(1, 1, 'piyoz'), yard(0, 2, 'olma', { cw: 5, ch: 6 }), yard(1, 2, 'nihol'),
+  yard(2, 0, 'pomidor'), yard(3, 0, 'tarvuz'), yard(2, 1, 'qovun'), yard(3, 1, 'karam'),
   // Kengaygan karta: janubi-g'arb, janub, shimol va daryo ortidagi katta dalalar
   { x: -118, z: 134, w: 52, h: 40, wild: true, lone: true, jet: 'n' }, { x: -196, z: 134, w: 64, h: 40, wild: true, lone: true, jet: 'n' }, { x: -118, z: 184, w: 52, h: 36, wild: true, lone: true, jet: 's' }, { x: -190, z: 184, w: 58, h: 36, wild: true, lone: true, jet: 's' },
   { x: 30, z: 132, w: 58, h: 42, wild: true, lone: true, jet: 'n' }, { x: 30, z: 184, w: 58, h: 36, wild: true, lone: true, jet: 's' }, { x: -58, z: -214, w: 42, h: 44, wild: true, lone: true, jet: 's' }, { x: -138, z: -214, w: 64, h: 44, wild: true, lone: true, jet: 's' },
@@ -61,12 +62,14 @@ export const FIELDS: FieldDef[] = [
 ];
 /** Tomorqa — doimiy ekini bor kichik yer, qolgani katta dala */
 export const isYard = (k: number) => !!FIELDS[k].crop;
-export const LANE = { x: -94, z0: 4, z1: 128, rows: [42, 62, 82, 102] };
+export const LANE = { x: -94, x2: -169.6, z0: 6.5, z1: 128, rows: [54.25, 90.75] };
+/** Yer yo'lakning g'arbida bo'lsa, yo'lak uning sharqida */
+export const laneEast = (d: FieldDef) => [LANE.x, LANE.x2].some(x => x > d.x + d.w && x - d.x - d.w < 8);
 export const STORAGE = { x: -26, z: -20, r: 10 };
 /** Somonxona: o'rtasi ikki tomondan ochiq yo'lak, chapida o'ramlar, o'ngida yashiklar taxlanadi */
 export const BARN = { x: -26, z: -38, w: 22, h: 13 };
 export const atStore = (x: number, z: number) => Math.abs(x - BARN.x) < BARN.w / 2 && z > BARN.z - BARN.h / 2 - 3 && z < BARN.z + BARN.h / 2 + 6;
-export const MARKET = { x: 188, z: -9, r: 12 };
+export const MARKET = { x: 188, z: -11.5, r: 12 };
 /** Garaj sharqqa ochiq, ayvon janubga ochiq */
 export const GARAGE = { x: -72, z: -44, w: 14, h: 16 };
 /** Garaj yonidagi zal: boshqa traktorlar shu yerda turadi */
@@ -82,7 +85,7 @@ export const PENS: Record<Beast, Pen> = {
 };
 /** Yoqilg'i shoxobchalari: r — shu masofada to'xtasa, bak to'ldiriladi */
 export const STATIONS: { x: number; z: number; r: number }[] = [{ x: 111, z: 98, r: 11 }];
-export const HAY = { x: -118, z0: -60, z1: -4 };   // qo'ralar orasidagi yo'l
+export const HAY = { x: -118, z0: -60, z1: -6.5 };   // qo'ralar orasidagi yo'l
 /** Bosh ayvon: sakkiz bo'lma, vositalar shu yerda turadi. Boshqa bazalarda ayvon SHED_W enida va bo'sh */
 export const AYVON = { x: -86.25, z: -72, w: 50, h: 13 }, SHED_W = 37.5, BAY_W = 6.25;
 export const VALLEY = 400;          // tog'lar shu radiusdan boshlanadi
@@ -100,7 +103,7 @@ export const RULES = {
   storage: 72, marketBonus: 1.5,
   treeCost: 150000, treeGrow: 4 * H, rest: 0.1 / H, chemGone: 0.4 / (12 * H),
   litterStart: 9, litterMax: 12, litterCoins: 50000, litterRadius: 4.5, litterEvery: 30,
-  wearPerMeter: 1 / 9000, wearPerHit: 0.012, fixCost: 4e6,
+  wearPerMeter: 1 / 9000, wearPerHit: 0.012, fineWear: 0.02, fixCost: 4e6,
   // Salarka: bir litri 15 000 so'm. burn — sarfi, litr/soniya: joyida turganda, gaz bosilganda, vosita yer tortganda
   fuel: 15000, burn: [0.004, 0.045, 0.06], low: 0.15, gift: 10,
   // Yo'l belgisi, ustuncha yoki to'siqqa urilsa: bitta bazaviy hisoblash miqdori
@@ -162,5 +165,5 @@ export const KITS = [
 export const KIT_AT = { x: -68, z: -51.25 };
 export const PAINTS = [0x0f9aa0, 0xc8321f, 0x2460b8, 0xe8811a, 0xe9b41c, 0x414a53, 0x9dbe23];
 /** Simyog'ochlar: yo'l kirishlarini to'smasligi uchun ba'zilari surilgan */
-export const POLES_EW = [-390, -360, -330, -300, -270, -232, -200, -172, -146, -108, -84, -56, -28, 30, 68, 98, 122, 180, 210, 240, 282, 312, 342, 372], POLES_NS = [-390, -360, -330, -300, -270, -246, -212, -180, -162, -134, -104, -78, -44, 53, 90, 124, 152, 180, 208, 250, 280, 310, 340, 370];
+export const POLES_EW = [-390, -360, -330, -300, -270, -232, -200, -180, -146, -108, -84, -56, -28, 30, 68, 98, 122, 180, 210, 240, 282, 312, 342, 372], POLES_NS = [-390, -360, -330, -300, -270, -246, -212, -180, -162, -134, -104, -78, -44, 53, 90, 124, 152, 180, 208, 250, 280, 310, 340, 370];
 export const riverX = (z: number) => 150 + Math.sin(z / 60) * 10;

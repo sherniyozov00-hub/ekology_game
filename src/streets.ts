@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { POLES_EW, POLES_NS, riverX } from './config';
 import { ANI, gritty, shiny } from './look';
-import { BAY, BAYS, CROSSES, EAST, END, LANES, NODE, ROAD, ROADS, TURN, VILLAGES, WALK, WEST, fromBay, inBay, onStop, type Cross } from './map';
+import { BAY, BAYS, CROSSES, DRIVE, EAST, END, LANES, LINE, NODE, ROAD, WIDER, ROADS, TURN, VILLAGES, WALK, WEST, fromBay, inBay, onStop, type Cross } from './map';
 import { box, solid, still, type Part } from './models';
 import { seeThrough } from './trees';
 
+/** Simyog'ochlar qatori: yo'l o'qidan masofa */
+export const SIDE = 7.5 + WIDER;
 const rng = (s: number) => { let a = s * 997 + 3; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
 type C2 = CanvasRenderingContext2D;
 function tex(w: number, h: number, draw: (c: C2) => void, repeat = true) {
@@ -45,7 +47,7 @@ function crossShape(c: Cross): [number, number][] {
   return p.sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
 }
 /** wall/post — to'qnashuv uchun */
-export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w: number, d: number) => void, post: (x: number, z: number, r: number) => void, height: (x: number, z: number) => number) {
+export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w: number, d: number, rot?: number, guard?: 'rail') => void, post: (x: number, z: number, r: number) => void, height: (x: number, z: number) => number) {
   const lanes = LANES;
   /* ---------- Asfalt ---------- */
   /** Tekis rang ustida har nuqtada ozgina farq: katta rasm ham bir zumda chiziladi */
@@ -56,11 +58,10 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   const TAR: [number, number, number] = [80, 84, 89], blot = (c: C2, w: number, h: number, n: number, seed: number) => { const r = rng(seed); for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h, R = 30 + r() * 120, g = c.createRadialGradient(x, y, 0, x, y, R), k = r() < 0.5 ? '20,22,25' : '150,152,150'; g.addColorStop(0, `rgba(${k},.1)`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; c.fillRect(x - R, y - R, R * 2, R * 2); } };
   const main = tex(1024, 2048, c => {
     tone(c, 1024, 2048, TAR, 15); blot(c, 1024, 2048, 46, 31); c.scale(4, 4);
-    for (const x of [44, 90, 166, 212]) { const g = c.createLinearGradient(x - 15, 0, x + 15, 0); g.addColorStop(0, '#24282b00'); g.addColorStop(0.5, '#24282b4a'); g.addColorStop(1, '#24282b00'); c.fillStyle = g; c.fillRect(x - 15, 0, 30, 512); } // g'ildirak izi
+    const M = 256 / (ROAD * 2), C = 128, side = (ROAD - LINE) * M; for (const x of [C - (DRIVE + 1) * M, C - (DRIVE - 1) * M, C + (DRIVE - 1) * M, C + (DRIVE + 1) * M]) { const g = c.createLinearGradient(x - 15, 0, x + 15, 0); g.addColorStop(0, '#24282b00'); g.addColorStop(0.5, '#24282b4a'); g.addColorStop(1, '#24282b00'); c.fillStyle = g; c.fillRect(x - 15, 0, 30, 512); } // g'ildirak izi
     const r = rng(8); c.lineCap = c.lineJoin = 'round'; for (let i = 0; i < 3; i++) { let x = 30 + r() * 196, y = r() * 430; const p: [number, number][] = [[x, y]]; for (let k = 0; k < 26; k++) { x += (r() - 0.5) * 6; y += 1.5 + r() * 4; p.push([x, y]); } for (const [w, col] of [[1.6, '#2a2d3066'], [0.4, '#262a2d']] as [number, string][]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); p.forEach(q => c.lineTo(...q)); c.stroke(); } } // yoriq va uning quyma chokі
-    c.fillStyle = '#43484d'; c.fillRect(150, 330, 58, 86); c.strokeStyle = '#2b2f33'; c.lineWidth = 1.2; c.strokeRect(150, 330, 58, 86);
-    c.fillStyle = '#f1efe6'; c.fillRect(10, 0, 4.4, 512); c.fillRect(241.6, 0, 4.4, 512); for (const y of [40, 296]) c.fillRect(125.6, y, 4.8, 150);
-    for (let i = 0; i < 2600; i++) { const e = r(), x = e < 0.4 ? 10 + r() * 4.4 : e < 0.8 ? 241.6 + r() * 4.4 : 125.6 + r() * 4.8; c.fillStyle = `rgba(84,88,92,${r() * 0.6})`; c.fillRect(x, r() * 512, 0.3 + r() * 0.8, 0.3 + r() * 1.3); } // bo'yoq yeyilgan joylar
+    c.fillStyle = '#f1efe6'; const lw = 0.2 * M; c.fillRect(C - side - lw / 2, 0, lw, 512); c.fillRect(C + side - lw / 2, 0, lw, 512); for (const y of [40, 296]) c.fillRect(C - lw / 2, y, lw, 150);
+    for (let i = 0; i < 2600; i++) { const e = r(), x = (e < 0.4 ? C - side : e < 0.8 ? C + side : C) + (r() - 0.5) * lw; c.fillStyle = `rgba(84,88,92,${r() * 0.6})`; c.fillRect(x, r() * 512, 0.3 + r() * 0.8, 0.3 + r() * 1.3); } // bo'yoq yeyilgan joylar
   });
   const asphalt = tex(1024, 1024, c => { tone(c, 1024, 1024, TAR, 15); blot(c, 1024, 1024, 22, 32); }), mMain = gritty(new THREE.MeshLambertMaterial({ map: main, ...OFF(3) }), 'asphalt'), mPlain = gritty(new THREE.MeshLambertMaterial({ map: asphalt, ...OFF(3) }), 'asphalt');
   // Shag'al yelka: cheti o'tga asta singib ketadi
@@ -78,7 +79,7 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
     const g = new THREE.ShapeGeometry(new THREE.Shape(crossShape(c).map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, 0.07, 0), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 7, u.getY(i) / 7); nodes.push(move(g, c));
     const bend = (cx: number, cz: number, R: number, q: number) => span(q - Math.PI / 4, q + Math.PI / 4, 12).map((t): [number, number] => [cx + Math.cos(t) * R, cz + Math.sin(t) * R]);
     /** Chet chizig'i va shag'al: nuqtalar shunday buriladiki, tashqi tomoni markazdan narida bo'ladi */
-    const rim = (p: [number, number][], ox = 0, oz = 0) => { const m = p[p.length >> 1], o = p[(p.length >> 1) - 1], out = (m[1] - o[1]) * (m[0] - ox) - (m[0] - o[0]) * (m[1] - oz) > 0, Q = out ? p : [...p].reverse(); lines.push(move(ribbon(Q, -0.45, -0.3, 0.078, 1), c)); arcs.push(move(ribbon(Q, -0.1, 1.9, 0.055, 8), c)); };
+    const rim = (p: [number, number][], ox = 0, oz = 0) => { const m = p[p.length >> 1], o = p[(p.length >> 1) - 1], out = (m[1] - o[1]) * (m[0] - ox) - (m[0] - o[0]) * (m[1] - oz) > 0, Q = out ? p : [...p].reverse(); lines.push(move(ribbon(Q, -LINE - 0.1, -LINE + 0.1, 0.078, 1), c)); arcs.push(move(ribbon(Q, -0.1, 1.9, 0.055, 8), c)); };
     for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) if ((sx > 0 ? c.e : c.w) && (sz > 0 ? c.s : c.n)) rim(bend(sx * NODE, sz * NODE, TURN, Math.atan2(-sz, -sx)));
     const arms = +c.e + +c.w + +c.n + +c.s; // tarmoq yo'q tomonning cheti
     if (arms === 2) { const sx = c.e ? 1 : -1, sz = c.s ? 1 : -1; rim(bend(sx * NODE, sz * NODE, TURN + ROAD * 2, Math.atan2(-sz, -sx)), sx * NODE, sz * NODE); }
@@ -87,11 +88,11 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   put(scene, nodes, mPlain, 2); put(scene, arcs, mEdge, 1);
   const white = new THREE.MeshLambertMaterial({ color: 0xeceae0, ...OFF(5) });
   /* Zebra, to'xtash chizig'i, yo'nalish o'qlari */
-  const zebra = tex(1024, 384, c => { c.scale(4, 4); c.fillStyle = '#efede4'; for (let i = 0; i < 9; i++) c.fillRect(8 + i * 27.6, 4, 17, 88); c.globalCompositeOperation = 'destination-out'; const r = rng(12); for (let i = 0; i < 5200; i++) { c.fillStyle = `rgba(0,0,0,${r() * 0.55})`; c.fillRect(r() * 256, r() * 96, 0.3 + r() * 1.1, 0.3 + r() * 1.1); } }, false);
+  const zebra = tex(1024, 384, c => { c.scale(4, 4); c.fillStyle = '#efede4'; for (let i = 0; i < 14; i++) c.fillRect(6 + i * 17.7, 4, 11, 88); c.globalCompositeOperation = 'destination-out'; const r = rng(12); for (let i = 0; i < 5200; i++) { c.fillStyle = `rgba(0,0,0,${r() * 0.55})`; c.fillRect(r() * 256, r() * 96, 0.3 + r() * 1.1, 0.3 + r() * 1.1); } }, false);
   const arrows = tex(512, 512, c => { c.scale(2, 2); c.strokeStyle = c.fillStyle = '#efede4'; c.lineWidth = 17; c.beginPath(); c.moveTo(128, 246); c.lineTo(128, 66); c.stroke(); c.beginPath(); c.moveTo(128, 6); c.lineTo(162, 76); c.lineTo(94, 76); c.fill(); for (const k of [-1, 1]) { c.beginPath(); c.moveTo(128, 190); c.quadraticCurveTo(128, 138, 128 + k * 58, 134); c.stroke(); c.beginPath(); c.moveTo(128 + k * 112, 134); c.lineTo(128 + k * 54, 104); c.lineTo(128 + k * 54, 164); c.fill(); } }, false);
   const mz = new THREE.MeshLambertMaterial({ map: zebra, transparent: true, depthWrite: false, ...OFF(5) }), ma = new THREE.MeshLambertMaterial({ map: arrows, transparent: true, depthWrite: false, ...OFF(5) }), zs: THREE.BufferGeometry[] = [], as: THREE.BufferGeometry[] = [];
-  for (const c of CROSSES) { const arms = [c.s, c.e, c.n, c.w], n = arms.filter(Boolean).length; if (n > 2) for (let i = 0; i < 4; i++) if (arms[i]) { const r = i * Math.PI / 2, at = (g: THREE.BufferGeometry) => move(g.rotateY(r), c); zs.push(at(flat(7.4, 2.9, 0, 0.08, 12.4))); lines.push(at(flat(3.5, 0.42, 1.95, 0.08, 14.9))); if (n === 4) as.push(at(flat(1.7, 4.2, 1.95, 0.08, 20))); } }
-  for (const v of VILLAGES) zs.push(flat(7.4, 2.9, v.x, 0.08, (v.a + v.b) / 2)); put(scene, zs, mz, 3); put(scene, as, ma, 3); put(scene, lines, white, 3);
+  for (const c of CROSSES) { const arms = [c.s, c.e, c.n, c.w], n = arms.filter(Boolean).length; if (n > 2) for (let i = 0; i < 4; i++) if (arms[i]) { const r = i * Math.PI / 2, at = (g: THREE.BufferGeometry) => move(g.rotateY(r), c); zs.push(at(flat(ROAD * 2 - 1.2, 3.2, 0, 0.08, NODE + 2.4))); lines.push(at(flat(ROAD - LINE - 0.3, 0.45, (ROAD - LINE) / 2, 0.08, NODE + 5.1))); if (n === 4) as.push(at(flat(1.9, 4.6, DRIVE, 0.08, NODE + 10.5))); } }
+  for (const v of VILLAGES) zs.push(flat(ROAD * 2 - 1.2, 3.2, v.x, 0.08, (v.a + v.b) / 2)); put(scene, zs, mz, 3); put(scene, as, ma, 3); put(scene, lines, white, 3);
 
   /* ---------- Tuproq yo'llarning asfaltga tutashuvi ---------- */
   const gravel = tex(512, 512, c => { tone(c, 512, 512, [189, 162, 116], 26); blot(c, 512, 512, 14, 33); }), mg = gritty(new THREE.MeshLambertMaterial({ map: gravel, ...OFF(3) }), 'dirt', 0.55), ap: THREE.BufferGeometry[] = [];
@@ -108,8 +109,8 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   const quad = (p: [number, number][], y: number, per: number) => { const n = p.map(([x, z]) => new THREE.Vector2(x, -z)); if (THREE.ShapeUtils.area(n) < 0) n.reverse(); const g = new THREE.ShapeGeometry(new THREE.Shape(n)).rotateX(-Math.PI / 2).translate(0, y, 0), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / per, u.getY(i) / per); return g; };
   for (const b of BAYS) {
     const P = (u: number, v: number) => fromBay(b, u, v), H = BAY.half, L = H + BAY.taper, D = ROAD + BAY.deep, rect = (u0: number, u1: number, v0: number, v1: number): [number, number][] => [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)];
-    pockets.push(quad([P(-L, ROAD - 0.05), P(L, ROAD - 0.05), P(H, D), P(-H, D)], 0.071, 7)); cover.push(quad(rect(-L + 1.4, L - 1.4, ROAD - 0.6, ROAD + 0.1), 0.074, 7)); for (let u = -L + 1.6; u < L - 1.9; u += 2) dash.push(quad(rect(u, u + 1, ROAD - 0.47, ROAD - 0.33), 0.08, 1));
-    for (const k of [-1, 1]) dash.push(quad([P(k * L, ROAD - 0.42), P(k * (L + 0.02), ROAD - 0.28), P(k * H, D - 0.14), P(k * H, D - 0.28)], 0.079, 1)); dash.push(quad(rect(-H, H, D - 0.28, D - 0.14), 0.079, 1));
+    pockets.push(quad([P(-L, ROAD - 0.05), P(L, ROAD - 0.05), P(H, D), P(-H, D)], 0.071, 7)); cover.push(quad(rect(-L + 1.4, L - 1.4, ROAD - LINE - 0.14, ROAD + 0.1), 0.074, 7)); for (let u = -L + 1.6; u < L - 1.9; u += 2) dash.push(quad(rect(u, u + 1, ROAD - LINE - 0.1, ROAD - LINE + 0.1), 0.08, 1));
+    for (const k of [-1, 1]) dash.push(quad([P(k * L, ROAD - LINE - 0.1), P(k * (L + 0.02), ROAD - LINE + 0.1), P(k * H, D - 0.14), P(k * H, D - 0.28)], 0.079, 1)); dash.push(quad(rect(-H, H, D - 0.28, D - 0.14), 0.079, 1));
     { const g = new THREE.PlaneGeometry(2.5, 4.2).rotateX(-Math.PI / 2).rotateY(b.ew ? (b.side > 0 ? -Math.PI / 2 : Math.PI / 2) : b.side > 0 ? 0 : Math.PI), [x, z] = P(0, ROAD + 1.4); words.push(g.translate(x, 0.08, z)); }
     { const w = BAY.far - BAY.near, g = flat(b.ew ? BAY.plat * 2 : w, b.ew ? w : BAY.plat * 2, 0, 0.17, 0), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, q.getX(i) / 2, q.getZ(i) / 2); const [x, z] = P(0, (BAY.near + BAY.far) / 2); walk.push(g.translate(x, 0, z)); }
     const kb = (u: number, v: number, lu: number, lv: number, h = 0.24) => { const [x, z] = P(u, v); kerb.push(box(b.ew ? lu : lv, h, b.ew ? lv : lu, 0xd9d5ca, x, 0.075, z)); }; kb(0, BAY.near - 0.08, BAY.plat * 2, 0.18); kb(0, BAY.far + 0.06, BAY.plat * 2, 0.14, 0.2); for (const k of [-1, 1]) kb(k * (BAY.plat - 0.08), (BAY.near + BAY.far) / 2, 0.16, BAY.far - BAY.near + 0.26, 0.236);
@@ -122,7 +123,7 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
 
   /* ---------- Simyog'och simlari ---------- */
   const wires: number[] = [], sag = (a: THREE.Vector3, b: THREE.Vector3) => { const n = 9, d = a.distanceTo(b) * 0.028; let p = a.clone(); for (let i = 1; i <= n; i++) { const t = i / n, q = a.clone().lerp(b, t); q.y -= Math.sin(t * Math.PI) * d; wires.push(p.x, p.y, p.z, q.x, q.y, q.z); p = q; } };
-  const run = (list: number[], ew: boolean) => { for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i]; if (b - a > 70) continue; for (const o of [-0.75, 0, 0.75]) { const P = (v: number) => (ew ? new THREE.Vector3(v, height(v, 7.5) + 8, 7.5 + o) : new THREE.Vector3(-7.5 + o, height(-7.5, v) + 8, v)); sag(P(a), P(b)); } } };
+  const run = (list: number[], ew: boolean) => { for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i]; if (b - a > 70) continue; for (const o of [-0.75, 0, 0.75]) { const P = (v: number) => (ew ? new THREE.Vector3(v, height(v, SIDE) + 8, SIDE + o) : new THREE.Vector3(-SIDE + o, height(-SIDE, v) + 8, v)); sag(P(a), P(b)); } } };
   run(POLES_EW, true); run(POLES_NS, false);
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x23272a })));
 
@@ -134,14 +135,14 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   /** Bo'laklarni bitta joyga burib qo'yadi */
   const place = (p: Part[], x: number, y: number, z: number, a: number) => { for (const q of p) { q.geo.rotateY(a).translate(x, y, z); st.push(q); } };
   const lamp = (x: number, z: number, dx: number, dz: number) => { const y = height(x, z); st.push(cyl(0.16, 0.5, IRON, x, y + 0.25, z), cyl(0.075, 6.4, STEEL, x, y + 3.4, z)); const a = box(Math.abs(dx) * 1.9 + 0.09, 0.09, Math.abs(dz) * 1.9 + 0.09, STEEL); a.geo.translate(x + dx * 0.9, y + 6.6, z + dz * 0.9); st.push(a, box(0.3 + Math.abs(dx) * 0.5, 0.13, 0.3 + Math.abs(dz) * 0.5, IRON, x + dx * 1.9, y + 6.58, z + dz * 1.9)); lampAt.push([x + dx * 1.9, z + dz * 1.9]); glow.push(box(0.2 + Math.abs(dx) * 0.42, 0.03, 0.2 + Math.abs(dz) * 0.42, 0xfff1c8, x + dx * 1.9, y + 6.5, z + dz * 1.9)); post(x, z, 0.16); st.push(cyl(0.04, 0.5, STEEL, x, y + 6.85, z)); panel(0.95, 0.6, x, y + 7.12, z, 0.45); };
-  for (const v of VILLAGES) for (let z = v.a + 6; z < v.b; z += 21) lamp(v.x + 7.35, z, -1, 0); for (const [x, z] of [[11.2, 11.2], [-11.2, -11.2]]) lamp(x, z, -Math.sign(x) * 0.72, -Math.sign(z) * 0.72);
+  for (const v of VILLAGES) for (let z = v.a + 6; z < v.b; z += 21) lamp(v.x + 7.35 + WIDER, z, -1, 0); for (const [x, z] of [[NODE + 1.2, NODE + 1.2], [-NODE - 1.2, -NODE - 1.2]]) lamp(x, z, -Math.sign(x) * 0.72, -Math.sign(z) * 0.72);
   /* Quyosh panelli skameyka: tepasidagi panel soya beradi, tunda chirog'i yonadi. k — yo'l o'qidan qaysi tomonda */
   const bench = (x: number, z: number, k: number) => {
     const y = height(x, z), p: Part[] = []; for (const q of [-0.92, 0.92]) p.push(box(0.09, 0.44, 0.07, IRON, 0.14, 0.22, q), box(0.09, 2.32, 0.07, IRON, -0.3, 1.16, q), box(0.5, 0.06, 0.07, IRON, -0.08, 0.44, q), box(0.95, 0.06, 0.07, IRON, 0.1, 2.3, q));
     for (let i = 0; i < 4; i++) p.push(box(0.105, 0.045, 2, WOOD, -0.18 + i * 0.125, 0.49, 0)); for (let i = 0; i < 3; i++) p.push(box(0.04, 0.105, 2, WOOD, -0.245, 0.68 + i * 0.13, 0)); p.push(box(0.05, 0.16, 0.24, 0x1f7f86, -0.24, 1.35, 0.5));
     place(p, x, y, z, k > 0 ? Math.PI : 0); panel(1.15, 1.95, x - k * 0.1, y + 2.37, z, 0.12); glow.push(box(0.05, 0.03, 1.5, 0xfff1c8, x - k * 0.1, y + 2.3, z)); wall(x, z, 0.42, 1);
   };
-  for (const [x, z] of [[7.85, -102.5], [7.85, -61], [-7.95, -92], [7.85, 64.5], [7.85, 88], [-7.95, 72], [WEST + 7.85, -115.5], [WEST + 7.85, -73.5], [WEST - 7.85, -96], [WEST - 7.85, -52], [EAST + 7.85, 34.5], [EAST + 7.85, 76], [EAST - 7.85, 32]]) bench(x, z, x > WEST + 100 && x < EAST - 100 ? Math.sign(x) : Math.sign(x < 0 ? x - WEST : x - EAST));
+  for (const [x, z] of [[7.85 + WIDER, -102.5], [7.85 + WIDER, -61], [-7.95 - WIDER, -92], [7.85 + WIDER, 64.5], [7.85 + WIDER, 88], [-7.95 - WIDER, 72], [WEST + 7.85 + WIDER, -115.5], [WEST + 7.85 + WIDER, -73.5], [WEST - 7.85 - WIDER, -96], [WEST - 7.85 - WIDER, -52], [EAST + 7.85 + WIDER, 34.5], [EAST + 7.85 + WIDER, 76], [EAST - 7.85 - WIDER, 32]]) bench(x, z, x > WEST + 100 && x < EAST - 100 ? Math.sign(x) : Math.sign(x < 0 ? x - WEST : x - EAST));
   /* Bekat: quyosh panelli tom, shisha devor, skameyka, jadval, chiroq, uch xil chiqindi qutisi, belgi. x — yo'ldan tashqariga, −z — harakat tomonga */
   const panes: THREE.BufferGeometry[] = [], faces: { m: THREE.Texture; g: THREE.BufferGeometry }[] = [];
   for (const b of BAYS) {
@@ -163,11 +164,25 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   { const times: THREE.BufferGeometry[] = [], signs: THREE.BufferGeometry[] = []; for (const b of BAYS) { const a = b.ew ? (b.side > 0 ? -Math.PI / 2 : Math.PI / 2) : b.side > 0 ? 0 : Math.PI, [X, Z] = fromBay(b, 0, ROAD + 4.75), spin = (g: THREE.BufferGeometry) => g.rotateY(a).translate(X, 0.17, Z); times.push(spin(new THREE.PlaneGeometry(0.82, 1.2).rotateY(-Math.PI / 2).translate(0.66, 1.45, 1.75))); for (const k of [0, Math.PI]) signs.push(spin(new THREE.PlaneGeometry(0.8, 0.8).rotateY(k).translate(-1.35, 2.72, -5.1 + (k ? -0.06 : 0.06)))); }
     faces.push({ m: time, g: mergeGeometries(times) }, { m: stopSign, g: mergeGeometries(signs) }); for (const { m, g } of faces) { const o = new THREE.Mesh(g, seeThrough(new THREE.MeshLambertMaterial({ map: m }))); o.receiveShadow = true; scene.add(o); } }
   scene.add(new THREE.Mesh(mergeGeometries(panes), new THREE.MeshPhongMaterial({ color: 0xa9d6dc, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })));
-  const rail = (a: number, b: number, z: number, side: number) => { st.push(box(b - a, 0.3, 0.05, 0xc4ccd0, (a + b) / 2, 0.68, z), box(b - a, 0.05, 0.09, 0x9aa5ab, (a + b) / 2, 0.68, z)); for (let x = a + 0.5; x < b; x += 2) st.push(box(0.1, 0.85, 0.12, 0x8a959c, x, 0.4, z + side * 0.09)); for (let x = a + 1.5; x < b; x += 6) st.push(box(0.12, 0.08, 0.02, 0xe8412f, x, 0.68, z - side * 0.06)); wall((a + b) / 2, z, (b - a) / 2, 0.1); };
-  for (const r of ROADS) if (r.ew) { const rx = riverX(r.at); for (const k of [-1, 1]) { rail(rx - 32, rx - 16.2, r.at + k * 5.4, k); rail(rx + 16.2, rx + (r.at ? 26 : 20.2), r.at + k * 5.4, k); } }
-  for (const k of [-1, 1]) for (const q of [-1, 1]) { const e = [END - 36, END - 12].map(v => v * q).sort((m, n) => m - n); rail(e[0], e[1], k * 5.4, k); }
-  const railZ = (a: number, b: number, x: number) => { st.push(box(0.05, 0.3, b - a, 0xc4ccd0, x, 0.68, (a + b) / 2)); for (let z = a + 0.5; z < b; z += 2) st.push(box(0.12, 0.85, 0.1, 0x8a959c, x + Math.sign(x) * 0.09, 0.4, z)); wall(x, (a + b) / 2, 0.1, (b - a) / 2); };
-  for (const k of [-1, 1]) for (const [a, b] of [[12 - END, 36 - END], [END - 36, END - 12]].map(e => [Math.min(...e), Math.max(...e)])) railZ(a, b, k * 5.4);
+  /* Temir to'siq: to'lqinsimon tunuka, har 2 metrda ustun, qizil-oq qaytargichlar. pts bo'ylab, side: yo'l qaysi tomonda (1 — o'ngda) */
+  const WAVE: [number, number][] = [[0, 0.5], [0.05, 0.55], [0.05, 0.6], [0, 0.65], [0.05, 0.7], [0.05, 0.75], [0, 0.8], [-0.025, 0.8], [0.02, 0.75], [0.02, 0.7], [-0.03, 0.65], [0.02, 0.6], [0.02, 0.55], [-0.025, 0.5], [0, 0.5]];
+  const guard = (pts: [number, number][], side: number) => {
+    const at = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0], p[1], -(b[1] - a[1]) / L * side, (b[0] - a[0]) / L * side]; }), pos: number[] = [], col: number[] = [], c = new THREE.Color();
+    for (let i = 1; i < at.length; i++) { const A = at[i - 1], B = at[i], P = (o: number[], q: [number, number]) => [o[0] + o[2] * q[0], q[1], o[1] + o[3] * q[0]]; for (let k = 1; k < WAVE.length; k++) { c.set(k < 7 ? 0xc9d1d5 : 0x8c979d).multiplyScalar(k === 3 || k === 4 ? 0.86 : 1); const q = side > 0 ? [P(A, WAVE[k - 1]), P(B, WAVE[k - 1]), P(A, WAVE[k]), P(A, WAVE[k]), P(B, WAVE[k - 1]), P(B, WAVE[k])] : [P(A, WAVE[k - 1]), P(A, WAVE[k]), P(B, WAVE[k - 1]), P(A, WAVE[k]), P(B, WAVE[k]), P(B, WAVE[k - 1])]; for (const v of q) { pos.push(...v); col.push(c.r, c.g, c.b); } }
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), rot = Math.atan2(dx, dz); wall((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 0.12, L / 2 + 0.05, rot, 'rail'); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); st.push({ ...box(1, 1, 1, 0), geo: g });
+    let run = 0, n = 0; for (let i = 1; i < at.length; i++) { const A = at[i - 1], B = at[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]), rot = Math.atan2(A[2], A[3]); for (; run < L - 0.01; run += 2, n++) { const t = run / L, x = A[0] + (B[0] - A[0]) * t, z = A[1] + (B[1] - A[1]) * t, y = height(x, z); place([box(0.09, 0.95, 0.13, 0x87939a, 0, 0.36 + Math.min(0, y) / 2, -0.09), box(0.07, 0.16, 0.06, 0x6f7a80, 0, 0.65, -0.03)], x, 0, z, rot); if (n % 3 === 1) place([box(0.1, 0.075, 0.015, n % 2 ? 0xe8412f : 0xf7f4ea, 0, 0.65, 0.022)], x, 0, z, rot); } run -= L; }
+    for (const e of [at[0], at[at.length - 1]]) place([solid(new THREE.CylinderGeometry(0.17, 0.17, 0.36, 12, 1, false), 0xf0b51e, 0, 0.65, -0.02)], e[0], 0, e[1], 0);
+  };
+  const G = ROAD + 1.4, ew = (z: number, a: number, b: number, side: number) => guard(Array.from({ length: Math.max(1, Math.round((b - a) / 14)) + 1 }, (_, i, l = Math.max(1, Math.round((b - a) / 14))): [number, number] => [a + (b - a) * i / l, z]), side), ns = (x: number, a: number, b: number, side: number) => guard(Array.from({ length: Math.max(1, Math.round((b - a) / 14)) + 1 }, (_, i, l = Math.max(1, Math.round((b - a) / 14))): [number, number] => [x, a + (b - a) * i / l]), side);
+  // Ko'prik oldi va tunnel og'zi
+  for (const r of ROADS) if (r.ew) { const rx = riverX(r.at); for (const k of [-1, 1]) { ew(r.at + k * G, rx - 32, rx - 16.2, -k); ew(r.at + k * G, rx + 16.2, rx + (r.at ? 26 : 20.2), -k); } }
+  for (const k of [-1, 1]) for (const [a, b] of [[12 - END, 40 - END], [END - 40, END - 12]]) { ew(k * G, a, b, -k); ns(k * G, a, b, k); }
+  // Aylanma yo'lning tashqi tomoni: bekat, qishloq va dala yo'li og'zi ochiq qoladi, burchaklarda egri to'siq
+  const open = (x: number, z: number) => BAYS.some(b => { const [u, w] = inBay(b, x, z); return Math.abs(u) < BAY.half + BAY.taper + 3 && w > 0 && w < ROAD + 8; }) || VILLAGES.some(v => Math.abs(x - v.x) < ROAD + 6 && z > v.a - 6 && z < v.b + 6) || lanes.some(l => Math.abs(x - l.x) < l.half + 9 && Math.abs(z - l.z) < l.half + 9) || CROSSES.some(c => Math.abs(x - c.x) < NODE + 9 && Math.abs(z - c.z) < NODE + 9);
+  const fenced: [boolean, number, number, number][] = [];
+  for (const r of ROADS) { if (!r.at) continue; const out = Math.sign(r.at), o = r.at + out * G; let from = NaN; for (let v = r.a; v <= r.b + 0.1; v += 2) { const [x, z] = r.ew ? [v, o] : [o, v], shut = v > r.b - 1 || open(x, z) || (r.ew && Math.abs(v - riverX(r.at)) < 36); if (!shut && isNaN(from)) from = v; if (shut && !isNaN(from)) { if (v - 2 - from > 18) { fenced.push([r.ew, o, from, v - 2]); if (r.ew) ew(o, from, v - 2, -out); else ns(o, from, v - 2, out); } from = NaN; } } }
+  for (const c of CROSSES) if (+c.e + +c.w + +c.n + +c.s === 2) { const sx = c.e ? 1 : -1, sz = c.s ? 1 : -1, cx = c.x + sx * NODE, cz = c.z + sz * NODE, R = TURN + ROAD + G, q = Math.atan2(-sz, -sx), p = Array.from({ length: 13 }, (_, i): [number, number] => { const t = q - Math.PI / 4 + Math.PI / 2 * i / 12; return [cx + Math.cos(t) * R, cz + Math.sin(t) * R]; }); guard(p, 1); }
   const post0 = seeThrough(gritty(new THREE.MeshLambertMaterial({ vertexColors: true }), 'house')); for (const [list, m] of [[st, post0], [kerb, null]] as [Part[], THREE.Material | null][]) for (const q of list) { q.geo.computeBoundingSphere(); const c = q.geo.boundingSphere!.center; still.put(q.geo, m ?? q.mat, c.x, c.z); }
   scene.add(new THREE.Mesh(mergeGeometries(glow.map(q => q.geo)), seeThrough(new THREE.MeshBasicMaterial({ vertexColors: true })))); solar.map = tex(512, 512, c => { const g = c.createLinearGradient(0, 0, 512, 512); g.addColorStop(0, '#1b3f86'); g.addColorStop(1, '#0c1f4c'); c.fillStyle = g; c.fillRect(0, 0, 512, 512); const n = 4, w = 512 / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { c.fillStyle = (x + y) % 2 ? '#ffffff0a' : '#0000000f'; c.fillRect(x * w, y * w, w, w); } c.strokeStyle = '#c9d6e4'; c.lineWidth = 5; for (let i = 0; i <= n; i++) { c.beginPath(); c.moveTo(i * w, 0); c.lineTo(i * w, 512); c.moveTo(0, i * w); c.lineTo(512, i * w); c.stroke(); } c.strokeStyle = '#8fa6c480'; c.lineWidth = 1.6; for (let i = 0; i < n * 8; i++) { c.beginPath(); c.moveTo(0, i * w / 8); c.lineTo(512, i * w / 8); c.stroke(); } });
   { const o = new THREE.Mesh(mergeGeometries(cells), solar); o.receiveShadow = true; scene.add(o); }
@@ -190,20 +205,20 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   /** a — belgi yuzi qaragan burchak: 0 — janubga */
   const sign = (k: keyof typeof T, x: number, z: number, a: number, y = 2.35) => soft.sign(T[k][0], T[k][1], T[k][2], T[k][3], x, z, a, y);
   const S = 0, N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2, P = Math.PI / 2;
-  /* Har bir belgi: harakat tomonning o'ng chetida, shag'al yelkadan tashqarida. Kichigi o'qdan 6.9 metr, keng taxtalarning ichki cheti 7 metr narida */
-  sign('stop', 6.9, 15.6, S); sign('stop', -6.9, -15.6, N); sign('main', -17, 6.9, W); sign('main', 17, -6.9, E);
-  for (const { x, a, b } of VILLAGES) { const m = (a + b) / 2; sign('walk', x + 7.5, m + 2.4, S); sign('walk', x - 7.5, m - 2.4, N); }
+  /* Har bir belgi: harakat tomonning o'ng chetida, shag'al yelkadan tashqarida. Kichigi yo'l chetidan 2.9 metr, keng taxtalarning ichki cheti 3 metr narida */
+  const A = 6.9 + WIDER, Z0 = NODE + 5.6; sign('stop', A, Z0, S); sign('stop', -A, -Z0, N); sign('main', -Z0 - 1.4, A, W); sign('main', Z0 + 1.4, -A, E);
+  for (const { x, a, b } of VILLAGES) { const m = (a + b) / 2; sign('walk', x + 7.5 + WIDER, m + 2.4, S); sign('walk', x - 7.5 - WIDER, m - 2.4, N); }
   // Qishloq nomi va tezlik chegarasi: [qishloq, x, z, qaragan tomoni]
-  for (const [i, x, z, a] of [[0, 8.5, -41.5, S], [0, -8.5, -126, N], [1, 8.5, 121, S], [1, -10.4, 45.6, N], [2, WEST + 8.5, -33, S], [2, WEST - 8.5, -138, N], [3, EAST + 8.5, 107, S], [3, EAST - 8.5, 13.6, N]] as [number, number, number, number][]) sign(`name${i}`, x, z, a, 1.9);
-  for (const [x, z, a] of [[6.9, -33.5, S], [-6.9, -138.5, N], [6.9, 126.5, S], [-6.9, 18.6, N], [WEST + 6.9, -26, S], [WEST - 6.9, -164, N], [EAST + 6.9, 114, S], [EAST - 6.9, -14, N]]) sign('speed', x, z, a);
-  sign('farm', -106, 6.9, W); sign('farm', -78, -6.9, E); sign('farm', 78, -6.9, E); sign('farm', 44, 6.9, W);
+  for (const [i, x, z, a] of [[0, 8.5 + WIDER, -41.5, S], [0, -8.5 - WIDER, -126, N], [1, 8.5 + WIDER, 121, S], [1, -10.4 - WIDER, 45.6, N], [2, WEST + 8.5 + WIDER, -33, S], [2, WEST - 8.5 - WIDER, -138, N], [3, EAST + 8.5 + WIDER, 107, S], [3, EAST - 8.5 - WIDER, 13.6, N]] as [number, number, number, number][]) sign(`name${i}`, x, z, a, 1.9);
+  for (const [x, z, a] of [[A, -33.5, S], [-A, -138.5, N], [A, 126.5, S], [-A, 18.6, N], [WEST + A, -26, S], [WEST - A, -164, N], [EAST + A, 114, S], [EAST - A, -14, N]]) sign('speed', x, z, a);
+  sign('farm', -106, A, W); sign('farm', -78, -A, E); sign('farm', 78, -A, E); sign('farm', 44, A, W);
   const far = (rows: [number, string][], x: number, z: number, a: number) => soft.sign(guide(rows), 'rect', 2.5, 0.12 + 0.56 * rows.length, x, z, a, 1.75 + rows.length * 0.12);
-  far([[-P, 'Garaj'], [P, 'Bozor'], [0, 'Qishloq']], 8.4, 58, S); far([[P, 'Garaj'], [-P, 'Bozor']], -8.4, -38.5, N); far([[0, 'Tomorqa'], [P, 'Garaj']], 71, -8.3, E); far([[0, 'Bozor'], [-P, 'Garaj']], -40, 8.9, W); far([[P, 'Tomorqa']], -123, 8.9, W); far([[0, 'Tomorqa']], -69, -8.3, E);
-  far([[P, 'Janubiy baza']], 8.4, 134, S); far([[-P, 'Janubiy baza']], -8.5, 98.5, N); far([[P, 'Bosh garaj'], [0, 'Janubiy yo\'l']], WEST + 8.4, 25, S); far([[-P, 'Quyosh stansiyasi']], EAST + 8.4, -44, S); far([[-P, 'Daryo ko\'prigi']], EAST + 8.4, 150, S);
+  far([[-P, 'Garaj'], [P, 'Bozor'], [0, 'Qishloq']], 8.4 + WIDER, 58, S); far([[P, 'Garaj'], [-P, 'Bozor']], -8.4 - WIDER, -38.5, N); far([[0, 'Tomorqa'], [P, 'Garaj']], 71, -8.3 - WIDER, E); far([[0, 'Bozor'], [-P, 'Garaj']], -40, 8.9 + WIDER, W); far([[P, 'Tomorqa']], -123, 8.9 + WIDER, W); far([[0, 'Tomorqa']], -69, -8.3 - WIDER, E);
+  far([[P, 'Janubiy baza']], 8.4 + WIDER, 134, S); far([[-P, 'Janubiy baza']], -8.5 - WIDER, 98.5, N); far([[P, 'Bosh garaj'], [0, 'Janubiy yo\'l']], WEST + 8.4 + WIDER, 25, S); far([[-P, 'Quyosh stansiyasi']], EAST + 8.4 + WIDER, -44, S); far([[-P, 'Daryo ko\'prigi']], EAST + 8.4 + WIDER, 150, S);
   // Yo'l cheti ustunchalari
   for (const r of ROADS) for (let v = Math.max(r.a, -END) + 14; v < r.b - 12; v += 14) for (const s of [-1, 1]) {
-    const x = r.ew ? v : r.at + s * 5.7, z = r.ew ? r.at + s * 5.7 : v; if (BAYS.some(b => { const [u, w] = inBay(b, x, z); return Math.abs(u) < BAY.half + BAY.taper + 2 && w > 0 && w < 12; }) || onStop(x, z, 1)) continue; if (Math.abs(v) > END - 40 || CROSSES.some(c => Math.abs(x - c.x) < 24 && Math.abs(z - c.z) < 24) || (r.ew && Math.abs(v - riverX(r.at)) < 34) || (!r.ew && VILLAGES.some(q => q.x === r.at && v > q.a - 4 && v < q.b + 4))) continue;
-    if (lanes.some(l => Math.abs(x - l.x) < l.half + 6 && Math.abs(z - l.z) < l.half + 6)) continue; soft.stake(x, z, r.ew);
+    const x = r.ew ? v : r.at + s * (ROAD + 1.75), z = r.ew ? r.at + s * (ROAD + 1.75) : v; if (BAYS.some(b => { const [u, w] = inBay(b, x, z); return Math.abs(u) < BAY.half + BAY.taper + 2 && w > 0 && w < ROAD + 8; }) || onStop(x, z, 1)) continue; if (Math.abs(v) > END - 40 || CROSSES.some(c => Math.abs(x - c.x) < NODE + 14 && Math.abs(z - c.z) < NODE + 14) || (r.ew && Math.abs(v - riverX(r.at)) < 34) || (!r.ew && VILLAGES.some(q => q.x === r.at && v > q.a - 4 && v < q.b + 4))) continue;
+    if (lanes.some(l => Math.abs(x - l.x) < l.half + 6 && Math.abs(z - l.z) < l.half + 6) || fenced.some(([e, o, a, b]) => e === r.ew && Math.abs((e ? z : x) - o) < 1 && (e ? x : z) > a - 3 && (e ? x : z) < b + 3)) continue; soft.stake(x, z, r.ew);
   }
   soft.done(); return soft;
 }

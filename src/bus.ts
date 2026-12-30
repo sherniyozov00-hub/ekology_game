@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shiny } from './look';
-import { BAY, BAYS, EAST, ROAD, SOUTH, inBay } from './map';
+import { BAY, BAYS, DRIVE, EAST, NODE, ROAD, SOUTH, inBay } from './map';
 import { solid, type Part } from './models';
 import { solar } from './streets';
 import type { Wall } from './world';
 
 /** Yo'nalish: o'ng qatorda, chapga burilib aylanadi. To'rtburchak chetlari va burchak radiusi */
-const X0 = -2, X1 = EAST + 2, Z0 = -2, Z1 = SOUTH + 2, R = 8, LONG = 9.6, WIDE = 2.5;
+const X0 = -DRIVE, X1 = EAST + DRIVE, Z0 = -DRIVE, Z1 = SOUTH + DRIVE, R = NODE + DRIVE, LONG = 9.6, WIDE = 2.5;
 interface Leg { x: number; z: number; dx: number; dz: number; len: number; turn: boolean }
 const LEGS: Leg[] = []; { const c: [number, number, number, number, number][] = [[X1 - R, Z0, -1, 0, X1 - X0 - 2 * R], [X0, Z0 + R, 0, 1, Z1 - Z0 - 2 * R], [X0 + R, Z1, 1, 0, X1 - X0 - 2 * R], [X1, Z1 - R, 0, -1, Z1 - Z0 - 2 * R]]; for (const [x, z, dx, dz, len] of c) LEGS.push({ x, z, dx, dz, len, turn: false }, { x: x + dx * len, z: z + dz * len, dx, dz, len: R * Math.PI / 2, turn: true }); }
 export const LOOP = LEGS.reduce((s, l) => s + l.len, 0);
@@ -18,7 +18,7 @@ export function route(s: number): { x: number; z: number; a: number } {
   s = ((s % LOOP) + LOOP) % LOOP; let i = 0; while (s > LEGS[i].len) s -= LEGS[i++].len; const l = LEGS[i];
   // Chapga burilish: chap tomon — (dz, −dx)
   const lx = l.dz, lz = -l.dx; if (l.turn) { const t = s / R, C = Math.cos(t), S = Math.sin(t); return { x: l.x + lx * R - lx * R * C + l.dx * R * S, z: l.z + lz * R - lz * R * C + l.dz * R * S, a: Math.atan2(l.dx * C + lx * S, l.dz * C + lz * S) }; }
-  let x = l.x + l.dx * s, z = l.z + l.dz * s, a = Math.atan2(l.dx, l.dz); const side = (q: number) => { let o = 0; for (const b of BAYS) { const [u, v] = inBay(b, l.x + l.dx * q, l.z + l.dz * q), d = Math.abs(u); if (v > 0 && v < ROAD && d < BAY.half + BAY.taper + 6) o = Math.max(o, 3.5 * ease(Math.max(0, Math.min(1, (BAY.half + BAY.taper + 4 - d) / (BAY.taper + 4.5))))); } return o; };
+  let x = l.x + l.dx * s, z = l.z + l.dz * s, a = Math.atan2(l.dx, l.dz); const side = (q: number) => { let o = 0; for (const b of BAYS) { const [u, v] = inBay(b, l.x + l.dx * q, l.z + l.dz * q), d = Math.abs(u); if (v > 0 && v < ROAD && d < BAY.half + BAY.taper + 6) o = Math.max(o, (ROAD + 1.5 - DRIVE) * ease(Math.max(0, Math.min(1, (BAY.half + BAY.taper + 4 - d) / (BAY.taper + 4.5))))); } return o; };
   const o = side(s); if (o > 0) { x -= lx * o; z -= lz * o; a -= Math.atan((side(s + 0.5) - side(s - 0.5)) * 1); } return { x, z, a };
 }
 /** Bekatlarning yo'nalishdagi o'rni */
@@ -48,7 +48,7 @@ export class Bus {
     { const q = [box(0.16, 0.14, 0.05, 0xffa21a, -1.08, 0.66, H - 0.0), box(0.16, 0.14, 0.05, 0xffa21a, -1.08, 0.7, -H - 0.006)], o = new THREE.Mesh(mergeGeometries(q.map(e => e.geo)), light); this.blink.push(o); r.add(o); }
     const text = new THREE.MeshBasicMaterial({ map: sheet(768, 96, c => { c.fillStyle = '#0b0f12'; c.fillRect(0, 0, 768, 96); c.fillStyle = '#ffb52e'; c.font = '700 62px Rubik,sans-serif'; c.textAlign = 'center'; c.fillText(name, 384, 70, 730); }) }), f = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.24), text); f.position.set(0, 2.72, H - 0.075); f.rotation.x = -0.05; r.add(f);
     const eco = new THREE.MeshLambertMaterial({ transparent: true, map: sheet(1024, 128, c => { c.fillStyle = '#ffffff'; c.font = '700 88px Rubik,sans-serif'; c.textAlign = 'center'; c.fillText('100% QUYOSH ENERGIYASI', 512, 96, 1000); }), polygonOffset: true, polygonOffsetFactor: -2 }); for (const k of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.325), eco); o.position.set(k * (W + 0.02), 0.86, 0); o.rotation.y = k * Math.PI / 2; r.add(o); }
-    scene.add(r); this.wall = wall(0, 0, WIDE / 2, LONG / 2); this.next = this.ahead(); this.place(0);
+    scene.add(r); this.wall = wall(0, 0, WIDE / 2, LONG / 2); this.wall.guard = 'bus'; this.next = this.ahead(); this.place(0);
   }
   private ahead() { let b = 1e9; for (const h of HALTS) { const d = (((h - this.s) % LOOP) + LOOP) % LOOP; if (d > 3) b = Math.min(b, d); } return this.s + b; }
   private place(dt: number) {
