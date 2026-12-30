@@ -10,7 +10,7 @@ import { buildBarn, buildHomes, buildMarket, plate } from './village';
 import { metres, waterMaterial } from './water';
 import { NAT } from './nature';
 import { craggy } from './relief';
-import { inFab, ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap } from './map';
+import { inFab, ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap, wireAt } from './map';
 import { box, cut, gather, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
 import { SIDE, buildStreets, type Soft } from './streets';
@@ -246,7 +246,7 @@ function village(scene: THREE.Scene) {
   for (const p of model('wooden_utility_pole')) seeThrough(p.mat);
   const pole = (x: number, z: number, rot: number) => { put('wooden_utility_pole', x, z, rot, false); addPost(x, z, 0.16); };
   for (const v of POLES_EW) pole(v, SIDE, P / 2); for (const v of POLES_NS) pole(-SIDE, v, 0);
-  FIELDS.forEach(f => { if (f.crop || f.rig) return; const z = f.z < 0 ? f.z - 6 : f.z + f.h + 6; if (onDirt(f.x + f.w / 2, z, 3) || roadGap(f.x + f.w / 2, z) < 12) return; for (let x = f.x + 3; x < f.x + f.w; x += 6) put('wire_fence', x, z, 0, false); addWall(f.x + f.w / 2, z, f.w / 2 + 1, 0.12); });
+  FIELDS.forEach(f => { const z = wireAt(f); if (z === null) return; for (let x = f.x + 3; x < f.x + f.w; x += 6) put('wire_fence', x, z, 0, false); addWall(f.x + f.w / 2, z, f.w / 2 + 1, 0.12); });
 }
 const HOMES: [number, number][] = [];
 /** Zapravka kolonkalari: shlang shu yerdan tortiladi */

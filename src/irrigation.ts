@@ -4,7 +4,7 @@ import { FIELDS, isYard, riverX } from './config';
 import { board } from './garage';
 import { levee } from './relief';
 import { metres, waterMaterial } from './water';
-import { CANALS, DAM_Z, FLUMES, POND, PUMPS, gapTo, type P2 } from './map';
+import { CANALS, DAM_Z, FLUMES, POND, PUMPS, gapTo, wireAt, type P2 } from './map';
 import { box, group, model, solid, still, type Model, type Part, stack } from './models';
 
 const GREY = 0xb9bab2, DARK = 0x8f918a, STEEL = 0x3a6f9c, RED = 0xc93326;
@@ -39,7 +39,9 @@ const YARD_FAR = 16.6;
 export function jetsOf(k: number): Jet[] {
   const d = FIELDS[k], X = d.x + d.w / 2; if (isYard(k)) return [-1, 1].flatMap(s => [0.18, 0.5, 0.82].map(u => ({ x: d.x + d.w * u, y: 1.25, z: d.z + d.h / 2 + s * (d.h / 2 + 0.85), a: s > 0 ? Math.PI : 0, far: YARD_FAR, ...(u === 0.5 ? { wide: 2 } : aim(d.w * 0.16, YARD_FAR, (u > 0.5 ? 1 : -1) * (s > 0 ? -1 : 1), 1.2)) })));
   const side = d.jet ?? (d.z < 0 ? 'n' : 's'), a = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[side], flat = side === 'n' || side === 's', far = (flat ? d.h : d.w) * 0.96, out = (flat ? d.w : d.h) * 0.22, turn = side === 'n' || side === 'e' ? 1 : -1;
-  return [-1, 1].map(s => (flat ? { x: X + s * d.w * 0.26, y: 1.7, z: side === 'n' ? d.z - 2.2 : d.z + d.h + 2.2, a, far, ...aim(out, far, s * turn, 0.75) } : { x: side === 'w' ? d.x - 2.2 : d.x + d.w + 2.2, y: 1.7, z: d.z + d.h / 2 + s * d.h * 0.26, a, far, ...aim(out, far, s * turn, 0.75) }));
+  // Simto'r bor tomonda to'p shu to'r yoniga suriladi: dala boshida burilayotgan traktorga xalaqit bermaydi
+  const w = wireAt(d), tight = w !== null && (w < d.z ? side === 'n' : side === 's') ? 2.9 : 0, reach = far + tight;
+  return [-1, 1].map(s => (flat ? { x: X + s * d.w * 0.26, y: 1.7, z: side === 'n' ? d.z - 2.2 - tight : d.z + d.h + 2.2 + tight, a, far: reach, ...aim(out * 0.96, reach, s * turn, 0.75 * far / reach) } : { x: side === 'w' ? d.x - 2.2 : d.x + d.w + 2.2, y: 1.7, z: d.z + d.h / 2 + s * d.h * 0.26, a, far, ...aim(out, far, s * turn, 0.75) }));
 }
 /** Suv yerga qaysi tomondan kiradi: 1 — g'arbdan, 2 — sharqdan, 3 — shimoldan, 4 — janubdan. Tomorqaga eng yaqin lotokdan */
 export function flowDir(k: number): number {

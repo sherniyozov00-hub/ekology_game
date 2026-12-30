@@ -96,3 +96,5 @@ export const FLATS: [number, number, number, number][] = [
 /** Ikkinchi va uchinchi baza: garaj markazi va burilishi (90° ga karrali) */
 export interface Base { x: number; z: number; rot: number; hall: boolean; shed: [number, number] | null }
 export const BASES: Base[] = [{ x: 60, z: 92, rot: -Math.PI / 2, hall: true, shed: [-8, -36] }, { x: 225, z: -60, rot: 0, hall: true, shed: null }];
+/** Dalaning yo'ldan uzoq chetida simto'r bormi: bo'lsa, uning z o'qidagi joyi */
+export const wireAt = (f: { x: number; z: number; w: number; h: number; crop?: unknown; rig?: boolean }): number | null => { if (f.crop || f.rig) return null; const z = f.z < 0 ? f.z - 6 : f.z + f.h + 6; return onDirt(f.x + f.w / 2, z, 3) || roadGap(f.x + f.w / 2, z) < 12 ? null : z; };

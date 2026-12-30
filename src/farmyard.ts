@@ -6,6 +6,7 @@ import { BEASTS, FIELDS, PENS, type Beast, type CropId } from './config';
 import type { Goods } from './actors';
 import { bake, box, group, model, solid, still, type Model, type Part, stack } from './models';
 import { fence } from './plants';
+import { wireAt } from './map';
 import { board } from './garage';
 import type { Sound } from './sound';
 
@@ -192,6 +193,6 @@ export function buildFarmyard(scene: THREE.Scene, wall: (x: number, z: number, w
   const at: [number, number, number, number, number?][] = [], kinds: CropId[] = [], put = (x: number, y: number, z: number, a: number, c: CropId) => { at.push([x, y, z, a, y * 3]); kinds.push(c); if (y < 0.2) post(x, z, 0.78); };
   const pile = (x: number, z: number, rows: number, deep: number, along: boolean, c: CropId) => { for (let d = 0; d < deep; d++) for (let r = 0; r < rows; r++) for (let i = 0; i < rows - r; i++) { const u = (i - (rows - r - 1) / 2) * 1.53, v = (d - (deep - 1) / 2) * 1.3; put(x + (along ? u : v), 0.06 + r * 1.31, z + (along ? v : u), along ? Math.PI / 2 : 0, c); } };
   pile(-123.4, -43, 3, 2, false, 'beda'); pile(-113, -51.5, 4, 2, false, 'bugdoy'); pile(-86, -52.6 + 6, 2, 1, true, 'bugdoy'); pile(-34.5, -55.5, 3, 2, false, 'beda'); pile(-44, -10.5, 3, 1, true, 'bugdoy');
-  const r = rnd(12); for (const f of FIELDS.slice(0, 5)) { const z = f.z < 0 ? f.z - 3 : f.z + f.h + 3; for (const u of [0.12, 0.2, 0.74, 0.9]) put(f.x + f.w * u + r() * 2, 0.05, z + (r() - 0.5) * 1.2, r() * 3, r() > 0.5 ? 'beda' : 'bugdoy'); }
+  const r = rnd(12); for (const f of FIELDS.slice(0, 5)) { const w = wireAt(f), s = f.z < 0 ? 1 : -1, z = w === null ? f.z < 0 ? f.z - 3 : f.z + f.h + 3 : w + s * 1.05; for (const u of [0.1, 0.17, 0.62, 0.92]) put(f.x + f.w * u + r() * 1.6, 0.05, z + s * r() * 0.12, r() * 3, r() > 0.5 ? 'beda' : 'bugdoy'); }
   return { racks, hay: { at, kinds }, fill: (g: Goods) => g.fill(kinds, i => at[i]) };
 }
