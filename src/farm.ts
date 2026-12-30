@@ -1,5 +1,5 @@
 // Ferma mantiqi (3D ga bog'liq emas): dala kataklari, press va yashiklar, pul, tabiat.
-import { KITS, START as HOME, isYard, BIGGER, COMBINE, HARVESTER, PENS, UPS, BIG_CART, CROPS, FIELDS, RULES, TOOLS, TRACTORS, type Beast, type CropId, type FieldCrop, type ToolId, type TractorDef, type UpId } from './config';
+import { KITS, START as HOME, isYard, BIGGER, COMBINE, HARVESTER, PENS, BEASTS, PRODUCE, STOCK, UPS, BIG_CART, CROPS, FIELDS, RULES, TOOLS, TRACTORS, type Beast, type Stock, type Produce, type CropId, type FieldCrop, type ToolId, type TractorDef, type UpId } from './config';
 import type { Roller } from './physics';
 import { GOALS, newDaily, type Daily } from './daily';
 import { TANGA } from './som';
@@ -23,7 +23,7 @@ export const CALM: Air = { temp: 24, wind: 3, hum: 0.45 };
 export type Dori = 'bio' | 'chem';
 export interface Farm {
   coins: number; fields: Field[]; bales: Bale[]; cart: CropId[]; store: CropId[]; trees: Tree[]; litter: Litter[];
-  part: Partial<Record<CropId, number>>; saplings: number; seed: FieldCrop; tool: ToolId; x: number; z: number; a: number; cleaned: number; water: number; wet: number[]; feed: Record<Beast, number>; wool: number; up: UpId[]; sun: number; seeds: Partial<Record<CropId, number>>; dung: number; log: Log; day: number; wear: number; tractor: number; garage: number[]; paints: number[]; big: ToolId[]; use: ToolId[]; done: Record<string, number>; don: number; dori: Record<Dori, number>; kind: Dori; chem: number;
+  part: Partial<Record<CropId, number>>; saplings: number; seed: FieldCrop; tool: ToolId; x: number; z: number; a: number; cleaned: number; water: number; wet: number[]; feed: Record<Beast, number>; wool: number; /** nechta sigir va tovuq bor, navbatdagi idish qancha to'lgan */ herd: Record<Stock, number>; made: Record<Stock, number>; up: UpId[]; sun: number; seeds: Partial<Record<CropId, number>>; dung: number; log: Log; day: number; wear: number; tractor: number; garage: number[]; paints: number[]; big: ToolId[]; use: ToolId[]; done: Record<string, number>; don: number; dori: Record<Dori, number>; kind: Dori; chem: number;
   /** Har bir traktorning tuningi va nomeri; mods — sotib olingan qismlar, hamma traktorga o'rnatsa bo'ladi */
   tune: Tune[]; plates: Plate[]; mods: string[]; kits: number[]; rate: number; nick: string;
   /** name — xo'jalik nomi; seen — dunyo oxirgi marta qachongacha hisoblangani (ms); past — oldingi kunlarda qilingan ishlar yig'indisi; daily — kunlik sovg'a va topshiriqlar */
@@ -39,7 +39,7 @@ export function newField(k: number): Field {
   return { fert: RULES.fert, sum: 0, time: 0, soft: 0, drip: 0, flow: 0, own: !d.wild, bug: Array(n).fill(0), hit: 9, look: Array(n).fill(crop === 'olma' ? 4 : d.crop ? 2 : live ? 6 : 0), dir: Array(n).fill(31), cols, rows, s: Array(n).fill(live ? 2 : 0), g: Array(n).fill(live ? START[crop] ?? 1 : 0), c: Array(n).fill(crop) };
 }
 const FREE = TRACTORS.flatMap((t, i) => (t.price ? [] : [i]));
-export const newFarm = (): Farm => ({ coins: RULES.coins, fields: FIELDS.map((_, k) => newField(k)), bales: [], cart: [], store: [], trees: [], litter: [], part: {}, saplings: 0, seed: 'bugdoy', tool: 'plow', ...HOME, cleaned: 0, water: RULES.water, wet: FIELDS.map(d => (d.crop ? 0.55 : 0.3)), wear: 0, tractor: 0, garage: FREE.slice(), feed: { sheep: 0.35, horse: 0.35 }, wool: 0.4, up: [], sun: 0, seeds: { ...RULES.seeds }, dung: 2, log: newLog(), day: 1, paints: TRACTORS.map(t => t.paint), big: [], use: [], done: {}, don: 0, dori: { bio: RULES.sprayPack, chem: 0 }, kind: 'bio', chem: 0, tune: TRACTORS.map(() => ({ plate: 1 })), plates: TRACTORS.map(() => ({ text: randomPlate(), at: 3 })), mods: [], kits: [], rate: 0, nick: '', name: '', seen: 0, past: newLog(), daily: newDaily(), v: 2, tanks: Array(TRACTORS.length + 1).fill(1), trip: { l: 0, km: 0 }, donSum: 0, promo: [], helped: 0, orders: newOrders() });
+export const newFarm = (): Farm => ({ coins: RULES.coins, fields: FIELDS.map((_, k) => newField(k)), bales: [], cart: [], store: [], trees: [], litter: [], part: {}, saplings: 0, seed: 'bugdoy', tool: 'plow', ...HOME, cleaned: 0, water: RULES.water, wet: FIELDS.map(d => (d.crop ? 0.55 : 0.3)), wear: 0, tractor: 0, garage: FREE.slice(), feed: { sheep: 0.35, horse: 0.35, cow: 0.5, hen: 0.5 }, wool: 0.4, herd: { cow: STOCK.cow.from, hen: STOCK.hen.from }, made: { cow: 0.4, hen: 0.6 }, up: [], sun: 0, seeds: { ...RULES.seeds }, dung: 2, log: newLog(), day: 1, paints: TRACTORS.map(t => t.paint), big: [], use: [], done: {}, don: 0, dori: { bio: RULES.sprayPack, chem: 0 }, kind: 'bio', chem: 0, tune: TRACTORS.map(() => ({ plate: 1 })), plates: TRACTORS.map(() => ({ text: randomPlate(), at: 3 })), mods: [], kits: [], rate: 0, nick: '', name: '', seen: 0, past: newLog(), daily: newDaily(), v: 2, tanks: Array(TRACTORS.length + 1).fill(1), trip: { l: 0, km: 0 }, donSum: 0, promo: [], helped: 0, orders: newOrders() });
 /** Birinchi daqiqalar: yo'lda tayyor o'ramlar yotadi, arava ulangan. O'yinchi darrov yuklab, sotib, tangasini ko'radi */
 export function starter(fm: Farm): Farm { fm.tool = 'cart'; [[-50, -40.5], [-46.5, -40.8], [-43, -40.4], [-46.6, -37.6], [-43.2, -37.4]].forEach(([x, z], i) => fm.bales.push({ x, z, rot: i * 1.3, c: 'beda', y: 0.6, vx: 0, vz: 0, box: false })); return fm; }
 /** Saqlash uchun ixcham ko'rinish: faqat olingan yerlar, har katak bitta belgi. Telefonda har safar minglab sonni yozmaslik uchun */
@@ -58,7 +58,7 @@ function toSom(o: Partial<Farm>): Partial<Farm> {
 export function upgrade(was: Partial<Farm> & { paint?: number }): Farm {
   const old = toSom(was) as Partial<Farm> & { paint?: number };
   const base = newFarm(), fields = base.fields.map((f, k) => { const o = refit(unpack(old.fields?.[k]), f); return o && o.cols === f.cols && o.rows === f.rows && o.s?.length === f.s.length ? { ...f, ...o, flow: 0, look: o.look ?? o.s.map((s, i) => (FIELDS[k].crop === 'olma' ? 4 : s === 2 ? (FIELDS[k].crop ? 2 : o.c[i] === 'beda' ? 6 : 7) : s === 1 ? 1 : FIELDS[k].crop ? 5 : 0)), dir: o.dir ?? f.dir, bug: o.bug ?? f.bug, hit: o.hit ?? 9 } : f; });
-  return { ...base, ...old, ...HOME, feed: { ...base.feed, ...old.feed }, dori: { ...base.dori, ...old.dori }, fields, part: old.part ?? {}, wet: FIELDS.map((_, k) => (old.seeds ? old.wet?.[k] : undefined) ?? base.wet[k]), seeds: { ...base.seeds, ...old.seeds }, log: { ...base.log, ...old.log }, past: { ...base.past, ...old.past }, daily: { ...base.daily, ...old.daily }, name: old.name ?? '', seen: old.seen ?? 0, v: 2, tanks: base.tanks.map((v, i) => old.tanks?.[i] ?? (i === old.tractor ? (old as { fuel?: number }).fuel ?? v : v)), trip: old.trip ?? { l: 0, km: 0 }, donSum: old.donSum ?? (old.don ?? 0) * 3200, promo: old.promo ?? [], helped: old.helped ?? 0, orders: old.orders ? { ...old.orders, list: old.orders.list.filter(o => CROPS[o.crop]) } : newOrders(), trees: old.trees ?? [], paints: TRACTORS.map((t, i) => old.paints?.[i] ?? (i ? t.paint : old.paint ?? t.paint)), garage: [...new Set([...FREE, ...(old.garage ?? [])])], tune: TRACTORS.map((_, i) => old.tune?.[i] ?? base.tune[i]), plates: TRACTORS.map((_, i) => old.plates?.[i] ?? base.plates[i]), mods: old.mods ?? [], kits: old.kits ?? [], rate: old.rate ?? 0, nick: old.nick ?? '', tool: TRACTORS[old.tractor ?? 0]?.moto ? 'cart' : old.tool && Object.keys(TOOLS).includes(old.tool) ? old.tool : 'plow' };
+  return { ...base, ...old, ...HOME, feed: { ...base.feed, ...old.feed }, herd: { ...base.herd, ...old.herd }, made: { ...base.made, ...old.made }, dori: { ...base.dori, ...old.dori }, fields, part: old.part ?? {}, wet: FIELDS.map((_, k) => (old.seeds ? old.wet?.[k] : undefined) ?? base.wet[k]), seeds: { ...base.seeds, ...old.seeds }, log: { ...base.log, ...old.log }, past: { ...base.past, ...old.past }, daily: { ...base.daily, ...old.daily }, name: old.name ?? '', seen: old.seen ?? 0, v: 2, tanks: base.tanks.map((v, i) => old.tanks?.[i] ?? (i === old.tractor ? (old as { fuel?: number }).fuel ?? v : v)), trip: old.trip ?? { l: 0, km: 0 }, donSum: old.donSum ?? (old.don ?? 0) * 3200, promo: old.promo ?? [], helped: old.helped ?? 0, orders: old.orders ? { ...old.orders, list: old.orders.list.filter(o => CROPS[o.crop]) } : newOrders(), trees: old.trees ?? [], paints: TRACTORS.map((t, i) => old.paints?.[i] ?? (i ? t.paint : old.paint ?? t.paint)), garage: [...new Set([...FREE, ...(old.garage ?? [])])], tune: TRACTORS.map((_, i) => old.tune?.[i] ?? base.tune[i]), plates: TRACTORS.map((_, i) => old.plates?.[i] ?? base.plates[i]), mods: old.mods ?? [], kits: old.kits ?? [], rate: old.rate ?? 0, nick: old.nick ?? '', tool: TRACTORS[old.tractor ?? 0]?.moto ? 'cart' : old.tool && Object.keys(TOOLS).includes(old.tool) ? old.tool : 'plow' };
 }
 export const cellPos = (k: number, i: number): [number, number] => { const d = FIELDS[k], c = Math.round(d.w / cw(k)); return [d.x + (i % c + 0.5) * cw(k), d.z + (Math.floor(i / c) + 0.5) * ch(k)]; };
 export const cellAt = (k: number, x: number, z: number) => { const d = FIELDS[k], c = Math.round(d.w / cw(k)), r = Math.round(d.h / ch(k)), q = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(v))); return q((z - d.z) / ch(k), r) * c + q((x - d.x) / cw(k), c); };
@@ -241,6 +241,18 @@ export const growRate = (fm: Farm, k: number) => growBoost(fm) * moist(fm.wet[k]
 export const needsWater = (fm: Farm, k: number) => { const f = fm.fields[k]; return f.own && f.drip <= 0 && f.flow <= 0 && fm.wet[k] < 0.3 && f.s.some((v, i) => v === 2 && f.g[i] < 1); };
 /** Aravadagi beda va somon oxurga tushadi. Nechta o'ram tushganini qaytaradi */
 export function giveFeed(fm: Farm, k: Beast): number { let n = 0; for (let i = fm.cart.length - 1; i >= 0 && fm.feed[k] <= 1 - RULES.feedBale * 0.6; i--) if (CROPS[fm.cart[i]].feed) { fm.cart.splice(i, 1); fm.feed[k] = Math.min(1, fm.feed[k] + RULES.feedBale); n++; } fm.log.feed += n; return n; }
+/** Tayyor idishlar qo'ra yonida shu joylarda turadi */
+const SHELF: Record<Stock, (n: number) => [number, number]> = { cow: n => [PENS.cow.x1 + 2.2, PENS.cow.z1 - 1.5 - n * 1.9], hen: n => [PENS.hen.x0 - 1.8, PENS.hen.z1 - 1.2 - n * 1.75] };
+export const ready = (fm: Farm, c: Produce) => fm.bales.filter(b => b.c === c).length;
+/** To'q sigir sut, to'q tovuq tuxum beradi. Hayvon qancha ko'p bo'lsa, idish shuncha tez to'ladi */
+function milk(fm: Farm, k: Stock, dt: number) {
+  const s = STOCK[k]; if (fm.feed[k] <= 0 || !fm.herd[k]) return; fm.made[k] += dt * fm.herd[k] / s.pack / s.made;
+  while (fm.made[k] >= 1) { const n = ready(fm, s.gives); if (n >= s.max) { fm.made[k] = 1; return; } fm.made[k]--; const free = [...Array(s.max).keys()].find(i => { const [x, z] = SHELF[k](i); return !fm.bales.some(b => Math.hypot(b.x - x, b.z - z) < 1); }) ?? n, [x, z] = SHELF[k](free); fm.bales.push({ x, z, rot: k === 'cow' ? 0 : Math.PI / 2, c: s.gives, y: 0.12, vx: 0, vz: 0, box: true }); }
+}
+/** Yana hayvon sotib olish */
+export function buyBeast(fm: Farm, k: Stock): boolean { const s = STOCK[k]; if (fm.herd[k] >= s.to || fm.coins < s.price) return false; fm.coins -= s.price; fm.herd[k] = Math.min(s.to, fm.herd[k] + s.pack); return true; }
+/** Navbatdagi idish to'lishiga necha soniya qoldi */
+export const fills = (fm: Farm, k: Stock) => (fm.feed[k] <= 0 ? -1 : (1 - fm.made[k]) * STOCK[k].made * STOCK[k].pack / Math.max(1, fm.herd[k]));
 /** Yomg'ir: hamma yer nam bo'ladi, suv zaxirasi to'ladi */
 export function rainOn(fm: Farm, dt: number, level: number) { if (level < 0.3) return; fm.water = Math.min(waterMax(fm), fm.water + dt * 0.6 * level); fm.fields.forEach((f, k) => { if (f.own && fm.wet[k] < 0.7) fm.wet[k] = Math.min(0.7, fm.wet[k] + dt * 0.05 * level); }); }
 /** Zararkunanda tushishi va qo'shni kataklarga o'tishi */
@@ -252,7 +264,8 @@ export function plague(f: Field, dt: number, rnd = Math.random, off = false): bo
 }
 export function grow(fm: Farm, dt: number, air: Air = CALM, off = false): { grown: number; pest: number } {
   const dry = evaporation(air) * dt / RULES.dryIn;
-  for (const k of ['sheep', 'horse'] as Beast[]) fm.feed[k] = Math.max(0, fm.feed[k] - dt / RULES.feedTime);
+  for (const k of BEASTS) fm.feed[k] = Math.max(0, fm.feed[k] - dt / RULES.feedTime);
+  for (const k of ['cow', 'hen'] as Stock[]) milk(fm, k, dt);
   if (fm.feed.sheep > 0 && (fm.wool += dt / RULES.woolTime) >= 1) { const n = fm.bales.filter(b => b.c === 'jun').length; if (n < RULES.woolMax) { fm.wool = 0; fm.bales.push({ x: PENS.sheep.x1 + 2.6, z: PENS.sheep.z1 - 3 - n * 2.2, rot: 0, c: 'jun', y: 0.4, vx: 0, vz: 0, box: true }); } else fm.wool = 1; }
   if (fm.up.includes('pump')) fm.water = Math.min(waterMax(fm), fm.water + dt / RULES.pumpEvery);
   if (fm.feed.horse > 0) fm.dung = Math.min(RULES.dungMax, fm.dung + dt / RULES.dungTime);
@@ -275,12 +288,12 @@ export function earn(fm: Farm, sec: number): number { fm.sun += income(fm) * sec
 /* ---------- O'yin yopiq turgan vaqt ---------- */
 /** Shuncha vaqtgacha hisoblanadi: uzoq kirmagan o'yinchining fermasi muzlab turadi */
 export const AWAY_MAX = 72 * 3600;
-export interface Away { sec: number; ripe: number[]; coins: number; wool: number }
+export interface Away { sec: number; ripe: number[]; coins: number; wool: number; /** yo'qlikda tayyor bo'lgan jun, sut, tuxum */ goods: Partial<Record<Produce, number>> }
 /** O'yinchi yo'qligida o'tgan vaqt: ekin o'sadi, yer quriydi, qo'ylar jun beradi. Pul keltiradigan qurilmalar ko'pi bilan bir kunlik yig'adi */
 export function away(fm: Farm, sec: number): Away {
-  sec = Math.max(0, Math.min(AWAY_MAX, sec)); const growing = fm.fields.flatMap((f, k) => (f.own && info(fm, k).state === 'grow' ? [k] : [])), wool = fm.bales.filter(b => b.c === 'jun').length, step = Math.max(60, sec / 150);
+  sec = Math.max(0, Math.min(AWAY_MAX, sec)); const growing = fm.fields.flatMap((f, k) => (f.own && info(fm, k).state === 'grow' ? [k] : [])), had = PRODUCE.map(c => ready(fm, c)), step = Math.max(60, sec / 150);
   for (let left = sec; left > 0; left -= step) { const dt = Math.min(step, left), k = thirsty(fm); if (k >= 0) pour(fm, k, 'drip'); grow(fm, dt, CALM, true); }
-  return { sec, ripe: growing.filter(k => info(fm, k).state === 'ripe'), coins: earn(fm, Math.min(sec, 24 * 3600)), wool: fm.bales.filter(b => b.c === 'jun').length - wool };
+  return { sec, ripe: growing.filter(k => info(fm, k).state === 'ripe'), coins: earn(fm, Math.min(sec, 24 * 3600)), wool: ready(fm, 'jun') - had[0], goods: Object.fromEntries(PRODUCE.map((c, i) => [c, ready(fm, c) - had[i]])) };
 }
 /** Bundan keyin nima bo'ladi: qaysi yer necha soniyadan keyin pishadi yoki suv so'raydi. Telefondagi eslatmalar shunga qarab qo'yiladi */
 export interface Soon { k: number; crop: CropId; sec: number; kind: 'ripe' | 'water' }
@@ -322,7 +335,7 @@ export interface Task { tool?: ToolId; x: number; z: number; k?: number; kind: '
 export function nextTask(fm: Farm, store: { x: number; z: number }): Task | null {
   const far = (x: number, z: number) => Math.hypot(x - fm.x, z - fm.z);
   const bale = fm.bales.length ? fm.bales.reduce((m, b) => (far(b.x, b.z) < far(m.x, m.z) ? b : m)) : null;
-  const hungry = (['sheep', 'horse'] as Beast[]).filter(k => fm.feed[k] < 0.3).sort((a, b) => fm.feed[a] - fm.feed[b])[0];
+  const hungry = BEASTS.filter(k => fm.feed[k] < 0.3).sort((a, b) => fm.feed[a] - fm.feed[b])[0];
   if (hungry && fm.cart.some(c => CROPS[c].feed) && (fm.cart.length >= loadMax(fm) || !bale || fm.cart.length >= 4)) return { tool: 'cart', ...PENS[hungry].drop, kind: 'feed' };
   if (fm.cart.length >= loadMax(fm) || (fm.cart.length && !bale)) return { tool: 'cart', ...store, kind: 'store' };
   // Ekib bo'lingan yer darrov sug'orilishi kerak: suvsiz urug' unmaydi

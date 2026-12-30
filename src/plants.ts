@@ -1,7 +1,7 @@
 // Ekinlar va yerlar ko'rinishi: o'simliklar, mevalar, taxta belgi, panjara, jihozlar. Rasmlar kod bilan chiziladi.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CROPS, type CropId, type FieldCrop } from './config';
+import { CROPS, type CropId, type FieldCrop, type Produce } from './config';
 import { box, group, joined, solid, type Model, type Part } from './models';
 import { canvas, leaf, leafMaterial, leafTexture } from './trees';
 
@@ -31,7 +31,7 @@ const FIELD: Record<FieldCrop, (c: C2, r: () => number) => void> = {
   bugdoy(c, r) { for (let i = 0; i < 74; i++) { const x = r() * 256, h = 74 + r() * 30, b = (r() - 0.5) * 20; line(c, `hsl(${42 + r() * 8} 55% ${48 + r() * 12}%)`, 1.7, x, 128, x + b * 0.2, 128 - h / 2, x + b, 128 - h); if (i % 2) leaf(c, x + b * 0.2, 128 - h * 0.45, -Math.PI / 2 + (r() - 0.5) * 2, 24, 2.4, 46, 48, 54); const a = Math.atan2(-h / 2, b * 0.8); for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { const px = x + b + Math.cos(a) * k * 3, py = 128 - h + Math.sin(a) * k * 3; dot(c, px + s * 1.8, py, 2.6, `hsl(${40 + r() * 6} 72% ${54 + r() * 14}%)`, 1.7, a); line(c, 'hsl(46 60% 66%)', 0.8, px, py, px + Math.cos(a + s * 0.35) * 11, py + Math.sin(a + s * 0.35) * 11); } } },
 };
 /* ---------- Tomorqa: har bir o'simlik alohida, 256×256, ildizi pastda ---------- */
-type YardCrop = Exclude<CropId, FieldCrop | 'olma' | 'jun'>;
+type YardCrop = Exclude<CropId, FieldCrop | 'olma' | Produce>;
 const bush = (c: C2, r: () => number, o: { n: number; w: number; h: number; L: number; W: number; hue: number; sat: number; lum: number }) => {
   for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i / 8 - 0.5) * 1.9; line(c, `hsl(${o.hue - 6} 40% 30%)`, 5, 128, 252, 128 + Math.cos(a) * o.w * 0.4, 252 + Math.sin(a) * o.h * 0.5, 128 + Math.cos(a) * o.w * 0.85, 252 + Math.sin(a) * o.h * 0.86); }
   for (let i = 0; i < o.n; i++) { const t = i / o.n, a = -Math.PI * (0.04 + r() * 0.92), d = Math.sqrt(r()) * 0.9, x = 128 + Math.cos(a) * o.w * d, y = 244 + Math.sin(a) * o.h * d; broad(c, x, y, a + (r() - 0.5) * 1.8, o.L * (0.75 + r() * 0.5), o.W * (0.8 + r() * 0.4), o.hue + (r() - 0.5) * 12, o.sat, o.lum - 9 + t * 15 + (r() - 0.5) * 7); }
@@ -73,7 +73,7 @@ const FRUIT: Partial<Record<YardCrop, () => THREE.BufferGeometry>> = {
   qovun: () => mergeGeometries([[0.42, 0.2, 0.26], [-0.4, -0.22, 0.22]].map(([x, z, R]) => ball(R * 1.35, R, R, x, R * 0.85, z, (n, c) => { c.set(Math.abs(Math.sin(Math.atan2(n.y, n.z) * 4 + n.x * 3)) < 0.2 || Math.abs(Math.sin(n.x * 9 + n.y * 3)) < 0.14 ? 0xf7e3a0 : 0xe9b32c); }, 10))),
   karam: () => ball(0.27, 0.24, 0.27, 0, 0.27, 0, (n, c) => c.set(Math.abs(Math.sin(Math.atan2(n.x, n.z) * 3.5 + n.y * 2)) < 0.16 ? 0xe6f2c0 : 0x9ccc68), 9),
 };
-export type Kit = Record<Exclude<CropId, 'olma' | 'jun'>, Plant>;
+export type Kit = Record<Exclude<CropId, 'olma' | Produce>, Plant>;
 export function plants(): Kit {
   const out = {} as Kit, finish = (quads: THREE.BufferGeometry[], cv: HTMLCanvasElement, sway: number, wrap: boolean) => {
     const geo = mergeGeometries(quads), N = geo.attributes.normal, P = geo.attributes.position, col = new Float32Array(P.count * 3);
@@ -108,11 +108,28 @@ export function crate(): { wood: Model; heap: Model } {
   return { wood: joined(w), heap: joined(h) };
 }
 
+/** Taglik ustida to'rtta alyumin sut bidoni */
+export function cans(): Model {
+  const w: Model = [], m: Model = []; for (const z of [-0.5, 0, 0.5]) w.push(box(1.24, 0.09, 0.12, 0x8a5c33, 0, 0.045, z)); for (let i = 0; i < 6; i++) w.push(box(0.17, 0.05, 1.24, i % 2 ? 0xc9955a : 0xba8449, -0.52 + i * 0.208, 0.115, 0));
+  const can = () => new THREE.LatheGeometry([[0, 0], [0.245, 0], [0.26, 0.03], [0.26, 0.09], [0.247, 0.11], [0.247, 0.46], [0.26, 0.48], [0.26, 0.52], [0.247, 0.54], [0.235, 0.6], [0.165, 0.71], [0.15, 0.75], [0.15, 0.8], [0.185, 0.815], [0.185, 0.87], [0.17, 0.89], [0.05, 0.905], [0, 0.905]].map(([r, y]) => new THREE.Vector2(r, y)), 20);
+  for (const x of [-0.3, 0.3]) for (const z of [-0.3, 0.3]) { m.push(solid(can(), 0xc9d0d4, x, 0.14, z)); for (const s of [-1, 1]) { const h = solid(new THREE.TorusGeometry(0.075, 0.016, 5, 10, Math.PI), 0x9aa3a8); h.geo.rotateZ(s * -Math.PI / 2).translate(x + s * 0.235, 0.8, z); m.push(h); } m.push(solid(new THREE.TorusGeometry(0.262, 0.012, 4, 20).rotateX(Math.PI / 2), 0x3a86c8, x, 0.45, z)); }
+  const mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x8f979c }), a = joined(w), b = joined(m); return [...a, { ...b[0], mat }];
+}
+/** Taglik ustida fleykalarga terilgan tuxumlar */
+export function eggs(): Model {
+  const w: Model = [], r = rng(8); for (const z of [-0.5, 0, 0.5]) w.push(box(1.24, 0.09, 0.12, 0x8a5c33, 0, 0.045, z)); for (let i = 0; i < 6; i++) w.push(box(0.17, 0.05, 1.24, i % 2 ? 0xc9955a : 0xba8449, -0.52 + i * 0.208, 0.115, 0));
+  for (const x of [-0.29, 0.29]) for (const z of [-0.29, 0.29]) { const n = 7; for (let k = 0; k < n; k++) w.push(box(0.54 - (k % 2) * 0.03, 0.07, 0.54 - (k % 2) * 0.03, [0x9f988c, 0x8b8478][k % 2], x + (r() - 0.5) * 0.01, 0.175 + k * 0.07, z + (r() - 0.5) * 0.01)); for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) w.push(solid(new THREE.SphereGeometry(0.045, 7, 5).scale(1, 1.28, 1), [0xf3e2c8, 0xe2b88c, 0xd9a273, 0xfaf3e6][Math.floor(r() * 4)], x - 0.2 + a * 0.1, 0.69, z - 0.2 + b * 0.1)); }
+  return joined(w);
+}
+
 /* ---------- Ekin rasmi: belgi, panel va bosqichlar uchun ---------- */
 const shade = (c: C2, x: number, y: number, R: number, hi: string, lo: string) => { const g = c.createRadialGradient(x - R * 0.35, y - R * 0.4, R * 0.1, x, y, R * 1.15); g.addColorStop(0, hi); g.addColorStop(1, lo); return g; };
 export function picture(c: C2, k: CropId, x: number, y: number, s: number) {
   c.save(); c.translate(x, y); c.scale(s, s); const r = rng(9), L = (a: number, n = 40, w = 14, h = 100, px = 0, py = -6) => broad(c, px, py, a, n, w, h, 48, 36);
   const spud = (px: number, py: number, R: number, a: number) => { dot(c, px, py, R, shade(c, px, py, R, '#f3dba0', '#b98a45'), R * 0.8, a); for (const [u, v] of [[-0.4, 0.1], [0.3, -0.25], [0.15, 0.35]]) dot(c, px + u * R, py + v * R, R * 0.07, '#8f6530', R * 0.045); };
+  if (k === 'jun') { for (const [px, py, R] of [[-20, 8, 20], [18, 10, 21], [0, -10, 22], [-6, 22, 20], [2, 6, 24]]) { dot(c, px, py, R, shade(c, px, py, R, '#ffffff', '#cfc3ac'), R * 0.92); for (let q = 0; q < 3; q++) { c.strokeStyle = '#b9ab92'; c.lineWidth = 1.6; c.beginPath(); c.arc(px + (q - 1) * R * 0.45, py + (q % 2) * R * 0.3 - 2, R * 0.28, 0.4, 4.4); c.stroke(); } } }
+  if (k === 'sut') { const g = c.createLinearGradient(-30, 0, 30, 0); g.addColorStop(0, '#8d979c'); g.addColorStop(0.3, '#f4f8fa'); g.addColorStop(0.65, '#c3ccd1'); g.addColorStop(1, '#7c868b'); c.fillStyle = g; c.beginPath(); c.moveTo(-26, 46); c.lineTo(-27, -6); c.quadraticCurveTo(-26, -20, -15, -27); c.lineTo(15, -27); c.quadraticCurveTo(26, -20, 27, -6); c.lineTo(26, 46); c.quadraticCurveTo(0, 53, -26, 46); c.fill(); c.fillRect(-19, -42, 38, 12); c.fillStyle = '#3a86c8'; c.fillRect(-27, 6, 54, 6); line(c, '#8d979c', 4, -27, -14, -36, -20, -30, -32); line(c, '#8d979c', 4, 27, -14, 36, -20, 30, -32); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, 17); c.bezierCurveTo(12, 30, 10, 40, 0, 40); c.bezierCurveTo(-10, 40, -12, 30, 0, 17); c.fill(); }
+  if (k === 'tuxum') { for (const [px, py, R, a, b] of [[-20, 4, 17, '#fffaf0', '#d8c3a0'], [20, 4, 17, '#f0c79a', '#b27a48'], [0, -4, 19, '#fff3df', '#d9b88c']] as [number, number, number, string, string][]) dot(c, px, py, R, shade(c, px, py, R, a, b), R * 1.3); c.fillStyle = '#8f887c'; c.beginPath(); c.moveTo(-42, 14); c.quadraticCurveTo(-31, 26, -20, 15); c.quadraticCurveTo(-10, 27, 0, 15); c.quadraticCurveTo(10, 27, 20, 15); c.quadraticCurveTo(31, 26, 42, 14); c.lineTo(35, 42); c.lineTo(-35, 42); c.fill(); c.fillStyle = '#a69f92'; c.fillRect(-35, 37, 70, 6); }
   if (k === 'kartoshka') { for (const a of [-2.5, -2, -1.35, -0.85, -0.4]) L(a, 42, 15); spud(-23, 14, 18, 0.2); spud(23, 14, 18, -0.2); spud(-1, 2, 19, 0.1); spud(0, 24, 18, 0); }
   if (k === 'sabzi') { for (const a of [-2.2, -1.85, -1.5, -1.15, -0.85]) leaf(c, 0, -18, a, 36, 5, 104, 50, 38); for (const [px, a] of [[-14, 0.28], [14, -0.28], [0, 0]]) { c.save(); c.translate(px, -18); c.rotate(a); const g = c.createLinearGradient(-12, 0, 12, 0); g.addColorStop(0, '#ffa04a'); g.addColorStop(1, '#e0650c'); c.fillStyle = g; c.beginPath(); c.moveTo(-12, 0); c.quadraticCurveTo(0, -8, 12, 0); c.quadraticCurveTo(10, 32, 0, 60); c.quadraticCurveTo(-10, 32, -12, 0); c.fill(); for (const q of [12, 24, 36]) line(c, '#c8560a', 1.6, -7, q, 2, q + 1.5); c.restore(); } }
   if (k === 'piyoz') { for (const a of [-2.1, -1.75, -1.4, -1.05]) leaf(c, 0, -14, a, 34, 5, 112, 45, 40); for (const [px, py, R] of [[-19, 12, 20], [19, 12, 20], [0, 22, 22]]) { c.fillStyle = shade(c, px, py, R, '#f6c083', '#b0632a'); c.beginPath(); c.moveTo(px, py - R * 1.35); c.bezierCurveTo(px + R * 0.35, py - R * 0.8, px + R * 1.1, py - R * 0.7, px + R, py + R * 0.1); c.bezierCurveTo(px + R * 0.9, py + R, px - R * 0.9, py + R, px - R, py + R * 0.1); c.bezierCurveTo(px - R * 1.1, py - R * 0.7, px - R * 0.35, py - R * 0.8, px, py - R * 1.35); c.fill(); for (const q of [-0.5, 0, 0.5]) line(c, '#96501f', 1.2, px, py - R, px + q * R * 1.5, py, px + q * R * 0.6, py + R * 0.75); } }

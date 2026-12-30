@@ -3,10 +3,10 @@ import { GATE, REEL, baler, digger, flatbed, harrow, mower, picker, planter, spr
 import * as THREE from 'three';
 import { wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { laneEast, BIG_CART, COMBINE, HARVESTER, CROPS, FIELDS, RULES, TRACTORS, type CropId, type ToolId } from './config';
+import { laneEast, BIG_CART, COMBINE, HARVESTER, CROPS, FIELDS, RULES, TRACTORS, type CropId, type Produce, type ToolId } from './config';
 import { isComb, bare, cellAt, cellPos, ch, cw, halfOf, isBig, lookOf, under, type Farm, light } from './farm';
 import { LOOKS, SoilMap, wildMaterial, type Rect, type Spot3 } from './soil';
-import { APPLES, crate, fence, plotSign, yardCorner, type Kit } from './plants';
+import { APPLES, cans, crate, eggs, fence, plotSign, yardCorner, type Kit } from './plants';
 import { box, group, joined, solid, still, type Model } from './models';
 import { roadGap } from './map';
 import type { Jet } from './irrigation';
@@ -190,25 +190,25 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler()
 const TINT = Object.fromEntries(Object.entries(CROPS).map(([k, c]) => [k, new THREE.Color(c.tint)])) as Record<CropId, THREE.Color>;
 const DRY = new THREE.Color(1.5, 1.12, 0.62);
 const HAYTINT: Partial<Record<CropId, THREE.Color>> = { beda: new THREE.Color(0xc3cd73), bugdoy: new THREE.Color(0xf6d583), paxta: new THREE.Color(0xffffff), makka: new THREE.Color(0xb9c26a), kungaboqar: new THREE.Color(0xc9a24a) };
-export interface GoodsModel { bale: Model; wood: Model; heap: Model }
-export const goodsModel = (): GoodsModel => ({ bale: baleModel(), ...crate() });
+export interface GoodsModel { bale: Model; wood: Model; heap: Model; sut: Model; tuxum: Model }
+export const goodsModel = (): GoodsModel => ({ bale: baleModel(), ...crate(), sut: cans(), tuxum: eggs() });
 /** Press va yashiklar to'plami: at(i) → [x, pastki y, z, burilish, dumalash] */
 export class Goods {
-  private bale: THREE.InstancedMesh[]; private wood: THREE.InstancedMesh[]; private heap: THREE.InstancedMesh[];
+  /** Yuk turi → chiziladigan to'plam: o'ram, yashik, sut bidonlari, tuxum fleykalari */
+  private sets: Record<'bale' | 'crate' | 'sut' | 'tuxum', THREE.InstancedMesh[]>;
   constructor(root: THREE.Object3D, m: GoodsModel, private max: number) {
-    const mk = (parts: Model, tint: boolean) => parts.map(p => { const o = new THREE.InstancedMesh(p.geo, (p.mat as THREE.Material).clone(), max); if (tint) o.setColorAt(0, TINT.beda); o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; root.add(o); return o; });
-    this.bale = mk(m.bale, true); this.wood = mk(m.wood, false); this.heap = mk(m.heap, true);
+    const mk = (parts: Model, tint: boolean) => parts.map(p => { const o = new THREE.InstancedMesh(p.geo, (p.mat as THREE.Material).clone(), max); if (tint) o.setColorAt(0, TINT.beda); o.count = 0; o.visible = false; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; root.add(o); return o; });
+    this.sets = { bale: mk(m.bale, true), crate: [...mk(m.wood, false), ...mk(m.heap, true)], sut: mk(m.sut, false), tuxum: mk(m.tuxum, false) };
   }
   /** Ko'rgazma paytida yashirib turish */
-  show(on: boolean) { for (const o of [...this.bale, ...this.wood, ...this.heap]) o.visible = on && o.count > 0; }
+  show(on: boolean) { for (const o of Object.values(this.sets).flat()) o.visible = on && o.count > 0; }
   fill(list: CropId[], at: (i: number) => [number, number, number, number, number?]) {
-    let a = 0, b = 0;
+    const n = { bale: 0, crate: 0, sut: 0, tuxum: 0 };
     list.slice(0, this.max).forEach((c, i) => {
-      const [x, y, z, r, t = 0] = at(i), round = CROPS[c].by === 'baler'; M.compose(V.set(x, y + (round ? 0.75 : 0), z), Q.setFromEuler(E.set(round ? t : 0, r, 0, 'YXZ')), ONE);
-      for (const o of round ? this.bale : [...this.wood, ...this.heap]) { o.setMatrixAt(round ? a : b, M); if (o.instanceColor) o.setColorAt(round ? a : b, HAYTINT[c] ?? TINT[c]); }
-      if (round) a++; else b++;
+      const [x, y, z, r, t = 0] = at(i), round = CROPS[c].by === 'baler', k = round ? 'bale' : c === 'sut' || c === 'tuxum' ? c : 'crate'; M.compose(V.set(x, y + (round ? 0.75 : 0), z), Q.setFromEuler(E.set(round ? t : 0, r, 0, 'YXZ')), ONE);
+      for (const o of this.sets[k]) { o.setMatrixAt(n[k], M); if (o.instanceColor) o.setColorAt(n[k], HAYTINT[c] ?? TINT[c]); } n[k]++;
     });
-    for (const [set, n] of [[this.bale, a], [this.wood, b], [this.heap, b]] as [THREE.InstancedMesh[], number][]) for (const o of set) { o.count = n; o.visible = n > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    for (const k of ['bale', 'crate', 'sut', 'tuxum'] as const) for (const o of this.sets[k]) { if (!o.count && !n[k]) continue; o.count = n[k]; o.visible = n[k] > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
   }
 }
 /** O'ralgan pichan: markazi (0, 0, 0), o'qi x bo'ylab. Rangi ekinga qarab beriladi */
@@ -331,14 +331,14 @@ export class FieldView {
   }
   private add!: (g: THREE.BufferGeometry, m: THREE.Material, max: number, cast: boolean) => THREE.InstancedMesh;
   /** Shu ekinning o'simliklari: birinchi marta kerak bo'lganda yaratiladi */
-  private bed(c: CropId) { const q = this.kit[c as Exclude<CropId, 'olma' | 'jun'>], d = FIELDS[this.k], n = Math.round(d.w * d.h / cw(this.k) / ch(this.k)), o = this.add(this.far ? q.lite : q.geo, q.mat, n * (q.single ? 4 : 1), false); this.plants.set(c, o); if (q.fruit) this.fruit = this.add(q.fruit.geo, q.fruit.mat, n * (q.single ? 4 : 1), false); return o; }
+  private bed(c: CropId) { const q = this.kit[c as Exclude<CropId, 'olma' | Produce>], d = FIELDS[this.k], n = Math.round(d.w * d.h / cw(this.k) / ch(this.k)), o = this.add(this.far ? q.lite : q.geo, q.mat, n * (q.single ? 4 : 1), false); this.plants.set(c, o); if (q.fruit) this.fruit = this.add(q.fruit.geo, q.fruit.mat, n * (q.single ? 4 : 1), false); return o; }
   /** Yaqin dalada to'r zich bo'ladi: pushta va shudgor haqiqiy relyef. Uzoqda tekis taxta yetadi */
   near(x: number, z: number): number {
     const d = FIELDS[this.k], q = Math.hypot(Math.max(d.x - x, 0, x - d.x - d.w), Math.max(d.z - z, 0, z - d.z - d.h)), on = !!this.soil && d.crop !== 'olma' && q < (d.crop ? 20 : 30);
     if (on) this.fine ??= new THREE.PlaneGeometry(d.w, d.h, d.crop ? 64 : Math.round(d.w * 3.4), d.crop ? 200 : Math.round(d.h * 3.4)).rotateX(-Math.PI / 2); const g = on ? this.fine! : this.flat; if (this.mesh.geometry !== g) this.mesh.geometry = g;
     // Uzoqda: mevalar chizilmaydi, o'simliklar yengil shaklga o'tadi
     if (this.fruit) { this.fruit.visible = this.fruit.count > 0 && q < (d.crop ? 34 : 150); this.fruit.castShadow = !!d.crop && q < 22; } if (this.apples) this.apples.visible = q < 130; if (this.pool) this.pool.visible = this.damp > 0.75 && q < 90;
-    const far = q > (d.crop ? 30 : 75); if (far !== this.far) { this.far = far; for (const [c, o] of this.plants) { const p = this.kit[c as Exclude<CropId, 'olma' | 'jun'>]; o.geometry = far ? p.lite : p.geo; } } for (const o of this.plants.values()) o.visible = o.count > 0 && q < 330; if (this.baby) this.baby.visible = this.baby.count > 0 && q < 95; if (this.hose) this.hose.visible = this.dripping && q < 190; if (this.heap) this.heap.visible = this.heap.count > 0 && q < 260; if (this.bugs) this.bugs.visible = this.bugs.count > 0 && q < 45; this.dist = q; return q;
+    const far = q > (d.crop ? 30 : 75); if (far !== this.far) { this.far = far; for (const [c, o] of this.plants) { const p = this.kit[c as Exclude<CropId, 'olma' | Produce>]; o.geometry = far ? p.lite : p.geo; } } for (const o of this.plants.values()) o.visible = o.count > 0 && q < 330; if (this.baby) this.baby.visible = this.baby.count > 0 && q < 95; if (this.hose) this.hose.visible = this.dripping && q < 190; if (this.heap) this.heap.visible = this.heap.count > 0 && q < 260; if (this.bugs) this.bugs.visible = this.bugs.count > 0 && q < 45; this.dist = q; return q;
   }
   flush(dt: number, now = false) { this.soil?.flush(dt, now); this.drop(dt); }
   /* O'rilgan poya yo'qolib qolmaydi: tagidan kesilib, jatkaga — orqaga yiqiladi */
@@ -410,7 +410,7 @@ export class FieldView {
       if (g < 0.07 && f.look[i] !== 6) continue;
       const o = this.plants.get(c) ?? this.bed(c);
       let j = n.get(c) ?? 0;
-      if (this.kit[c as Exclude<CropId, 'olma' | 'jun'>].single) for (let q = 0; q < 4; q++) { // har pushtada metriga bittadan o'simlik
+      if (this.kit[c as Exclude<CropId, 'olma' | Produce>].single) for (let q = 0; q < 4; q++) { // har pushtada metriga bittadan o'simlik
         const h = Math.abs(Math.sin(i * 12.9 + q * 78.2) * 43758.5) % 1, v = (0.2 + 0.8 * Math.pow(g, 0.75)) * (0.88 + h * 0.24), px = x + (q % 2 ? 0.5 : -0.5) + (h - 0.5) * 0.24, pz = z + (q > 1 ? 0.5 : -0.5) + (h * 7 % 1 - 0.5) * 0.08;
         Q.setFromAxisAngle(UP, h * 6.28); o.setMatrixAt(j, M.compose(V.set(px, 0.29, pz), Q, S.setScalar(v))); col.copy(YOUNG).lerp(RIPE, Math.min(1, g * 1.3)).multiplyScalar(0.9 + h * 0.16); o.setColorAt(j++, sick(i));
         if (this.fruit) { const u = Math.max(0, (g - 0.45) / 0.55); if (u > 0.02) { this.fruit.setMatrixAt(nf, M.compose(V.set(px, 0.27, pz), Q, S.setScalar(v * (0.3 + u * 0.7)))); this.fruit.setColorAt(nf++, col.set(0x9fcf5a).lerp(RIPE, Math.max(0, u * 1.8 - 0.8))); } }

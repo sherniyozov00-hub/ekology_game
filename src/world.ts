@@ -52,8 +52,8 @@ function mesh(x: number, z: number): number {
 export const groundY = (x: number, z: number) => { if (onRoad(x, z, 0.1) || inFab(x, z, 0.3)) return 0.07; if (onBridge(x, z)) return 0.16; if (onWalk(x, z)) return 0.17; const y = mesh(x, z); return y < -0.5 && onRoad(x, z, 2.2) ? 0.07 : y; };   // ko'prik chetida g'ildirak daryoga tushib ketmaydi
 
 /* ---------- Yer turi va mayda notekislik ---------- */
-/** Qo'yxona va otxona hududi */
-export const inPen = (x: number, z: number, m = 0) => Object.values(PENS).some(p => x > p.x0 - m && x < p.x1 + m && z > p.barn.z - p.barn.h / 2 - m && z < p.z1 + m);
+/** Hayvonlar qo'ralari */
+export const inPen = (x: number, z: number, m = 0) => Object.values(PENS).some(p => x > p.x0 - m && x < p.x1 + m && z > Math.min(p.z0, p.barn.z - p.barn.h / 2) - m && z < p.z1 + m);
 export const inField = (x: number, z: number, m = 0) => FIELDS.some(f => x > f.x - m && x < f.x + f.w + m && z > f.z - m && z < f.z + f.h + m);
 export const surfaceAt = (x: number, z: number): Surface => (onRoad(x, z, 0.6) || onWalk(x, z) || inFab(x, z, 0.4) ? 'road' : onBridge(x, z) ? 'dirt' : inField(x, z) ? 'soil' : onDirt(x, z) ? 'dirt' : 'grass');
 const ROUGH: Record<Surface, number> = { road: 0.008, dirt: 0.035, grass: 0.07, soil: 0.075 };

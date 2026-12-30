@@ -11,7 +11,9 @@ export interface Order { who: number; crop: CropId; need: number; have: number; 
 /** seq — nechanchi buyurtmagacha yaratilgan: shu sondan navbatdagisi chiqadi */
 export interface Orders { list: Order[]; seq: number; done: number }
 export const newOrders = (): Orders => ({ list: [], seq: 0, done: 0 });
-const FOOD: CropId[] = ['sabzi', 'kartoshka', 'piyoz', 'olma', 'pomidor', 'karam', 'qovun', 'tarvuz', 'gul'], START: CropId[] = ['sabzi', 'olma', 'kartoshka'];
+/** Yuk nima bilan sanaladi */
+export const UNIT = (c: CropId) => (c === 'sut' ? 'taglik' : c === 'tuxum' ? 'taglik' : 'yashik');
+const FOOD: CropId[] = ['sabzi', 'kartoshka', 'piyoz', 'olma', 'pomidor', 'karam', 'qovun', 'tarvuz', 'gul', 'sut', 'tuxum'], START: CropId[] = ['sabzi', 'olma', 'kartoshka'];
 const mix = (n: number) => { let t = (n + 0x6d2b79f5) | 0; t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Bugungi narx bozordagi o'rtachadan qancha farq qiladi: 0,8…1,3. Kunlar silliq o'zgaradi, hamma telefonda bir xil */
 export function rate(c: CropId, day: number): number {

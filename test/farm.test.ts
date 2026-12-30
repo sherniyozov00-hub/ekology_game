@@ -3,7 +3,7 @@ import { Vehicle, type Env, type Rig } from '../src/physics';
 import { CLIENTS, deliver, fillOrders, loadFor, orderAt, rate } from '../src/orders';
 import { som } from '../src/som';
 import { burn, buyFuel, fine, fuelPrice, litres, mods, neighbour, per100, petrol, ride, room, spec, tank, tankOf, thirst } from '../src/farm';
-import { bestKit, buyKit, fixCost, wearRate } from '../src/farm';
+import { buyBeast, ready, bestKit, buyKit, fixCost, wearRate } from '../src/farm';
 import { LEVELS, board, climb, cleanName, fetchTop, levelOf, rivals, score } from '../src/rating';
 import { cleanCode, redeem } from '../src/promo';
 import { HALTS, LOOP, route } from '../src/bus';
@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { cleanPlate, randomPlate, PARTS, PART_IDS } from '../src/tunes';
 import { GIFTS, GOALS, WEEK, giftOf, have, roll, takeGift, takeGoal, takeWeek, today, total, waiting, weekOf } from '../src/daily';
 import { notes, polite } from '../src/remind';
-import { COMBINE, isYard, UPS, H, CROPS, FIELDS, STORAGE, RULES, TRACTORS, type CropId, type ToolId } from '../src/config';
+import { STOCK, COMBINE, isYard, UPS, H, CROPS, FIELDS, STORAGE, RULES, TRACTORS, type CropId, type ToolId } from '../src/config';
 import { plowHere, buyPart, fitPart, hasPart, before, buyDori, pest, sellDon, useful, CALM, buySeed, buyWater, claim, enrich, evaporation, growRate, needsWater, newLog, prize, yieldOf, buyTool, buyTractor, buyUp, rainOn, thirsty, waterMax, giveFeed, under, cellAt, halfOf, info, loadMax, pour, useTool, cellPos, fieldAt, flowTime, grow, heavy, nature, newFarm, nextTask, pack, upgrade, work, type Farm, claimLand, away, soon, starter, clock, worth, income, AWAY_MAX, rides } from '../src/farm';
 
 /** Yerni boshidan oxirigacha yo'l-yo'l qilib o'tadi */
@@ -149,7 +149,14 @@ describe("vosita qachon o'zi tushadi", () => {
 });
 describe("qo'yxona va otxona", () => {
   it("pichan ozuqa bo'ladi, sabzi aravada qoladi", () => { const fm = newFarm(); fm.feed.sheep = 0; fm.cart = ['beda', 'sabzi', 'bugdoy', 'beda']; expect(giveFeed(fm, 'sheep')).toBe(3); expect(fm.cart).toEqual(['sabzi']); expect(fm.feed.sheep).toBe(0.75); });
-  it("to'q qo'ylar jun beradi, och qo'ylar bermaydi", () => { const fm = newFarm(); fm.feed.sheep = 1; fm.wool = 0; for (let i = 0; i < 30; i++) grow(fm, 300); expect(fm.bales.filter(b => b.c === 'jun')).toHaveLength(1); fm.feed.sheep = 0; fm.wool = 0; for (let i = 0; i < 80; i++) grow(fm, 300); expect(fm.bales).toHaveLength(1); });
+  it("to'q qo'ylar jun beradi, och qo'ylar bermaydi", () => { const fm = newFarm(); fm.feed = { sheep: 1, horse: 0, cow: 0, hen: 0 }; fm.wool = 0; for (let i = 0; i < 30; i++) grow(fm, 300); expect(fm.bales.filter(b => b.c === 'jun')).toHaveLength(1); fm.feed.sheep = 0; fm.wool = 0; for (let i = 0; i < 80; i++) grow(fm, 300); expect(fm.bales).toHaveLength(1); });
+  it("sigir sut, tovuq tuxum beradi: to'q bo'lsa, ko'p bo'lsa tezroq", () => {
+    const run = (cow: number, hen: number, food: number, sec: number) => { const fm = newFarm(); fm.feed = { sheep: 0, horse: 0, cow: food, hen: food }; fm.herd = { cow, hen }; fm.made = { cow: 0, hen: 0 }; for (let t = 0; t < sec; t += 60) grow(fm, 60); return [ready(fm, 'sut'), ready(fm, 'tuxum')]; };
+    expect(run(1, 10, 1, 2.1 * H)).toEqual([1, 1]); expect(run(4, 20, 1, 2.1 * H)).toEqual([4, 2]); expect(run(4, 20, 0, 5 * H)).toEqual([0, 0]); expect(run(8, 40, 1, 9 * H)).toEqual([STOCK.cow.max, STOCK.hen.max]);
+    const fm = newFarm(); fm.feed.cow = 1; fm.herd.cow = 8; for (let i = 0; i < 60; i++) grow(fm, 300); const at = fm.bales.filter(b => b.c === 'sut'); expect(new Set(at.map(b => b.z)).size).toBe(at.length);
+  });
+  it("sigir va tovuq puliga olinadi, chegarasi bor", () => { const fm = newFarm(); fm.coins = 0; expect(buyBeast(fm, 'cow')).toBe(false); fm.coins = 1e9; for (let i = 0; i < 20; i++) buyBeast(fm, 'cow'); expect(fm.herd.cow).toBe(STOCK.cow.to); expect(fm.coins).toBe(1e9 - 7 * STOCK.cow.price); expect(buyBeast(fm, 'hen')).toBe(true); expect(fm.herd.hen).toBe(20); });
+  it("eski saqlangan o'yin ham sigir va tovuq bilan ochiladi", () => { const old = JSON.parse(JSON.stringify(pack(newFarm()))); const { herd, made, ...rest } = old; void herd; void made; delete rest.feed.cow; delete rest.feed.hen; const fm = upgrade(rest); expect(fm.herd).toEqual({ cow: 1, hen: 10 }); expect(fm.feed.cow).toBeGreaterThan(0); });
   it("boqilgan otlardan go'ng chiqadi, u tuproqni kuchaytiradi", () => { const fm = newFarm(); fm.dung = 0; fm.feed.horse = 1; for (let i = 0; i < 70; i++) grow(fm, 300); expect(fm.dung).toBeGreaterThan(1); fm.fields[0].fert = 0.3; const c = fm.coins; expect(enrich(fm, 0)).toBe(true); expect(fm.coins).toBe(c); expect(fm.fields[0].fert).toBeCloseTo(0.65, 2); fm.dung = 0; fm.fields[0].fert = 0.3; expect(enrich(fm, 0)).toBe(true); expect(fm.coins).toBe(c - RULES.manurePrice); });
   it("o'yin doim garajdan boshlanadi", () => { expect(upgrade({ x: 50, z: 50, a: 1 })).toMatchObject({ x: newFarm().x, z: newFarm().z, a: Math.PI / 2 }); });
 });
@@ -176,7 +183,7 @@ describe("urug'", () => {
 });
 describe('datchiklar va hosildorlik', () => {
   it("quruq, kuchsiz yerda hosil kam, yaxshi qaralgan yerda ko'p", () => {
-    const run = (wet: number, fert: number) => { const fm = rich(); for (const t of ['plow', 'leveler', 'planter'] as ToolId[]) sweep(fm, 0, t); const f = fm.fields[0]; f.fert = fert; f.hit = 9; f.g.fill(0.1); for (let i = 0; i < 200 && info(fm, 0).state !== 'ripe'; i++) { fm.wet[0] = wet; grow(fm, 300); } const y = yieldOf(f); reap(fm, 0); return { y, kg: fm.bales.length * CROPS.bugdoy.per + (fm.part.bugdoy ?? 0) }; };
+    const run = (wet: number, fert: number) => { const fm = rich(); for (const t of ['plow', 'leveler', 'planter'] as ToolId[]) sweep(fm, 0, t); const f = fm.fields[0]; f.fert = fert; f.hit = 9; f.g.fill(0.1); for (let i = 0; i < 200 && info(fm, 0).state !== 'ripe'; i++) { fm.wet[0] = wet; grow(fm, 300); } const y = yieldOf(f); reap(fm, 0); return { y, kg: fm.bales.filter(b => b.c === 'bugdoy').length * CROPS.bugdoy.per + (fm.part.bugdoy ?? 0) }; };
     const good = run(0.6, 0.85), dry = run(0.16, 0.3); expect(good.y).toBeGreaterThan(0.95); expect(dry.y).toBeLessThan(0.55); expect(good.kg).toBeGreaterThan(dry.kg * 1.2);
   });
   it("issiq va shamol yerni tezroq quritadi", () => { expect(evaporation({ temp: 32, wind: 8, hum: 0.2 })).toBeGreaterThan(evaporation(CALM) * 1.4); expect(evaporation({ temp: 14, wind: 1, hum: 0.9 })).toBeLessThan(0.5); });

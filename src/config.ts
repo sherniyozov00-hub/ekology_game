@@ -1,5 +1,8 @@
 // O'yin raqamlari: narx, vaqt, dalalar va binolar joyi. Masofa metrda, +x sharq, +z janub.
-export type CropId = 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' | 'pomidor' | 'tarvuz' | 'qovun' | 'karam' | 'jun' | FieldCrop;
+export type CropId = 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' | 'pomidor' | 'tarvuz' | 'qovun' | 'karam' | Produce | FieldCrop;
+/** Hayvonlardan olinadigan mahsulotlar */
+export type Produce = 'jun' | 'sut' | 'tuxum';
+export const PRODUCE: Produce[] = ['jun', 'sut', 'tuxum'];
 /** Katta dalaga ekiladiganlar */
 export type FieldCrop = 'bugdoy' | 'beda' | 'paxta' | 'makka' | 'kungaboqar';
 export const SEEDS: FieldCrop[] = ['bugdoy', 'beda', 'paxta', 'makka', 'kungaboqar'];
@@ -25,6 +28,8 @@ export const CROPS: Record<CropId, CropDef> = {
   qovun: { seed: 1600000, hunger: 0.12, name: 'Qovun', grow: 4.75 * H, price: 2200000, by: 'digger', per: 16, tint: 0xf2c53d },
   karam: { seed: 900000, hunger: 0.12, name: 'Karam', grow: 4.5 * H, price: 1500000, by: 'digger', per: 16, tint: 0xa9d06a },
   jun: { seed: 0, hunger: 0, name: 'Jun', grow: 4 * H, price: 1200000, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
+  sut: { seed: 0, hunger: 0, name: 'Sut', grow: 4 * H, price: 1440000, by: 'digger', per: 1, tint: 0xffffff },   // to'rtta 40 litrli bidon, litri 9 ming so'mdan
+  tuxum: { seed: 0, hunger: 0, name: 'Tuxum', grow: 4 * H, price: 500000, by: 'digger', per: 1, tint: 0xf1d9b8 },   // 12 fleyka, 360 dona
   nihol: { seed: 800000, hunger: 0.06, name: 'Nihollar', grow: 4 * H, price: 0, by: 'digger', per: 16, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
 };
 /** half — yarim eni (m), speed — ish paytidagi eng katta tezlik (m/s) */
@@ -78,10 +83,19 @@ export const HALL = { x: -72, z: -28, w: 14, h: 16 };
 export const START = { x: -68.7, z: -47.6, a: Math.PI / 2 };
 /** Qo'yxona va otxona: qo'ra chegarasi, bino va pichan tushiriladigan joy */
 export interface Pen { name: string; x0: number; z0: number; x1: number; z1: number; barn: { x: number; z: number; w: number; h: number }; drop: { x: number; z: number }; count: number }
-export type Beast = 'sheep' | 'horse';
+export type Beast = 'sheep' | 'horse' | 'cow' | 'hen';
+export const BEASTS: Beast[] = ['sheep', 'horse', 'cow', 'hen'];
+/** Sotib olib ko'paytiriladigan hayvonlar: pack — bir olishda nechta, made — bittasi (tovuqda bir to'plam) shuncha soniyada bitta idish beradi, max — olib ketilmagan idishlar chegarasi */
+export type Stock = 'cow' | 'hen';
+export const STOCK: Record<Stock, { price: number; pack: number; from: number; to: number; gives: Produce; made: number; max: number; one: string }> = {
+  cow: { price: 25e6, pack: 1, from: 1, to: 8, gives: 'sut', made: 2 * H, max: 6, one: 'Sigir' },
+  hen: { price: 1e6, pack: 10, from: 10, to: 40, gives: 'tuxum', made: 1.5 * H, max: 5, one: 'Tovuq' },
+};
 export const PENS: Record<Beast, Pen> = {
   sheep: { name: "Qo'yxona", x0: -148, z0: -37, x1: -126, z1: -13, barn: { x: -137, z: -41.5, w: 22, h: 9 }, drop: { x: -118, z: -20 }, count: 10 },
   horse: { name: 'Otxona', x0: -111, z0: -40, x1: -89, z1: -21, barn: { x: -100, z: -44, w: 22, h: 8 }, drop: { x: -118, z: -37 }, count: 4 },
+  cow: { name: 'Molxona', x0: -154, z0: -62, x1: -128, z1: -49, barn: { x: -141, z: -66.5, w: 26, h: 9 }, drop: { x: -118, z: -54 }, count: 8 },
+  hen: { name: 'Tovuqxona', x0: -110, z0: -18.4, x1: -90, z1: -8.6, barn: { x: -93.6, z: -15.4, w: 5, h: 3.6 }, drop: { x: -118, z: -10 }, count: 20 },
 };
 /** Yoqilg'i shoxobchalari: r — shu masofada to'xtasa, bak to'ldiriladi */
 export const STATIONS: { x: number; z: number; r: number; rot: number; small?: boolean }[] = [{ x: 119, z: -22, r: 13, rot: 0 }, { x: 22, z: -134, r: 13, rot: -Math.PI / 2 }, { x: 111, z: 98, r: 11, rot: Math.PI / 2, small: true }];
