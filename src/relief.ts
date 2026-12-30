@@ -48,10 +48,12 @@ export function craggy(m: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial 
         float big = dot(an, vec3(x1.z, y1.z, z1.z)), ax = an.x / max(an.x + an.z, .001), fin = mix(z2.z, x2.z, ax), h = vW.y, st = 1. - n0.y; vec3 a = x1 * 1.25 + x2 * .75 - 1., b = z1 * 1.25 + z2 * .75 - 1., t = y1 * 1.5 - .75;
         cut = (vec3(0., -a.y, a.x) * an.x + vec3(b.x, -b.y, 0.) * an.z + vec3(t.x, 0., t.y) * an.y) * 1.9;
         float q = big * .6 + fin * .4, seam = sin(h * .5 + big * 7. + sin(vW.x * .02 + vW.z * .017) * 3.) * .5 + .5, cav = smoothstep(.42, .08, big) * .5 + smoothstep(.4, .1, fin) * .35;
-        vec3 rock = mix(vec3(.105, .096, .090), vec3(.39, .355, .315), clamp(q * 1.25 - .16 + seam * .1, 0., 1.)); rock = mix(rock, rock * vec3(1.18, .98, .80), smoothstep(.5, .8, seam) * .5) * (1. - cav * .7); vec3 moss = mix(vec3(.045, .100, .030), vec3(.150, .190, .062), q);
-        vec3 c = mix(moss, rock, clamp(smoothstep(.12, .34, st + (q - .5) * .4) + smoothstep(24., 54., h + (q - .5) * 40.), 0., 1.));
-        float snow = smoothstep(50., 58., h + (.5 - q) * 34. - max(0., st - .32) * 58.), bare = smoothstep(.60, .74, q * .72 + st * .42) * (1. - .55 * smoothstep(90., 140., h)); snow *= 1. - bare * .92;
-        c = mix(c, mix(vec3(.52, .64, .84), vec3(.92, .94, .97), smoothstep(.05, .6, q)), snow); cut *= mix(1., .62, snow); diffuseColor.rgb = mix(diffuseColor.rgb, c, up); }`)
+        vec3 rock = mix(vec3(.130, .121, .115), vec3(.39, .355, .315), clamp(q * 1.25 - .16 + seam * .1, 0., 1.)); rock = mix(rock, rock * vec3(1.18, .98, .80), smoothstep(.5, .8, seam) * .5) * (1. - cav * .7); vec3 moss = mix(vec3(.045, .100, .030), vec3(.150, .190, .062), q);
+        float wide = texture2D(rk, vW.xz / 260.).z, mid = texture2D(rk, vW.zx / 71. + .3).z, drift = (wide - .5) * 46. + (mid - .5) * 26.; moss = mix(moss, vec3(.235, .205, .095) * (.7 + .6 * q), smoothstep(18., 46., h + drift * .5) * .8);
+        vec3 c = mix(moss, rock, clamp(smoothstep(.20, .46, st + (q - .5) * .7) + smoothstep(40., 84., h + (q - .5) * 46. + drift * .4), 0., 1.));
+        // qor: jilg'alarda pastroqqa tushadi, tik qoyada turmaydi, chegarasi bir tekis emas
+        float line = h + drift + (.5 - q) * 52. - max(0., st - .30) * 74., snow = smoothstep(48., 80., line), bare = smoothstep(.48, .80, q * .5 + fin * .12 + st * .62) * (1. - .5 * smoothstep(95., 160., h)); snow = smoothstep(.22, .92, snow * (1. - bare) + (.5 - fin) * .5 * snow * (1. - snow) * 4.);
+        c = mix(c, mix(vec3(.40, .52, .74), vec3(.80, .83, .87), smoothstep(.02, .62, q * .7 + fin * .3)), snow); cut *= mix(1., .8, snow); diffuseColor.rgb = mix(diffuseColor.rgb, c, up); }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (up > 0.) normal = normalize(normal + (viewMatrix * vec4(cut, 0.)).xyz * up);\nif (up < 1.) normal = emboss(normal, vViewPosition, turfH, (1. - up) * (1. - smoothstep(10., 45., length(vViewPosition))));');
   };
   return m;
