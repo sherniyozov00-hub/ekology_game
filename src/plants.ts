@@ -145,22 +145,28 @@ export function stagePic(k: CropId, stage: number): string {
 export const cropPic = (k: CropId) => { const cv = canvas(128, 128); picture(cv.getContext('2d')!, k, 64, 62, 1.18); return cv.toDataURL(); };
 
 /* ---------- Yer jihozlari: taxta belgi, panjara, qop, jo'mrak, leyka ---------- */
-function board(k: CropId) {
-  const cv = canvas(512, 320), c = cv.getContext('2d')!, r = rng(k.length * 7 + k.charCodeAt(0)); c.beginPath(); const edge: [number, number][] = [];
-  for (let x = 14; x <= 498; x += 22) edge.push([x, 12 + r() * 9]); for (let y = 26; y <= 296; y += 27) edge.push([500 - r() * 9, y]); for (let x = 496; x >= 14; x -= 22) edge.push([x, 308 - r() * 9]); for (let y = 294; y >= 26; y -= 27) edge.push([12 + r() * 9, y]); edge.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.save(); c.clip();
-  for (let i = 0; i < 4; i++) { const y = i * 80, h = 29 + r() * 5, l = 58 + r() * 8; c.fillStyle = `hsl(${h} 42% ${l}%)`; c.fillRect(0, y, 512, 80); for (let q = 0; q < 34; q++) { const yy = y + r() * 80, amp = r() * 5; c.strokeStyle = `hsl(${h - 4} 44% ${l - 8 - r() * 16}% / ${0.25 + r() * 0.4})`; c.lineWidth = 0.8 + r() * 1.8; c.beginPath(); c.moveTo(0, yy); c.bezierCurveTo(150, yy + amp, 340, yy - amp, 512, yy + r() * 3); c.stroke(); } if (i % 2) { const kx = 60 + r() * 380; for (let q = 5; q > 0; q--) { c.strokeStyle = `hsl(${h - 6} 44% ${26 + q * 5}%)`; c.lineWidth = 2; c.beginPath(); c.ellipse(kx, y + 40, q * 4.5, q * 2.6, 0, 0, 7); c.stroke(); } } c.fillStyle = '#3a2412'; c.fillRect(0, y - 2, 512, 4); }
-  const g = c.createLinearGradient(0, 0, 0, 320); g.addColorStop(0, '#ffffff26'); g.addColorStop(1, '#2a160838'); c.fillStyle = g; c.fillRect(0, 0, 512, 320); c.restore(); c.strokeStyle = '#4a2e17'; c.lineWidth = 7; c.stroke();
-  for (const [x, y] of [[38, 38], [474, 38], [38, 282], [474, 282], [256, 34], [256, 288]]) { dot(c, x, y, 9, '#3b3f42'); dot(c, x - 2, y - 2, 6, '#a9b2b7'); }
-  picture(c, k, 256, 112, 1.6); c.font = '700 92px Rubik, sans-serif'; c.textAlign = 'center'; const name = CROPS[k].name, w = Math.min(430, c.measureText(name).width); c.fillStyle = '#f2d9a455'; c.fillText(name, 258, 274, w); c.fillStyle = '#2f1b0c'; c.fillText(name, 256, 271, w);
+/** Och bo'yalgan taxta lavha: tepasida rasm, pastida yashil yo'lak va oq yozuv. Uzoqdan ham, har ikki tomondan ham o'qiladi */
+function plank(W: number, H: number, seed: number, draw: (c: CanvasRenderingContext2D) => void) {
+  const cv = canvas(W, H), c = cv.getContext('2d')!, r = rng(seed), n = 4, h = H / n; for (let i = 0; i < n; i++) { const l = 88 + r() * 4; c.fillStyle = `hsl(${40 + r() * 5} 46% ${l}%)`; c.fillRect(0, i * h, W, h); for (let q = 0; q < 26; q++) { const y = i * h + r() * h, a = r() * 5; c.strokeStyle = `hsl(36 34% ${l - 8 - r() * 14}% / ${0.12 + r() * 0.24})`; c.lineWidth = 0.7 + r() * 1.6; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * 0.3, y + a, W * 0.66, y - a, W, y + r() * 3); c.stroke(); } }
+  draw(c); for (let i = 1; i < n; i++) { c.fillStyle = '#4a2e1788'; c.fillRect(0, i * h - 1.5, W, 3); c.fillStyle = '#ffffff44'; c.fillRect(0, i * h + 1.5, W, 1.5); } for (let i = 0; i < 260; i++) { const e = r() < 0.5, x = e ? r() * W : r() < 0.5 ? r() * 16 : W - r() * 16, y = e ? (r() < 0.5 ? r() * 12 : H - r() * 12) : r() * H; c.fillStyle = `rgba(122,82,48,${r() * 0.55})`; c.fillRect(x, y, 2 + r() * 9, 1 + r() * 2.4); }
+  c.strokeStyle = '#6b4526'; c.lineWidth = 12; c.strokeRect(6, 6, W - 12, H - 12); for (const x of [30, W - 30]) for (const y of [30, H - 30]) { dot(c, x, y, 8, '#3b3f42'); dot(c, x - 2, y - 2, 5, '#a9b2b7'); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const board = (k: CropId) => plank(512, 320, k.length * 7 + k.charCodeAt(0), c => { c.fillStyle = '#2f7d3a'; c.fillRect(0, 206, 512, 114); c.fillStyle = '#25632e'; c.fillRect(0, 206, 512, 7); picture(c, k, 256, 112, 1.75); c.font = '700 88px Rubik, sans-serif'; c.textAlign = 'center'; const name = CROPS[k].name, w = Math.min(420, c.measureText(name).width); c.fillStyle = '#17401f'; c.fillText(name, 258, 294, w); c.fillStyle = '#ffffff'; c.fillText(name, 256, 291, w); });
+let freeMap: THREE.Texture | undefined;
+/** Hali olinmagan dala lavhasi: haydalsa, yer o'yinchiniki bo'ladi */
+export function plotSign(): THREE.Group {
+  const g = new THREE.Group(), W = 3.4, H = 1.42; freeMap ??= plank(768, 320, 41, c => { c.fillStyle = '#e8911c'; c.fillRect(0, 0, 768, 150); c.fillStyle = '#c77612'; c.fillRect(0, 143, 768, 7); c.textAlign = 'center'; c.font = '700 104px Rubik, sans-serif'; c.fillStyle = '#8a4e08'; c.fillText("BO'SH YER", 387, 117); c.fillStyle = '#ffffff'; c.fillText("BO'SH YER", 384, 113); c.fillStyle = '#3a2412'; c.font = '700 62px Rubik, sans-serif'; c.fillText("Haydang, sizniki bo'ladi", 384, 252, 690); });
+  const mat = new THREE.MeshLambertMaterial({ map: freeMap }); for (const s of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat); f.position.set(0, 2.32, s * 0.055); if (s < 0) f.rotation.y = Math.PI; f.castShadow = true; g.add(f); }
+  const p: Part[] = [box(W, H, 0.1, 0x7a5230, 0, 2.32, 0), box(W + 0.5, 0.1, 0.3, 0x6b4526, 0, 3.12, 0)]; for (const s of [-1, 1]) p.push(box(0.17, 3.1, 0.17, 0x8a5f39, s * (W / 2 + 0.1), 1.55, 0), box(0.3, 0.16, 0.3, 0x8f8a80, s * (W / 2 + 0.1), 0.06, 0)); g.add(group(joined(p))); return g;
 }
 const cyl = (r1: number, r2: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0) => solid(new THREE.CylinderGeometry(r1, r2, h, 14).rotateX(rx).rotateZ(rz), c, x, y, z);
 /** Belgi yuzi +z ga qaragan. Atrofida qop, yashik, jo'mrak, shlang, leyka, toshlar */
 export function yardCorner(k: CropId): THREE.Group {
-  const g = new THREE.Group(), map = board(k), mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5 }), sign = new THREE.Group();
+  const g = new THREE.Group(), map = board(k), mat = new THREE.MeshLambertMaterial({ map }), sign = new THREE.Group();
   for (const s of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.88), mat); f.position.z = s * 0.075; if (s < 0) f.rotation.y = Math.PI; f.castShadow = true; sign.add(f); }
-  sign.add(group(joined([box(2.84, 1.7, 0.13, 0x7a5230)]))); sign.position.set(0, 2.25, 0.16); sign.rotation.z = 0.045; g.add(sign);
-  const p: Part[] = [box(0.3, 3.3, 0.24, 0x8a5f39, 0, 1.6, 0), box(0.34, 0.08, 0.28, 0x6f4a2a, 0, 3.27, 0)], tint = CROPS[k].tint;
+  sign.add(group(joined([box(2.84, 1.7, 0.13, 0x7a5230)]))); sign.position.set(0, 2.25, 0.16); g.add(sign);
+  const p: Part[] = [...[-1.58, 1.58].flatMap(x => [box(0.17, 3.3, 0.19, 0x8a5f39, x, 1.62, 0.16), box(0.23, 0.07, 0.25, 0x6f4a2a, x, 3.29, 0.16)]), box(3.5, 0.1, 0.3, 0x6b4526, 0, 3.24, 0.16)], tint = CROPS[k].tint;
   // Qop
   const sack = solid(new THREE.LatheGeometry([[0.02, 0], [0.42, 0.02], [0.52, 0.22], [0.5, 0.55], [0.4, 0.8], [0.44, 0.92], [0.47, 0.95], [0.4, 0.93], [0.36, 0.84]].map(([a, b]) => new THREE.Vector2(a, b)), 16), 0xb99a68, -1.95, 0, -0.5); p.push(sack, cyl(0.425, 0.425, 0.05, 0x8c7146, -1.95, 0.78, -0.5));
   const r = rng(3); for (let i = 0; i < 11; i++) { const a = i * 2.4, d = i ? 0.24 : 0; p.push(solid(new THREE.IcosahedronGeometry(0.15, 1).scale(1.1, 0.9, 1), tint, -1.95 + Math.cos(a) * d, 0.9 + (i % 3) * 0.05, -0.5 + Math.sin(a) * d)); }
