@@ -2,6 +2,8 @@
 // shuning uchun shudgor haqiqatan ko'tarilib-tushgan, borona izi mayda, g'ildirak izi botgan bo'ladi.
 import { hash, tiled } from './noise';
 import * as THREE from 'three';
+import { NAT } from './nature';
+import { MEADOW, meadowU } from './relief';
 import { ANI, gritty, wire } from './look';
 import type { FieldDef } from './config';
 
@@ -61,14 +63,15 @@ const brush = (l: Look): Brush => (kit[l] ??= l === 'tyre' ? tyre() : MAKE[l]())
 /** Yaqindan qaralganda ko'rinadigan mayda kesakchalar: hamma dalaga bitta, 1,4 metrda takrorlanadi */
 let fineTex: THREE.CanvasTexture | undefined;
 function fine(): THREE.CanvasTexture {
-  if (fineTex) return fineTex; const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n * 3; const c = cv.getContext('2d')!; c.scale(3, 3); c.fillStyle = 'rgb(122,122,122)'; c.fillRect(0, 0, n, n); let q = 11; const r = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
-  for (let i = 0; i < 3200; i++) { const x = r() * n, y = r() * n, R = 0.6 + r() * r() * 6.5, v = 100 + r() * 62; for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { if (x + dx < -9 || x + dx > n + 9 || y + dy < -9 || y + dy > n + 9) continue; c.fillStyle = 'rgba(52,52,52,.55)'; c.beginPath(); c.ellipse(x + dx + R * 0.3, y + dy + R * 0.35, R, R * 0.8, 0, 0, 7); c.fill(); c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.ellipse(x + dx, y + dy, R * 0.9, R * 0.7, r() * 3, 0, 7); c.fill(); } }
+  if (fineTex) return fineTex; const im = NAT.tuproq, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const c = cv.getContext('2d')!; c.drawImage(im, 0, 0);
   fineTex = new THREE.CanvasTexture(cv); fineTex.wrapS = fineTex.wrapT = THREE.RepeatWrapping; fineTex.anisotropy = ANI; return fineTex;
 }
-/** Hali olinmagan yer: begona o't bosgan */
-export function wildMaterial(): THREE.Material { fine(); const t = new THREE.CanvasTexture(brush('wild').color); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3.75); t.anisotropy = ANI; const m = gritty(new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'dirt', 0.5);
-  m.onBeforeCompile = (s, r) => { wire(s as never, r); s.uniforms.fineMap = { value: fine() }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D fineMap;').replace('#include <map_fragment>', `#include <map_fragment>
-    { vec2 e = min(vMapUv, vec2(5., 3.75) - vMapUv) * 8., p = vMapUv * 8.; float n = texture2D(fineMap, p / 3.1).r * .55 + texture2D(fineMap, p / 11.3 + .4).r * 1.3, b = min(e.x, e.y) - .9 * n; if (b < 0.) discard; diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.7, .84, .6), diffuseColor.rgb, smoothstep(0., 1.4, b)); }`); }; return m; }
+/** Hali olinmagan yer: o'tloqning davomi, faqat qurib qolgan begona o't bosgan */
+export function wildMaterial(): THREE.Material { const m = new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  m.onBeforeCompile = (s, r) => { wire(s as never, r); Object.assign(s.uniforms, meadowU()); s.vertexShader = 'varying vec2 vE; varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz; vE = uv * vec2(length(modelMatrix[0].xyz), 1.);');
+    s.fragmentShader = MEADOW + 'varying vec2 vE; varying vec3 vW;\n' + s.fragmentShader.replace('#include <map_fragment>', `
+      { float D = length(vViewPosition); vec3 g = blades(vW.xz, D), e = clods(vW.xz), md = meadow(vW.xz); float n = texture2D(rk, vW.xz / 9.).z, lum = dot(g, vec3(.33)); vec2 q = min(vE, 1. - vE) * 34.; if (min(q.x, q.y) < n * 1.9) discard;
+        md.x = clamp(md.x * .7 + .32, 0., 1.); md.y *= .5; float bare = smoothstep(.5, .85, n * .8 + (1. - lum) * .4); diffuseColor.rgb = mix(sod(md) * g * (.82 + .3 * n), LOAM * e * 1.1, bare * .7); }`); }; m.customProgramCacheKey = () => 'yovvoyi'; return m; }
 type Ctx = CanvasRenderingContext2D;
 export class SoilMap {
   private c: Ctx; private t: Ctx; private map: THREE.CanvasTexture; private tall: THREE.CanvasTexture; private pat = new Map<string, CanvasPattern>(); private dirty = false; private wait = 0; mat: THREE.MeshLambertMaterial; private wetP = { value: new THREE.Vector4(0, 0, 1, 0) };
@@ -82,7 +85,8 @@ export class SoilMap {
       // Normal balandlik kartasining o'zidan olinadi: yaqin va uzoqdan bir xil relyef
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tallMap, fineMap; uniform vec4 tallK, wetP; varying vec2 vTall;').replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 e = min(vTall, 1. - vTall) * tallK.xy, p = vTall * tallK.xy; float n = texture2D(fineMap, p / 3.1).r * .55 + texture2D(fineMap, p / 9.7 + .4).r * .9; float b = min(e.x, e.y) - .8 * n - .3 - .3 * sin(p.x * .83 + sin(p.y * .37) * 2.) * sin(p.y * .71 + sin(p.x * .29) * 2.); if (b < 0.) discard; diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.62, .78, .5), diffuseColor.rgb, smoothstep(0., .3, b)); }
-        diffuseColor.rgb *= mix(1., texture2D(fineMap, vTall * tallK.xy / 1.4).r * 2.1, .75);
+        { float l = dot(diffuseColor.rgb, vec3(.3, .55, .15)); diffuseColor.rgb = mix(vec3(l) * vec3(1.16, .98, .8), diffuseColor.rgb, .62); diffuseColor.rgb *= 1. + .55 * (1. - smoothstep(.02, .16, l)); }   // bo'z tuproq: qoramtir-qizil emas, kulrang-qo'ng'ir
+        diffuseColor.rgb *= mix(1., texture2D(fineMap, vTall * tallK.xy / 1.9).r * 2., .85);
         if (wetP.x > .5) { vec2 q = vec2(vTall.x, 1. - vTall.y), m = q * tallK.xy; float n = texture2D(fineMap, m / 23.).r - .48, w;
           if (wetP.x > 4.5) w = 1. - smoothstep(wetP.y * .72, wetP.y + .02, abs(mod(m.y - wetP.w + 1., 2.) - 1.) + n * .3);
           else { float t = wetP.x < 1.5 ? q.x : wetP.x < 2.5 ? 1. - q.x : wetP.x < 3.5 ? q.y : 1. - q.y; w = 1. - smoothstep(wetP.y - .05, wetP.y + .02, t + n * .12); }

@@ -1,7 +1,7 @@
 // Ko'chalar: asfalt, chorraha, yo'laklar, belgilar, chiroqlar, simlar, to'siqlar.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { POLES_EW, POLES_NS, riverX } from './config';
+import { FIELDS, POLES_EW, POLES_NS, riverX } from './config';
 import { ANI, gritty, shiny } from './look';
 import { BAY, BAYS, CROSSES, DRIVE, EAST, END, LANES, LINE, NODE, ROAD, WIDER, ROADS, TURN, VILLAGES, WALK, WEST, fromBay, inBay, onStop, type Cross } from './map';
 import { box, solid, still, type Part } from './models';
@@ -215,10 +215,11 @@ export function buildStreets(scene: THREE.Scene, wall: (x: number, z: number, w:
   const far = (rows: [number, string][], x: number, z: number, a: number) => soft.sign(guide(rows), 'rect', 2.5, 0.12 + 0.56 * rows.length, x, z, a, 1.75 + rows.length * 0.12);
   far([[-P, 'Garaj'], [P, 'Bozor'], [0, 'Qishloq']], 8.4 + WIDER, 58, S); far([[P, 'Garaj'], [-P, 'Bozor']], -8.4 - WIDER, -38.5, N); far([[0, 'Tomorqa'], [P, 'Garaj']], 71, -8.3 - WIDER, E); far([[0, 'Bozor'], [-P, 'Garaj']], -40, 8.9 + WIDER, W); far([[P, 'Tomorqa']], -123, 8.9 + WIDER, W); far([[0, 'Tomorqa']], -69, -8.3 - WIDER, E);
   far([[P, 'Janubiy baza']], 8.4 + WIDER, 134, S); far([[-P, 'Janubiy baza']], -8.5 - WIDER, 98.5, N); far([[P, 'Bosh garaj'], [0, 'Janubiy yo\'l']], WEST + 8.4 + WIDER, 25, S); far([[-P, 'Quyosh stansiyasi']], EAST + 8.4 + WIDER, -44, S); far([[-P, 'Daryo ko\'prigi']], EAST + 8.4 + WIDER, 150, S);
+  /* Dala boshida ustuncha qo'yilmaydi: traktor yo'lga chiqib burilib oladi */ const NEAR = (x: number, z: number) => FIELDS.some(f => x > f.x - 14 && x < f.x + f.w + 14 && z > f.z - 14 && z < f.z + f.h + 14);
   // Yo'l cheti ustunchalari
   for (const r of ROADS) for (let v = Math.max(r.a, -END) + 14; v < r.b - 12; v += 14) for (const s of [-1, 1]) {
     const x = r.ew ? v : r.at + s * (ROAD + 1.75), z = r.ew ? r.at + s * (ROAD + 1.75) : v; if (BAYS.some(b => { const [u, w] = inBay(b, x, z); return Math.abs(u) < BAY.half + BAY.taper + 2 && w > 0 && w < ROAD + 8; }) || onStop(x, z, 1)) continue; if (Math.abs(v) > END - 40 || CROSSES.some(c => Math.abs(x - c.x) < NODE + 14 && Math.abs(z - c.z) < NODE + 14) || (r.ew && Math.abs(v - riverX(r.at)) < 34) || (!r.ew && VILLAGES.some(q => q.x === r.at && v > q.a - 4 && v < q.b + 4))) continue;
-    if (lanes.some(l => Math.abs(x - l.x) < l.half + 6 && Math.abs(z - l.z) < l.half + 6) || fenced.some(([e, o, a, b]) => e === r.ew && Math.abs((e ? z : x) - o) < 1 && (e ? x : z) > a - 3 && (e ? x : z) < b + 3)) continue; soft.stake(x, z, r.ew);
+    if (lanes.some(l => Math.abs(x - l.x) < l.half + 6 && Math.abs(z - l.z) < l.half + 6) || NEAR(x, z) || fenced.some(([e, o, a, b]) => e === r.ew && Math.abs((e ? z : x) - o) < 1 && (e ? x : z) > a - 3 && (e ? x : z) < b + 3)) continue; soft.stake(x, z, r.ew);
   }
   soft.done(); return soft;
 }

@@ -27,6 +27,7 @@ import { Sound } from './sound';
 import { cropPic, plants, stagePic } from './plants';
 import { Shop } from './shop';
 import { Furrow, type Spot3 } from './soil';
+import { natureReady } from './nature';
 import { som, soms } from './som';
 import { INNER, type PartId, type Tune } from './tunes';
 import pics from './pics.json';
@@ -144,7 +145,7 @@ async function start() {
   /* Tungi chiroqlar: bitta nur, traktorga biriktiriladi. Doim sahnada turadi, kunduzi kuchi nol. Shaderlar chiroqlar soniga bog'liq, shuning uchun dunyodan oldin qo'shiladi */
   const lamp = new THREE.SpotLight(0xfff6e4, 0, 90, 0.66, 0.85, 1); scene.add(lamp, lamp.target);
   { const env = reflection(renderer); gloss(env, 1); busGloss(env, 1); villageGloss(env, 1); solar.envMap = env; } await stage(40, false);
-  const world = buildWorld(scene); await stage(60);
+  await natureReady(); const world = buildWorld(scene); await stage(60);
   const goods = goodsModel(), tractor = new Tractor(scene, goods);
   await document.fonts?.load('700 34px Rubik').catch(() => null);
   const kit = plants(), views = FIELDS.map((_, k) => new FieldView(scene, k, kit)), solids = still.build(scene);
@@ -185,9 +186,11 @@ async function start() {
   }
   lamp.position.set(0, 2.5, 2.2); lamp.target.position.set(0, -0.2, 17); tractor.root.add(lamp, lamp.target); await stage(72);
   await drawn; const forest = new Forest(scene, scene.fog as THREE.Fog, sides); forest.set(world.spots); const farShade = new FarShade(renderer, solids, sun => forest.casters(sun), () => forest.tops(), phone ? 2048 : 3072);
-  const wild = (x: number, z: number) => !onRoad(x, z, 1.7) && !onWalk(x, z, 0.4) && !onDirt(x, z, 0.4) && !inField(x, z, 0.6) && !roofed(x, z, 0.6) && !(x < -112 && x > -152 && z < -10 && z > -48) && !(x > -112 && x < -88 && z < -36 && z > -49) && groundY(x, z) > -0.5 && groundY(x, z) < 9 && !onBridge(x, z) && !nearWater(x, z, 0.5) && !hitAt(x, z, 0.12), patch = (x: number, z: number, o: number) => Math.sin(x / 19 + o) + Math.sin(z / 23 + o * 2) + Math.sin((x + z) / 41) > 0.75;
+  /** Dalada o't faqat hali olinmagan yerda o'sadi */
+  const idle = (x: number, z: number) => { if (!inField(x, z, 0.6)) return true; const k = fieldAt(x, z, 0.1); return k >= 0 && !fm.fields[k].own && fieldAt(x, z, -1.5) === k; };
+  const wild = (x: number, z: number) => !onRoad(x, z, 1.7) && !onWalk(x, z, 0.4) && !onDirt(x, z, 0.4) && idle(x, z) && !roofed(x, z, 0.6) && !(x < -112 && x > -152 && z < -10 && z > -48) && !(x > -112 && x < -88 && z < -36 && z > -49) && groundY(x, z) > -0.5 && groundY(x, z) < 9 && !onBridge(x, z) && !nearWater(x, z, 0.5) && !hitAt(x, z, 0.12), patch = (x: number, z: number, o: number) => Math.sin(x / 19 + o) + Math.sin(z / 23 + o * 2) + Math.sin((x + z) / 41) > 0.75;
   const furrow = new Furrow(scene, groundY, (x, z) => surfaceAt(x, z) === 'grass' && !hitAt(x, z, 0.1)), wildest = (x: number, z: number) => wild(x, z) && !furrow.has(x, z), SOD: Partial<Record<ToolId, 'plow' | 'till' | 'flat' | 'mown'>> = { plow: 'plow', harrow: 'till', leveler: 'flat', mower: 'mown' };
-  const turfs = [new Grass(scene, groundY, wildest), new Grass(scene, groundY, (x, z) => wildest(x, z) && patch(x, z, 0), ['#d8301f', '#e2452b', '#c9281c']), new Grass(scene, groundY, (x, z) => wildest(x, z) && patch(x, z, 2.4), ['#f4f1e6', '#f2c62e', '#8f6bd1', '#f4f1e6'])], grass = { update: (x: number, z: number) => { for (const g of turfs) g.update(x, z); }, thin: () => { for (const g of turfs) g.thin(); } };
+  const turfs = [new Grass(scene, groundY, wildest, 'low'), new Grass(scene, groundY, (x, z) => wildest(x, z) && (Math.sin(x / 7.3) + Math.sin(z / 9.1 + 2) + Math.sin((x - z) / 17) > 0.2 || inField(x, z)), 'tall'), new Grass(scene, groundY, (x, z) => wildest(x, z) && patch(x, z, 0), ['#d8301f', '#e2452b', '#c9281c']), new Grass(scene, groundY, (x, z) => wildest(x, z) && patch(x, z, 2.4), ['#f4f1e6', '#f2c62e', '#8f6bd1', '#f4f1e6'])], grass = { update: (x: number, z: number) => { for (const g of turfs) g.update(x, z); }, thin: () => { for (const g of turfs) g.thin(); }, fresh: () => { for (const g of turfs) g.fresh(); } }; let lands = -1;
   const dust = new Dust(scene), car = tractor.phys;
   const env: Env = { height: rideY, surface: surfaceAt, hit: hitAt, allowed: allowedAt, crossed };
 
@@ -768,7 +771,7 @@ async function start() {
       camera.quaternion.copy(tractor.root.quaternion).multiply(qa.setFromEuler(ea.set(0, Math.PI + look.yaw - car.steer * 0.3 * (1 - Math.min(1, Math.abs(look.yaw))), 0))).multiply(qb.setFromEuler(ea.set((tall ? -0.34 : -0.24) - look.pitch, 0, 0)));
     } else { camera.position.copy(camAt); camera.lookAt(fm.x + Math.sin(a) * (4 - wide * 6.5), gy + 1.8 - low * 0.2 - wide, fm.z + Math.cos(a) * (4 - wide * 6.5)); }
     if (shake > 0.005) { camera.position.x += Math.sin(clock * 71) * shake * 0.4; camera.position.y += Math.sin(clock * 93) * shake * 0.4; }
-    sky.position.copy(camera.position); weather.apply(camera.position, fm.x, fm.z, fm.x + Math.sin(a) * 14, fm.z + Math.cos(a) * 14, eco, roof, dt); flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, weather.rain); life.step(dt, fm.x + Math.sin(a) * 12, gy, fm.z + Math.cos(a) * 12, weather.night, weather.rain, forest.light.value); forest.update(camera.position); grass.update(fm.x + Math.sin(a) * 16, fm.z + Math.cos(a) * 16);
+    sky.position.copy(camera.position); weather.apply(camera.position, fm.x, fm.z, fm.x + Math.sin(a) * 14, fm.z + Math.cos(a) * 14, eco, roof, dt); flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, weather.rain); life.step(dt, fm.x + Math.sin(a) * 12, gy, fm.z + Math.cos(a) * 12, weather.night, weather.rain, forest.light.value); forest.update(camera.position); { const n = fm.fields.reduce((q, f) => q + (f.own ? 1 : 0), 0); if (n !== lands) { lands = n; grass.fresh(); } } grass.update(fm.x + Math.sin(a) * 16, fm.z + Math.cos(a) * 16);
     steady(sun, NEAR, weather.toSun, dt); farShade.step(dt, fm.x, fm.z, weather.toSun); farShade.frame(camera, fm.x, fm.z, fm.a); gloss(null, weather.shine); busGloss(null, weather.shine); villageGloss(null, weather.shine); nightWindows(weather.night); solar.envMapIntensity = weather.shine * 1.1;
     if (way && Math.hypot(way.x - fm.x, way.z - fm.z) < 9) { way = null; beep(660, 880); } const goal = way ?? task; mark.visible = !!goal; if (goal) { const y = groundY(goal.x, goal.z); markMat.color.set(way ? 0xff6bd6 : 0xffc42e); ringMat.color.copy(markMat.color); mark.position.set(goal.x, y, goal.z); { const d = camera.position.distanceTo(mark.position); cone.scale.setScalar(Math.max(0.35, Math.min(1.7, d / 34))); cone.visible = Math.hypot(goal.x - fm.x, goal.z - fm.z) > 6; } cone.position.y = 5.2 + Math.sin(clock * 4) * 0.5; cone.rotation.y = clock * 2; ring.position.y = 0.34; ring.rotation.y = clock * 0.5; ring.scale.setScalar(1 + Math.sin(clock * 4) * 0.06); }
     views.forEach(v => { if (v.sign.visible) v.sign.position.y = Math.abs(Math.sin(clock * 3)) * 0.25; });

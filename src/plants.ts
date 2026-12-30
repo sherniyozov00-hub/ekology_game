@@ -52,6 +52,11 @@ const YARD: Record<YardCrop, (c: C2, r: () => number) => void> = {
 const FORM: Record<YardCrop, [number, number, number]> = { kartoshka: [0.82, 0.98, 0.35], sabzi: [0.72, 0.85, 0.6], piyoz: [0.8, 0.74, 0.4], gul: [0.85, 0.9, 0.5], nihol: [1.75, 1.15, 0.5], pomidor: [1.45, 1.05, 0.35], tarvuz: [0.72, 1.45, 0.2], qovun: [0.68, 1.45, 0.2], karam: [0.55, 0.98, 0.15] };
 /** Yer bosqichi uchun: bir kvadrat metrda bitta o'simlik (yarim metrli to'r) */
 export interface Plant { geo: THREE.BufferGeometry; lite: THREE.BufferGeometry; mat: THREE.Material; fruit?: { geo: THREE.BufferGeometry; mat: THREE.Material }; single: boolean }
+/** Barg yashili tabiiyroq bo'ladi: neon yashil zaytun tusga suriladi, meva va gul rangiga tegilmaydi */
+function earthen(cv: HTMLCanvasElement) {
+  const c = cv.getContext('2d', { willReadFrequently: true })!, im = c.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const r = d[i], g = d[i + 1], b = d[i + 2], k = Math.min(1, Math.max(0, (g - Math.max(r, b)) / Math.max(1, g) * 3)); if (!k) continue; const l = r * 0.3 + g * 0.59 + b * 0.11; d[i] = r + (l * 0.86 + r * 0.14 - r) * 0.52 * k; d[i + 1] = g + (l * 1.17 - g) * 0.55 * k; d[i + 2] = b + (l * 0.52 - b) * 0.5 * k; } c.putImageData(im, 0, 0);
+}
 const shiny = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x555555, shininess: 45 });
 /** Rangli meva: paint(x,y,z) normallashgan nuqtaga rang beradi */
 /** Tarvuz: aniq qirrali, egri-bugri yo'l-yo'l po'stloq (o'qi x bo'ylab) */
@@ -73,7 +78,7 @@ export function plants(): Kit {
   const out = {} as Kit, finish = (quads: THREE.BufferGeometry[], cv: HTMLCanvasElement, sway: number, wrap: boolean) => {
     const geo = mergeGeometries(quads), N = geo.attributes.normal, P = geo.attributes.position, col = new Float32Array(P.count * 3);
     for (let i = 0; i < N.count; i++) { N.setXYZ(i, 0, 1, 0); const s = 0.6 + Math.min(0.52, P.getY(i) * 0.9); col.set([s, s, s], i * 3); }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); const map = leafTexture(cv, [70, 100, 44]); if (wrap) map.wrapS = THREE.RepeatWrapping; return { geo, mat: leafMaterial(map, sway, false) };
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); earthen(cv); const map = leafTexture(cv, [70, 100, 44]); if (wrap) map.wrapS = THREE.RepeatWrapping; return { geo, mat: leafMaterial(map, sway, false) };
   };
   const TALL: Record<FieldCrop, number> = { beda: 0.72, bugdoy: 1.12, paxta: 0.95, makka: 2.25, kungaboqar: 1.85 };
   (['beda', 'bugdoy', 'paxta', 'makka', 'kungaboqar'] as const).forEach((k, n) => {
