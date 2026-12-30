@@ -3,7 +3,7 @@ import { KITS, START as HOME, isYard, BIGGER, COMBINE, HARVESTER, PENS, UPS, BIG
 import type { Roller } from './physics';
 import { GOALS, newDaily, type Daily } from './daily';
 import { TANGA } from './som';
-import { PARTS, randomPlate, type PartId, type Plate, type Tune } from './tunes';
+import { PARTS, boost, randomPlate, type PartId, type Plate, type Tune } from './tunes';
 
 /** s: 0 — bo'sh yer, 1 — tekislangan (ekishga tayyor), 2 — ekin bor, 3 — shudgor, 4 — boronalangan yer, 5 — o'rilgan, uyumi yerda yotibdi (g = 1 bo'lsa, uyum shu katakda). bug — zararkunanda: 0 yo'q … 9 bosib ketgan, -1 dori sepilgan; hit — ekin shu o'sishga yetganda zararkunanda tushadi (9 — bu safar tushmaydi). look — tuproq ko'rinishi (soil.ts LOOKS), dir — vosita yurgan yo'nalish */
 /** prev — shu yerda undan oldin o'sgan ekin: almashlab ekish uchun */
@@ -194,7 +194,9 @@ export const engine = (fm: Farm): TractorDef => TRACTORS[rides(fm)] ?? HARVESTER
 /** Bakdagi yoqilg'i 0…1: har mashinaning o'z baki bor */
 export const tank = (fm: Farm): number => fm.tanks[rides(fm)] ?? 1;
 const setTank = (fm: Farm, v: number) => { fm.tanks[rides(fm)] = Math.max(0, Math.min(1, v)); };
-export const tankOf = (fm: Farm) => engine(fm).tank;
+/** Tuning ta'siri. Kombaynga tuning o'rnatilmaydi */
+export const mods = (fm: Farm) => boost(isComb(fm) ? {} : fm.tune[fm.tractor] ?? {});
+export const tankOf = (fm: Farm) => Math.round(engine(fm).tank * mods(fm).tank);
 export const litres = (fm: Farm) => tank(fm) * tankOf(fm);
 /** Muravey benzinda, qolgani salarkada yuradi */
 export const petrol = (fm: Farm) => !!engine(fm).moto;

@@ -1,5 +1,5 @@
 import { som } from '../src/som';
-import { burn, buyFuel, fine, fuelPrice, litres, neighbour, per100, petrol, ride, room, spec, tank, thirst } from '../src/farm';
+import { burn, buyFuel, fine, fuelPrice, litres, mods, neighbour, per100, petrol, ride, room, spec, tank, tankOf, thirst } from '../src/farm';
 import { bestKit, buyKit, fixCost, wearRate } from '../src/farm';
 import { LEVELS, board, climb, cleanName, fetchTop, levelOf, rivals, score } from '../src/rating';
 import { cleanCode, redeem } from '../src/promo';
@@ -21,6 +21,13 @@ const wait = (fm: Farm, sec: number) => { for (let i = 0; i < sec; i++) { fm.fie
 /** O'rish va press: o'rgich poyani uyum qiladi, press uni o'raydi */
 const reap = (fm: Farm, k: number) => { sweep(fm, k, 'mower'); return sweep(fm, k, 'baler'); };
 const K = (c: string) => FIELDS.findIndex(f => f.crop === c);
+
+describe('tuning foydasi', () => {
+  it("motor, bak, balon va quyosh paneli haydashga ta'sir qiladi", () => {
+    const fm = newFarm(); fm.coins = 1e9; const T = TRACTORS[0].tank; expect(tankOf(fm)).toBe(T); buyPart(fm, 'tank', 2); expect(tankOf(fm)).toBe(Math.round(T * 1.8)); buyPart(fm, 'motor', 1); buyPart(fm, 'rack', 2); expect(mods(fm).fuel).toBeCloseTo(0.85 * 0.94, 5); expect(mods(fm).power).toBeLessThan(1);
+    buyPart(fm, 'motor', 3); expect(mods(fm).power).toBeCloseTo(1.25, 5); buyPart(fm, 'tyre', 1); expect(mods(fm).grip).toBeGreaterThan(1.1); expect(mods(fm).fast).toBeLessThan(1); fm.tractor = 4; expect(mods(fm).power).toBe(1);
+  });
+});
 
 describe('muravey', () => {
   const M = TRACTORS.findIndex(t => t.moto);

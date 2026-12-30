@@ -13,7 +13,7 @@ import type { Jet } from './irrigation';
 import { BALE_R, MOTO, TRACTOR, Vehicle, type Rig } from './physics';
 import { BED, cabDriver, motoWheel, muravey, rider } from './muravey';
 import { GLASS, Outfit } from './tuning';
-import { PARTS, type Plate, type Tune } from './tunes';
+import { PARTS, boost, type Plate, type Tune } from './tunes';
 import { fleetBody } from './fleet';
 import { Salon, helm, moody } from './salon';
 import { FORE, KLASS, RIMMAT, gear, glass, glossy, SEAT, Track, WHEELS, klass, klassLabels, wheel } from './tractorModel';
@@ -109,20 +109,24 @@ export class Tractor {
       }
       this.bodies[kind] = b; this.root.add(root);
     }
-    this.kind = kind; this.seat = SEAT[kind] ?? 0; const moto = !!WHEELS[kind].moto, fore = this.fore = FORE(kind); { const n = moto ? kind - 9 : 0; if (!this.crew[n]) this.man.add(this.crew[n] = group(rider(kind))); this.crew.forEach((c, i) => { c.visible = i === n; }); this.man.position.set(0, moto ? 0 : this.seat, moto ? 0 : fore); } this.column.visible = !moto; this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); if (moto) { this.screen.position.set(0, 1.27, WHEELS[kind].front.z - 0.42); this.screen.rotation.x = 0.5; this.screen.scale.setScalar(0.62); } else { this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.screen.rotation.x = 0; this.screen.scale.setScalar(1); } this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const t = TRACTORS[kind] ?? HARVESTER, p = this.phys; p.power = t.power; p.fast = t.top; p.agile = t.turn; p.hold = t.grip * (this.outfit[kind]?.tune.guard === 3 ? 1.07 : 1);   // old yuk toshlari tishlashni oshiradi
+    this.kind = kind; this.seat = SEAT[kind] ?? 0; const moto = !!WHEELS[kind].moto, fore = this.fore = FORE(kind); { const n = moto ? kind - 9 : 0; if (!this.crew[n]) this.man.add(this.crew[n] = group(rider(kind))); this.crew.forEach((c, i) => { c.visible = i === n; }); this.man.position.set(0, moto ? 0 : this.seat, moto ? 0 : fore); } this.column.visible = !moto; this.column.position.set(0, 2.08 + this.seat, 0.56 + this.seat); if (moto) { this.screen.position.set(0, 1.27, WHEELS[kind].front.z - 0.42); this.screen.rotation.x = 0.5; this.screen.scale.setScalar(0.62); } else { this.screen.position.set(-0.42, 2.34 + this.seat, 0.483 + this.seat); this.screen.rotation.x = 0; this.screen.scale.setScalar(1); } this.bodies.forEach((b, i) => { b.root.visible = i === kind; }); const p = this.phys; this.tuned(kind, this.outfit[kind]?.tune ?? {});
     p.fat = moto ? 0 : WHEELS[kind].dual ? 0.45 : 0; p.car = moto ? MOTO[kind - 10] : TRACTOR;
   }
+  /** Tuningning haydashga ta'siri: motor, balon, yuk toshlari */
+  private tuned(kind: number, tune: Tune) { const t = TRACTORS[kind] ?? HARVESTER, b = boost(tune), p = this.phys; p.power = t.power * b.power; p.fast = t.top * b.fast; p.agile = t.turn; p.hold = t.grip * b.grip; }
   look(kind: number) { return this.bodies[kind].root; }
   /** Tuning: kerakli qismlar o'rnatiladi. O'zgarmagan bo'lsa, hech narsa qilinmaydi */
   salon: (Salon | undefined)[] = []; private wheel = -1; private grip(style: number) { if (style === this.wheel) return; this.wheel = style; this.helm.clear(); this.helm.add(helm(style)); }
   outfit: (Outfit | undefined)[] = []; private worn: string[] = []; private panes: THREE.MeshStandardMaterial[] = []; private rims: THREE.MeshStandardMaterial[] = []; private inCab = false; private wag = 0; private wasV = 0; /** 0 — kunduz, 1 — tun */ dark = 0;
   dress(kind: number, tune: Tune, plate: Plate, kit = 0): boolean {
+    if (kind === this.kind) this.tuned(kind, tune);
     if (kind === this.kind) this.grip(tune.helm ?? 0); const key = JSON.stringify([tune, plate, kit]); if (this.worn[kind] === key) return false; this.worn[kind] = key; const now = this.kind; if (!this.bodies[kind]) { this.body(kind); if (now !== kind) this.body(now); }
     const root = this.bodies[kind].root; this.outfit[kind]?.dispose();
     if (!this.panes[kind]) { // oynasi va diski boshqa traktorlardan alohida bo'yaladi
       const pane = this.panes[kind] = glossy(glass.clone(), 1.2), rim = this.rims[kind] = glossy(RIMMAT.clone(), 0.5); root.traverse(o => { const m = o as THREE.Mesh; if (m.material === glass) m.material = pane; else if (m.material === RIMMAT) m.material = rim; });
     }
-    const paint = PARTS.rim.opts[tune.rim ?? 0].c!, metal = tune.rim === 2 || tune.rim === 3, rim = this.rims[kind]; rim.color.setHex(tune.rim ? paint : 0xffffff); rim.metalness = metal ? 0.85 : 0; rim.roughness = metal ? 0.2 : 0.42; if (kind === KLASS) this.redisk(root, tune.rim ? paint : null);
+    const paint = PARTS.rim.opts[tune.rim ?? 0].c!, metal = tune.rim === 2 || tune.rim === 3 || tune.rim === 8, rim = this.rims[kind]; rim.color.setHex(tune.rim ? paint : 0xffffff); rim.metalness = metal ? 0.85 : 0; rim.roughness = metal ? 0.2 : 0.42; if (kind === KLASS) this.redisk(root, tune.rim ? paint : null);
+    { const k = [1, 1.1, 0.9, 1.26][tune.tyre ?? 0]; for (const w of this.bodies[kind].wheels) if (!w.track) w.o.children[0].scale.x = k; }
     this.pane(kind, tune.tint ?? 0); const o = this.outfit[kind] = new Outfit(kind, { ...tune }, plate, root.children[0]); root.add(o.root); if (WHEELS[kind].moto) return true; this.salon[kind]?.dispose(); const s = this.salon[kind] = new Salon(kind, tune, kit); s.fine.visible = this.inCab; root.add(s.root); return true;
   }
   /** Klass diski modelda qizil rangda bo'yalgan: shu nuqtalargina boshqa rang oladi, zavod rangi saqlab qo'yiladi */
