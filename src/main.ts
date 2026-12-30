@@ -29,6 +29,7 @@ import { Sound } from './sound';
 import { FRUIT, cropPic, shiny as juicy, stagePic } from './plants';
 import { plants } from './ekin';
 import { Photo } from './photo';
+import { NewYear, festive } from './bayram';
 import { Shop } from './shop';
 import { Furrow, type Spot3 } from './soil';
 import { natureReady } from './nature';
@@ -208,7 +209,7 @@ async function start() {
     });
   }
   lamp.position.set(0, 2.5, 2.2); lamp.target.position.set(0, -0.2, 17); tractor.root.add(lamp, lamp.target); await stage(72);
-  await drawn; const forest = new Forest(scene, scene.fog as THREE.Fog, sides); forest.set(world.spots); const farShade = new FarShade(renderer, solids, sun => forest.casters(sun), () => forest.tops(), phone ? 2048 : 3072);
+  await drawn; const forest = new Forest(scene, scene.fog as THREE.Fog, sides); forest.set(world.spots); const archa = festive() ? (() => { const q = forest.sample('archa'); return new NewYear(scene, q.parts, q.h, groundY(-46, -21.5), addPost); })() : null; const farShade = new FarShade(renderer, solids, sun => forest.casters(sun), () => forest.tops(), phone ? 2048 : 3072);
   /** Dalada o't faqat hali olinmagan yerda o'sadi */
   const idle = (x: number, z: number, m = 0.6) => { if (!inField(x, z, m)) return true; const k = fieldAt(x, z, 0.1); return k >= 0 && !fm.fields[k].own && fieldAt(x, z, -1.5) === k; };
   const wild = (x: number, z: number, m = 0.6) => !onRoad(x, z, 1.7) && !onWalk(x, z, 0.4) && !onDirt(x, z, 0.4) && idle(x, z, m) && !roofed(x, z, 0.6) && !(x < -112 && x > -152 && z < -10 && z > -48) && !(x > -112 && x < -88 && z < -36 && z > -49) && groundY(x, z) > -0.5 && groundY(x, z) < 9 && !onBridge(x, z) && !nearWater(x, z, 0.5) && !hitAt(x, z, 0.12), patch = (x: number, z: number, o: number) => Math.sin(x / 19 + o) + Math.sin(z / 23 + o * 2) + Math.sin((x + z) / 41) > 0.75;
@@ -891,6 +892,7 @@ async function start() {
     views.forEach(v => { if (v.sign.visible) v.sign.position.y = Math.abs(Math.sin(clock * 3)) * 0.25; });
     radio.place(cab); snd.listen(cab ? fm.x : camera.position.x, cab ? fm.z : camera.position.z, a); snd.step(dt, { on: tank(fm) > 0 && !pouring, rpm: car.rpm, gas: car.gas, speed: Math.abs(car.v), soft: car.surface !== 'road', cab, pitch: PITCH[tractor.kind], wear: fm.wear, dig: working > 0 ? 1 : 0, rain: weather.rain, night: weather.night });
     app.classList.toggle('rear', mirror.on && !cab); shield.step(dt, tractor.kind, roof > 0.5 || engine(fm).moto ? 0 : weather.rain, 1 - weather.night * 0.6); mirror.step(dt, renderer, scene, tractor.kind, cab, !cab && (rear || car.v < -0.4), c => farShade.frame(c, fm.x, fm.z, fm.a), backless, app.clientWidth, app.clientHeight, camera.aspect < 0.8 ? 118 : 62); farShade.frame(camera, fm.x, fm.z, fm.a);
+    archa?.step(dt, weather.night, app.clientHeight * ratio / (2 * Math.tan(camera.fov * Math.PI / 360)), camera.position.x, camera.position.z);
     renderer.shadowMap.needsUpdate = beat(); detail(camera.position, forest.reach < 0.8 ? 0.7 : 1); renderer.render(scene, camera);
   }
   /* Soya xaritasi har ikkinchi, qiynalgan telefonda har uchinchi kadrda yangilanadi. Birinchi kadrda albatta chiziladi */

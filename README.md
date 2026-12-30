@@ -151,6 +151,10 @@ Uzoqdagi binolarning ko'zga ko'rinmaydigan mayda qismlari chizilmaydi (`detail`,
 
 ☰ menyusidagi "Rasm" (`src/photo.ts`): o'yin to'xtaydi, kamera traktor atrofida aylanadi (surish, ikki barmoq yoki g'ildirak), yuqoridagi surgich bilan tong, peshin, shom yoki tun tanlanadi. Olingan rasmga xo'jalik nomi yoziladi. Android ilovada u "Pictures/Toza ferma" ga saqlanadi va ulashish oynasi ochiladi, brauzerda yuklab olinadi yoki ulashiladi.
 
+## Yangi yil archasi
+
+`src/bayram.ts`: hovlida faqat 20-dekabrdan 14-yanvargacha turadi, sana telefondan olinadi. Kechasi chiroqlari miltillaydi.
+
 ## Bozor va buyurtmalar
 
 `src/orders.ts`. Narxlar har kuni o'zgaradi va hamma telefonda bir xil bo'ladi. Maktab, do'kon, bog'cha va oshxona hosilga buyurtma beradi: manziliga yetkazilsa, bozordan 35–80% ko'p to'laydi. Ro'yxat ☰ menyusidagi "Bozor" da.

@@ -215,6 +215,8 @@ export class Forest {
     { const r = snap as THREE.WebGLRenderer | null; r?.dispose(); r?.forceContextLoss(); }
   }
   side: Record<string, HTMLCanvasElement> = {};
+  /** Bitta daraxtning yaqindan ko'rinadigan bo'laklari: alohida qo'yish uchun (Yangi yil archasi) */
+  sample(t: Species): { parts: THREE.Mesh[]; h: number } { const k = this.by[t][0]; return { h: k.h, parts: k.near.map(o => { const m = new THREE.InstancedMesh(o.geometry, o.material as THREE.Material, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.castShadow = m.receiveShadow = true; return m; }) }; }
   /** Yon rasmlar oldindan tayyorlab qo'yilgan (tools/pics.py): har ochilishda qayta chizilmaydi */
   private old(im?: CanvasImageSource & { width: number; height: number }) { if (!im) return null; const cv = canvas(im.width, im.height); cv.getContext('2d', { willReadFrequently: true })!.drawImage(im, 0, 0); return cv; }
   /** Daraxtning yon rasmi: uzoqdan ko'rinishi uchun */

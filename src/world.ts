@@ -121,7 +121,7 @@ function terrain(scene: THREE.Scene) {
 const wet = 1 - smooth(11, 34, Math.abs(x - riverX(z))), ditch = Math.hypot(x, z) < 330 && nearWater(x, z, 6) ? 0.7 : 0, worn = Math.hypot(x, z) < VALLEY ? Math.max(1 - smooth(7.5, 15, roadGap(x, z)), onDirt(x, z, 3) ? 0.8 : 0, onDirt(x, z, 7) ? 0.35 : 0) : 0; c.setRGB(Math.max(wet, ditch), n, worn); col.push(c.r, c.g, c.b);
     };
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) vert(ci + i * q, cj + j * q, 0);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1, y = (k: number) => pos[k * 3 + 1]; if (y(a) + y(b + 1) > y(b) + y(a + 1) + 0.5 && y(a) > 24) ix.push(a, b, b + 1, a, b + 1, a + 1); else ix.push(a, b, a + 1, b, b + 1, a + 1); }   // tog' qirrasi katak diagonali bo'ylab uzilmasdan o'tadi: aks holda cho'qqi taroqqa o'xshab qoladi
     if (far > VALLEY + 60) { // bo'laklar orasidagi yoriqni yopadigan etak
       const edge = (n: number, at: (k: number) => [number, number], idx: (k: number) => number) => { const s0 = pos.length / 3; for (let k = 0; k <= n; k++) { const [i, j] = at(k); vert(i, j, 9); } for (let k = 0; k < n; k++) { const a = idx(k), b = idx(k + 1), d = s0 + k, e = d + 1; ix.push(a, b, d, b, e, d, a, d, b, b, d, e); } };
       edge(nx, k => [ci + k * q, cj], k => k); edge(nx, k => [ci + k * q, cj + h], k => nz * (nx + 1) + k); edge(nz, k => [ci, cj + k * q], k => k * (nx + 1)); edge(nz, k => [ci + w, cj + k * q], k => k * (nx + 1) + nx);
