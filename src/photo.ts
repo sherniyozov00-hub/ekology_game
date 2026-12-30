@@ -44,6 +44,9 @@ export class Photo {
   private async give(share: boolean) {
     if (!this.blob) return; this.d.beep(620, 820); const p = phone(), file = new File([this.blob], 'Toza-ferma.jpg', { type: 'image/jpeg' });
     if (p) { this.d.note(p.rasm(this.data.slice(this.data.indexOf(',') + 1), share) ? (share ? '' : 'Rasm galereyaga saqlandi') : 'Rasm saqlanmadi: telefon ruxsat bermadi'); return; }
+    // Claude ichida ochilgan sahifada fayl shu oynaning o'z saqlash oynasi orqali beriladi
+    const host = (window as unknown as { claude?: { use(n: string): Promise<{ save(f: { filename: string; data: Blob }): Promise<unknown> } | null> } }).claude;
+    if (host) { try { const d = await host.use('downloads'); if (d) { await d.save({ filename: 'Toza-ferma.jpg', data: this.blob }); this.d.note('Rasm saqlandi'); } else this.d.note('Bu yerda saqlab bo\'lmaydi, ilovada sinang'); } catch { /* bekor qildi */ } return; }
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }, can = !!nav.canShare?.({ files: [file] }), apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
     // iPhone sahifasida "Saqlash" ham ulashish oynasi orqali bo'ladi: u yerda "Rasmni saqlash" bor
     if (can && (share || apple)) { try { await nav.share({ files: [file] }); } catch { /* bekor qildi */ } return; }
