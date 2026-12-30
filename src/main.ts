@@ -39,7 +39,7 @@ import { som, soms } from './som';
 import { INNER, type PartId, type Tune } from './tunes';
 import pics from './pics.json';
 import { kitModel, kitTable } from './kits';
-import { fused, group, loadModels, model, still } from './models';
+import { detail, fused, group, loadModels, model, still } from './models';
 import { partBales, stepBale, type Env } from './physics';
 import { NOZZLES, crossed, addWall, moveWall, buildWorld, indoors, addPost, allowedAt, groundY, hitAt, inField, onDirt, onRoad, onWalk, rideY, footprints, soft, surfaceAt, tilth, appleTree, type Wall } from './world';
 import { Lawn, lawnLight } from './lawn';
@@ -151,6 +151,9 @@ async function start() {
   /* Tiniqlik: ekran nuqtalari qanchalik zich chiziladi. "Avto" da qurilma ko'targanicha oshadi, qiynalsa pasayadi */
   const dpr = devicePixelRatio || 1, TOPS = { auto: phone ? Math.min(dpr, 2.75) : Math.max(1.5, Math.min(dpr, 2.5)), max: phone ? Math.min(dpr, 3) : Math.max(2, dpr), fast: Math.min(dpr, phone ? 1.5 : 1) }, LOW = phone ? Math.min(dpr, 1.25) : 0.8;
   let ratio = crisp === 'auto' ? (phone ? Math.min(dpr, 2.1) : Math.max(1.25, Math.min(dpr, 2))) : TOPS[crisp], stuckAt = 9, calm = 0;
+  // Shu telefon o'tgan safar qanday tiniqlikni ko'targan bo'lsa, o'yin o'sha yerdan boshlanadi: har ochilishda qotib turmaydi. Yengillashtirilgan ko'rinish bir haftadan keyin qayta sinab ko'riladi
+  const PACE = KEY + '-tez'; let pace: { r: number; t: number; thin?: boolean; dark?: boolean } | null = null; try { pace = JSON.parse(localStorage.getItem(PACE) || 'null'); } catch { /* yo'q */ } if (!pace || !(pace.r > 0) || Math.abs(Date.now() - pace.t) > 6048e5 || crisp !== 'auto') pace = null; if (pace) ratio = Math.max(LOW, Math.min(TOPS.auto, pace.r));
+  let lean = false, dark = false; const learn = () => { if (crisp === 'auto') try { localStorage.setItem(PACE, JSON.stringify({ r: ratio, thin: lean, dark, t: pace?.t ?? Date.now() })); } catch { /* xotira yopiq */ } };
   // O'lcham videokarta hali bo'sh paytda beriladi, keyin kutib turilmaydi
   let sized = [app.clientWidth, app.clientHeight, ratio]; renderer.setDrawingBufferSize(sized[0], sized[1], ratio);
   sun.castShadow = true; sun.shadow.mapSize.setScalar(phone ? 2048 : 3072); sun.shadow.radius = 1.5; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035;
@@ -877,9 +880,10 @@ async function start() {
     views.forEach(v => { if (v.sign.visible) v.sign.position.y = Math.abs(Math.sin(clock * 3)) * 0.25; });
     radio.place(cab); snd.listen(cab ? fm.x : camera.position.x, cab ? fm.z : camera.position.z, a); snd.step(dt, { on: tank(fm) > 0 && !pouring, rpm: car.rpm, gas: car.gas, speed: Math.abs(car.v), soft: car.surface !== 'road', cab, pitch: PITCH[tractor.kind], wear: fm.wear, dig: working > 0 ? 1 : 0, rain: weather.rain, night: weather.night });
     app.classList.toggle('rear', mirror.on && !cab); shield.step(dt, tractor.kind, roof > 0.5 || engine(fm).moto ? 0 : weather.rain, 1 - weather.night * 0.6); mirror.step(dt, renderer, scene, tractor.kind, cab, !cab && (rear || car.v < -0.4), c => farShade.frame(c, fm.x, fm.z, fm.a), backless, app.clientWidth, app.clientHeight, camera.aspect < 0.8 ? 118 : 62); farShade.frame(camera, fm.x, fm.z, fm.a);
-    renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
+    renderer.shadowMap.needsUpdate = beat(); detail(camera.position, forest.reach < 0.8 ? 0.7 : 1); renderer.render(scene, camera);
   }
-  let odd = true;   // birinchi kadrda soya xaritasi albatta chizilishi kerak
+  /* Soya xaritasi har ikkinchi, qiynalgan telefonda har uchinchi kadrda yangilanadi. Birinchi kadrda albatta chiziladi */
+  let turn = 0; const beat = () => turn++ % (forest.reach < 0.8 ? 3 : 2) === 0;
   /* ---------- Do'kon: o'yindan oldin narsalar ko'rgazmada aylanib turadi ---------- */
   /** Kombaynning tashqi tuningi yo'q, saloni va nomeri esa tanlangan traktorniki bilan bir xil */
   const inkOf = (t: number) => PAINTS[fm.paints[t === COMBINE ? fm.tractor : t]] ?? PAINTS[0], inkMe = () => paint.color.set(inkOf(rides(fm))), tuneOf = (t: number): Tune => { if (t !== COMBINE) return fm.tune[t]; const q = fm.tune[fm.tractor], o: Tune = {}; for (const p of INNER) if (q[p]) o[p] = q[p]; return o; };
@@ -921,7 +925,7 @@ async function start() {
     // Bino tanlansa kamera xaritadagi joyiga boradi: olinsa nima qurilishi oldindan ko'rinadi
     const at = peekAt ? SITES[peekAt] : START; if (peekAt) { const s = SITES[peekAt], y = groundY(s.x, s.z), a = Math.sin(clock * 0.2) * 0.12 - look.yaw * 0.8, [ex, ey, ez, up1] = s.eye, k = tall ? 1.5 : 1; camera.position.set(s.x + (ex * Math.cos(a) - ez * Math.sin(a)) * k, y + ey * k + look.pitch * 6, s.z + (ez * Math.cos(a) + ex * Math.sin(a)) * k); camera.lookAt(shotC.set(s.x, y + up1, s.z)); camera.fov = tall ? 66 : 50; builds.step(dt, 2.5); }
     shield.step(dt, tractor.kind, 0, 1); weather.studio(); forest.update(camera.position); grass.update(peekAt ? at.x : START.x + 10, at.z); sky.position.copy(camera.position); sun.target.position.set(at.x, 0, at.z); steady(sun, NEAR, weather.toSun, dt); farShade.step(dt, at.x, at.z, weather.toSun); farShade.frame(camera, at.x, at.z, START.a); lawnLight(sun, weather.toSun, hemi, scene.fog as THREE.Fog, 3, 0.8, dt); gloss(null, 1); mark.visible = false; flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, 0); blow(clock, false);
-    snd.listen(camera.position.x, camera.position.z, 0); snd.step(dt, { on: false, rpm: 0, gas: 0, speed: 0, soft: false, cab: false, pitch: 1, wear: 0, dig: 0 }); renderer.shadowMap.needsUpdate = !(odd = !odd); renderer.render(scene, camera);
+    snd.listen(camera.position.x, camera.position.z, 0); snd.step(dt, { on: false, rpm: 0, gas: 0, speed: 0, soft: false, cab: false, pitch: 1, wear: 0, dig: 0 }); renderer.shadowMap.needsUpdate = beat(); detail(camera.position, forest.reach < 0.8 ? 0.7 : 1); renderer.render(scene, camera);
   }
   /** reach — tashqi kamera uzoqligi, sight1 — kabinada ko'rish kengligi: kompyuterda sichqoncha g'ildiragi bilan o'zgaradi */
   $('#sh-top').addEventListener('pointerdown', () => { wake(); beep(440); topSheet(); }); $('#song').addEventListener('pointerdown', () => { wake(); beep(440); songSheet(); });
@@ -929,14 +933,15 @@ async function start() {
   $('#sh-coins').addEventListener('pointerdown', () => { wake(); beep(440); coinSheet(); });
   desktop({ app, keys, wake, shopping: () => app.classList.contains('shopping'), sheet: () => sheet, closeSheet, shopKey: c => shop.key(c), horn: () => horn(), mute: () => $('#mute').click(), pause: on => { away = on; snd.rest(on); radio.hush(on || mute); if (on) save(); else last = 0; },
     map: () => { const o = $('#atlas'); o.hidden = !o.hidden; if (!o.hidden) atlas(); }, zoom: k => { if (cab) { sight1 = Math.max(0.5, Math.min(1.2, sight1 * k)); resize(); } else reach = Math.max(0.55, Math.min(2.1, reach * k)); } });
-  if (phone) forest.reach = 0.85;
+  const ease = () => { lean = true; forest.reach = 0.6; grass.thin(); }, unlit = () => { dark = true; renderer.shadowMap.enabled = false; sun.castShadow = false; };
+  if (phone) forest.reach = 0.85; if (pace?.thin) ease(); if (pace?.dark) unlit();
   /** Har 2 soniyada bir: fps — o'rtacha tezlik */
   function govern(fps: number) {
     if (crisp === 'max' && fps > 20) return;
-    if (fps < 42 && ratio > LOW) { stuckAt = ratio; calm = 0; ratio = Math.max(LOW, ratio - (fps < 28 ? 0.5 : 0.25)); resize(); }
-    else if (fps < 30 && forest.reach > 0.6) { forest.reach = 0.6; grass.thin(); }
-    else if (fps < 22 && renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sun.castShadow = false; }
-    else if (fps > 54 && crisp === 'auto' && ratio < TOPS.auto && ++calm >= 2 && ratio + 0.25 < stuckAt) { calm = 0; ratio = Math.min(TOPS.auto, ratio + 0.25); resize(); }
+    if (fps < 42 && ratio > LOW) { stuckAt = ratio; calm = 0; ratio = Math.max(LOW, ratio - (fps < 28 ? 0.5 : 0.25)); resize(); learn(); }
+    else if (fps < 30 && !lean) { ease(); learn(); }
+    else if (fps < 22 && !dark) { unlit(); learn(); }
+    else if (fps > 54 && crisp === 'auto' && ratio < TOPS.auto && ++calm >= 2 && ratio + 0.25 < stuckAt) { calm = 0; ratio = Math.min(TOPS.auto, ratio + 0.25); resize(); learn(); }
   }
   function resize() { const w = app.clientWidth, h = app.clientHeight; if (w !== sized[0] || h !== sized[1] || ratio !== sized[2]) { sized = [w, h, ratio]; renderer.setDrawingBufferSize(w, h, ratio); } camera.aspect = w / h; camera.fov = cab ? (w < h ? 84 : 70) * sight1 : w < h ? 66 : 54; dust.mat.uniforms.h.value = h * ratio / (2 * Math.tan(camera.fov * Math.PI / 360)); camera.updateProjectionMatrix(); }
   new ResizeObserver(resize).observe(app); resize();

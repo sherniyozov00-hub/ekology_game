@@ -1,15 +1,14 @@
 // Suv yo'llari: daryodagi to'g'on, bosh kanal, lotoklar, nasoslar, hovuz va dalalardagi sug'orish mashinalari.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELDS, isYard, riverX } from './config';
 import { board } from './garage';
 import { levee } from './relief';
 import { metres, waterMaterial } from './water';
 import { CANALS, DAM_Z, FLUMES, POND, PUMPS, gapTo, type P2 } from './map';
-import { box, group, model, solid, still, type Model, type Part } from './models';
+import { box, group, model, solid, still, type Model, type Part, stack } from './models';
 
 const GREY = 0xb9bab2, DARK = 0x8f918a, STEEL = 0x3a6f9c, RED = 0xc93326;
-const one = (p: Part[]): Model => [{ geo: mergeGeometries(p.map(q => q.geo)), mat: p[0].mat, name: 'plain' }];
+const one = (p: Part[]): Model => [{ geo: stack(p.map(q => q.geo)), mat: p[0].mat, name: 'plain' }];
 const cyl = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0, n = 12) => solid(new THREE.CylinderGeometry(r, r, h, n).rotateX(rx).rotateZ(rz), c, x, y, z);
 /** Burchaklari yumaloqlangan yo'l */
 function smooth(line: P2[], R: number): P2[] {

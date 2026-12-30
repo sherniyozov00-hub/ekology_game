@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ANI, shiny } from './look';
 import { BARN } from './config';
-import { box, joined, solid, still, type Part } from './models';
+import { box, joined, solid, still, type Part, stack } from './models';
 import { solar } from './streets';
 import { seeThrough } from './trees';
 
@@ -58,7 +58,7 @@ function vine(): THREE.Material {
 export function buildHomes(scene: THREE.Scene, homes: [number, number, number][], height: (x: number, z: number) => number, wall: AddWall) {
   const all = { glass: [] as THREE.BufferGeometry[], lit: [] as THREE.BufferGeometry[], cells: [] as THREE.BufferGeometry[] }, leafy = vine();
   homes.forEach(([x, z, a], i) => { const c = cottage(i), y = height(x, z), M = new THREE.Matrix4().makeRotationY(a).setPosition(x, y, z), flip = i % 2 ? -1 : 1, C = Math.cos(a), S = Math.sin(a), at = (u: number, v: number): [number, number] => [x + u * C + v * S, z - u * S + v * C];
-    still.put(mergeGeometries(c.p.map(q => q.geo)).applyMatrix4(M), c.p[0].mat, x, z); for (const g of c.leaf) still.put(g.applyMatrix4(M), leafy, x, z); for (const n of ['glass', 'lit', 'cells'] as const) all[n].push(...c[n].map(g => g.applyMatrix4(M)));
+    still.put(stack(c.p.map(q => q.geo)).applyMatrix4(M), c.p[0].mat, x, z); for (const g of c.leaf) still.put(g.applyMatrix4(M), leafy, x, z); for (const n of ['glass', 'lit', 'cells'] as const) all[n].push(...c[n].map(g => g.applyMatrix4(M)));
     wall(x, z, c.w / 2 + 0.1, c.d / 2 + 0.1, a); const [px, pz] = at(flip * 2.7, c.d / 2 + 0.9); wall(px, pz, 1.2, 0.9, a, true); const [gx, gz] = at(-flip * (c.w / 2 + 1.95), 0); wall(gx, gz, 1.85, c.d / 2 - 0.2, a); const [fx, fz] = at(flip * (c.w / 2 + 0.95), c.d / 2 - 0.35); wall(fx, fz, 0.95, 0.2, a, true); });
   for (const [g, m] of [[all.glass, pane], [all.lit, warm], [all.cells, solar]] as [THREE.BufferGeometry[], THREE.Material][]) if (g.length) { const o = new THREE.Mesh(mergeGeometries(g), m); o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); }
 }
@@ -80,7 +80,7 @@ export function stall(seed: number): Part[] {
   p.push(box(0.4, 0.09, 0.32, 0x59646c, 1.2, 0.97, -0.6), box(0.3, 0.02, 0.26, 0xd9dcd6, 1.2, 1.06, -0.6)); return p;
 }
 export function buildMarket(scene: THREE.Scene, x: number, z: number, wall: AddWall) {
-  const put = (p: Part[], X: number, Z: number, a: number) => { const g = mergeGeometries(p.map(q => q.geo)).rotateY(a).translate(X, 0.04, Z); still.put(g, p[0].mat, X, Z); };
+  const put = (p: Part[], X: number, Z: number, a: number) => { const g = stack(p.map(q => q.geo)).rotateY(a).translate(X, 0.04, Z); still.put(g, p[0].mat, X, Z); };
   for (let i = 0; i < 6; i++) { const e = i < 3 ? -1 : 1, X = x + e * 14.6, Z = z - 8.4 + (i % 3) * 4.6, a = e < 0 ? Math.PI / 2 : -Math.PI / 2; put(stall(i), X, Z, a); wall(X, Z, 1.3, 1.85, 0, true); }
   const s = plate('BOZOR', 8.4, 1.15); s.position.set(x, 5.83, z - 19 + 6.18); scene.add(s); const m = plate("Yangi hosil · to'g'ridan dalangizdan", 6.4, 0.5, '#f6f3ea', '#23482f'); m.position.set(x, 3.66, z - 19 + 8.36); scene.add(m);
 }

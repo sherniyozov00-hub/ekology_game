@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import label1 from '../assets/klass-label-1.png?inline';
 import label2 from '../assets/klass-label-2.png?inline';
 import { earthy, shiny } from './look';
-import { model, solid, type Model, type Part } from './models';
+import { model, solid, type Model, type Part, stack } from './models';
 
 const STEEL = 0x596069, RIM = 0xf3eee0;
 export const paint = shiny(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.09, specularIntensity: 0.25, color: 0x0f9aa0 }));
@@ -22,7 +22,7 @@ export function side(pts: [number, number][], width: number, c: number, bevel = 
   return solid(g.translate(0, 0, -(width - bevel * 2) / 2).rotateY(-Math.PI / 2), c, x);
 }
 export const rod = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0, n = 12) => solid(new THREE.CylinderGeometry(r, r, h, n).rotateX(rx).rotateZ(rz), c, x, y, z);
-export const one = (p: Part[], mat: THREE.Material): Part => ({ geo: mergeGeometries(p.map(q => q.geo)), mat, name: 'traktor' });
+export const one = (p: Part[], mat: THREE.Material): Part => ({ geo: stack(p.map(q => q.geo)), mat, name: 'traktor' });
 const lathe = (pts: [number, number][], c: number, seg = 32) => solid(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).rotateZ(Math.PI / 2), c);
 
 /** G'ildirak: markazi (0,0,0), o'qi x bo'ylab, tashqi tomoni out (+1 yoki −1) */

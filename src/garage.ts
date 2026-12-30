@@ -1,10 +1,9 @@
 // Garaj (asboblar, domkratlar, dastgoh) va aravalar turadigan ayvon.
 import { gable } from './village';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AYVON, GARAGE, HALL, BARN, BAY_W, SHED_W, STATIONS } from './config';
 import { BASES, inFab, type Base } from './map';
-import { bake, box, group, solid, type Model, type Part } from './models';
+import { bake, box, group, solid, type Model, type Part, stack } from './models';
 import { wheel } from './tractorModel';
 
 const cyl = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0, r2 = r) => solid(new THREE.CylinderGeometry(r, r2, h, 14).rotateX(rx).rotateZ(rz), c, x, y, z);
@@ -71,7 +70,7 @@ function inside(): Part[] {
   return p;
 }
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-const merged = (p: Part[]): Model => [{ geo: mergeGeometries(p.map(q => q.geo)), mat: p[0].mat, name: 'plain' }];
+const merged = (p: Part[]): Model => [{ geo: stack(p.map(q => q.geo)), mat: p[0].mat, name: 'plain' }];
 /** Yog'och lavhadagi yozuv */
 export function board(text: string, w: number, h: number) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * h / w); const c = cv.getContext('2d')!; c.fillStyle = '#7a5230'; c.fillRect(0, 0, 512, cv.height); for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(${i % 2 ? '40,22,8' : '190,140,90'},${0.08 + (i * 7 % 5) * 0.03})`; c.fillRect(0, (i * 37) % cv.height, 512, 1 + i % 3); } c.strokeStyle = '#3f2712'; c.lineWidth = 9; c.strokeRect(5, 5, 502, cv.height - 10); c.fillStyle = '#fff1d2'; c.textAlign = 'center'; c.font = `700 ${Math.round(cv.height * 0.62)}px Rubik, sans-serif`; c.fillText(text, 256, cv.height * 0.72, 470); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); }
 function sign() {

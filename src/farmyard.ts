@@ -4,13 +4,13 @@ import { wire } from './look';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEASTS, FIELDS, PENS, type Beast, type CropId } from './config';
 import type { Goods } from './actors';
-import { bake, box, group, model, solid, still, type Model, type Part } from './models';
+import { bake, box, group, model, solid, still, type Model, type Part, stack } from './models';
 import { fence } from './plants';
 import { board } from './garage';
 import type { Sound } from './sound';
 
 const WOOD = 0x8a5f39, DARK = 0x5d3f26, STRAW = 0xd8b65c, rnd = (s: number) => { let a = s * 977 + 5; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
-const merged = (p: Part[]): Model => [{ geo: mergeGeometries(p.map(q => q.geo)), mat: p[0].mat, name: 'plain' }];
+const merged = (p: Part[]): Model => [{ geo: stack(p.map(q => q.geo)), mat: p[0].mat, name: 'plain' }];
 const cyl = (r: number, h: number, c: number, x: number, y: number, z: number, rx = 0, rz = 0) => solid(new THREE.CylinderGeometry(r, r, h, 14).rotateX(rx).rotateZ(rz), c, x, y, z);
 /** Ikki nishabli tom: w — uzunligi (x), d — eni (z) */
 function gable(w: number, d: number, y: number, rise: number, c: number, rib: number): Part[] { const p: Part[] = [], half = d / 2 + 0.7, L = Math.hypot(half, rise), a = Math.atan2(rise, half); for (const s of [-1, 1]) { const r = box(w + 1.4, 0.14, L, c); r.geo.rotateX(s * a).translate(0, y + rise / 2, s * half / 2); p.push(r); for (let x = -w / 2 - 0.4; x <= w / 2 + 0.4; x += 1) { const k = box(0.09, 0.08, L, rib); k.geo.rotateX(s * a).translate(x, y + rise / 2 + 0.1, s * half / 2); p.push(k); } } p.push(box(w + 1.5, 0.14, 0.4, rib, 0, y + rise + 0.05, 0)); return p; }

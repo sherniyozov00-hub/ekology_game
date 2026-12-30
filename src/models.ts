@@ -92,6 +92,23 @@ export function group(m: Model, shadow = true): THREE.Group {
   return g;
 }
 
+/* ---------- Uzoqda mayda qismlar chizilmaydi ---------- */
+/** Bo'lakning uch qatlami: yirik, o'rta, mayda (har biri [boshi, soni]). O'lchov — eng katta ikki tomonining o'rta geometrigi, metrda */
+const FINE = [0.7, 0.3];
+function strata(g: THREE.BufferGeometry): [number, number][] {
+  const n = g.attributes.position.count, c = g.userData.cuts as [number, number] | undefined; if (c) return [[0, c[0]], [c[0], c[1] - c[0]], [c[1], n - c[1]]];
+  if (!g.boundingBox) g.computeBoundingBox(); const v = g.boundingBox!.getSize(new THREE.Vector3()).toArray().sort((a, b) => b - a), k = Math.sqrt(v[0] * v[1]); return k >= FINE[0] ? [[0, n], [0, 0], [0, 0]] : k >= FINE[1] ? [[0, 0], [0, n], [0, 0]] : [[0, 0], [0, 0], [0, n]];
+}
+/** mergeGeometries kabi, lekin yirik qismlar boshida, maydalari oxirida turadi: uzoqda faqat bosh qismi chiziladi */
+export function stack(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  if (geos.some(g => g.index)) return mergeGeometries(geos)!; const S = geos.map(strata), out = new THREE.BufferGeometry(), total = geos.reduce((s, g) => s + g.attributes.position.count, 0), cuts = [0, 1].map(q => S.reduce((s, l) => s + l[q][1], 0)) as [number, number]; cuts[1] += cuts[0];
+  for (const [name, a] of Object.entries(geos[0].attributes) as [string, THREE.BufferAttribute][]) { const w = a.itemSize, arr = new (a.array.constructor as Float32ArrayConstructor)(total * w); let o = 0; for (const q of [0, 1, 2]) geos.forEach((g, i) => { const [from, n] = S[i][q]; if (!n) return; const src = (g.attributes[name] as THREE.BufferAttribute).array; arr.set(src.subarray(from * w, (from + n) * w) as never, o); o += n * w; }); out.setAttribute(name, new THREE.BufferAttribute(arr, w, a.normalized)); }
+  out.userData.cuts = cuts; return out;
+}
+interface Fine { o: THREE.Mesh; box: THREE.Box3; cuts: [number, number]; all: number; now: number }
+const fines: Fine[] = [];
+/** Kamera qayerdaligiga qarab har bo'lakning qancha qismi chizilishini belgilaydi */
+export function detail(at: THREE.Vector3, k = 1) { for (const f of fines) { const d = f.box.distanceToPoint(at) / k, n = d > 170 ? f.cuts[0] : d > 80 ? f.cuts[1] : f.all; if (n !== f.now) { f.now = n; f.o.geometry.setDrawRange(0, n); } } }
 /** Og'ir bo'lak o'rtasidan ikkiga bo'linaveradi: soya va rasm faqat kerakli tomonini chizadi */
 function split(geos: THREE.BufferGeometry[], at: [number, number][], cap = 36000): THREE.BufferGeometry[][] {
   const size = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count), sum = geos.reduce((s, g) => s + size(g), 0); if (sum < cap || geos.length < 2) return [geos];
@@ -127,7 +144,7 @@ export class Batch {
     // Kam uchburchakli material butun karta uchun bitta bo'lak bo'ladi: mayda chaqiruvlar kamayadi
     const whole = new Map<string, [string, number][]>(); for (const [k, b] of this.buckets) { const p = k.split('|'); p.splice(p.length - 1, 1, k.slice(k.lastIndexOf(',') + 1)); const id = p.join('|'), n = b.geos.reduce((s, g) => s + g.attributes.position.count, 0), l = whole.get(id); if (l) l.push([k, n]); else whole.set(id, [[k, n]]); }
     for (const l of whole.values()) if (l.length > 1 && l.reduce((s, e) => s + e[1], 0) < 9000) { const first = this.buckets.get(l[0][0])!; for (const [k] of l.slice(1)) { first.geos.push(...this.buckets.get(k)!.geos); first.at.push(...this.buckets.get(k)!.at); this.buckets.delete(k); } }
-    const out: THREE.Mesh[] = []; for (const { mat, geos, at, shade } of this.buckets.values()) for (const part of split(geos, at)) { const o = new THREE.Mesh(mergeGeometries(part), mat); o.castShadow = shade; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); if (shade && !mat.transparent) out.push(o); } this.buckets.clear(); return out;
+    const out: THREE.Mesh[] = []; for (const { mat, geos, at, shade } of this.buckets.values()) for (const part of split(geos, at)) { const g = stack(part), o = new THREE.Mesh(g, mat); o.castShadow = shade; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); { const c = g.userData.cuts as [number, number] | undefined, n = g.attributes.position.count; if (c && n - c[0] > 600) { g.computeBoundingBox(); fines.push({ o, box: g.boundingBox!, cuts: c, all: n, now: n }); } } if (shade && !mat.transparent) out.push(o); } this.buckets.clear(); return out;
   }
 }
 /** Sahnaga qotirilgan hamma mayda buyumlar shu yerga yig'iladi va oxirida bir marta quriladi */
@@ -147,7 +164,7 @@ export function gather(scene: THREE.Scene) {
 export function fused(root: THREE.Object3D): THREE.Group {
   root.updateWorldMatrix(true, true); const inv = root.matrixWorld.clone().invert(), sets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[]; shade: boolean }>(), out = new THREE.Group();
   const walk = (o: THREE.Object3D) => { if (!o.visible) return; if (o instanceof THREE.Mesh) { let g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)); if (o.matrixWorld.determinant() < 0) { if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); const ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t); } } if (g.index) g = g.toNonIndexed(); const m = o.material as THREE.Material, k = `${m.uuid}|${Object.entries(g.attributes).map(([n, a]) => n + a.itemSize + a.array.constructor.name + a.normalized).sort()}`, e = sets.get(k); if (e) { e.geos.push(g); e.shade ||= o.castShadow; } else sets.set(k, { mat: m, geos: [g], shade: o.castShadow }); } o.children.forEach(walk); };
-  root.children.forEach(walk); for (const { mat, geos, shade } of sets.values()) { const o = new THREE.Mesh(mergeGeometries(geos), mat); o.castShadow = shade; o.receiveShadow = true; out.add(o); } return out;
+  root.children.forEach(walk); for (const { mat, geos, shade } of sets.values()) { const o = new THREE.Mesh(stack(geos), mat); o.castShadow = shade; o.receiveShadow = true; out.add(o); } return out;
 }
 const plain = new THREE.MeshLambertMaterial({ vertexColors: true });
 /** Rangli oddiy shakl (arava, odam, shiypon uchun) */
@@ -160,4 +177,4 @@ export function solid(geo: THREE.BufferGeometry, color: number, x = 0, y = 0, z 
   return { geo: g, mat: plain, name: 'plain' };
 }
 export const box = (w: number, h: number, d: number, color: number, x = 0, y = 0, z = 0) => solid(new THREE.BoxGeometry(w, h, d), color, x, y, z);
-export const joined = (parts: Model): Model => [{ geo: mergeGeometries(parts.map(p => p.geo)), mat: parts[0].mat, name: 'plain' }];
+export const joined = (parts: Model): Model => [{ geo: stack(parts.map(p => p.geo)), mat: parts[0].mat, name: 'plain' }];
