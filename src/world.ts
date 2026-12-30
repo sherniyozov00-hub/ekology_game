@@ -10,7 +10,7 @@ import { buildBarn, buildHomes, buildMarket, plate } from './village';
 import { metres, waterMaterial } from './water';
 import { NAT } from './nature';
 import { craggy } from './relief';
-import { inFab, ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap, wireAt } from './map';
+import { gapTo, inFab, ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap, wireAt } from './map';
 import { HIVE_BUSH, apiary, box, cut, gather, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
 import { SIDE, buildStreets, type Soft } from './streets';
@@ -180,8 +180,10 @@ function roads(scene: THREE.Scene) {
     for (let i = 0; i < 90; i++) { const x = 128 + (q() + q() - 1) * 12, y = q() * 256, R = 6 + q() * 12; for (const o of [0, -256, 256]) { const g = c.createRadialGradient(x, y + o, 0, x, y + o, R); g.addColorStop(0, 'rgba(86,92,44,.34)'); g.addColorStop(1, 'rgba(86,92,44,0)'); c.fillStyle = g; c.fillRect(x - R, y + o - R, R * 2, R * 2); } }
     for (let i = 0; i < 5200; i++) { const d = i / 5200, k = q(); c.strokeStyle = k < 0.16 ? `hsl(${46 + q() * 10} 34% ${44 + q() * 16}%)` : `hsl(${66 + q() * 18} ${20 + q() * 12}% ${20 + d * 14 + q() * 9}%)`; c.lineWidth = 0.28 + q() * 0.34; const x = 128 + (q() + q() + q() - 1.5) * 22 * (0.8 + 0.3 * Math.sin(i * 0.013)), y = q() * 256, h = 2 + q() * 4.4, l = (q() - 0.5) * 4; for (const o of [0, 256]) { c.beginPath(); c.moveTo(x, y + o); c.quadraticCurveTo(x + l * 0.2, y + o - h * 0.6, x + l, y + o - h); c.stroke(); } }
     c.globalCompositeOperation = 'destination-out'; for (let y = 0; y < 256; y++) for (const e of [0, 1]) { const w = 13 + Math.sin(y / 256 * 6.283 * 2 + e * 2) * 6 + Math.sin(y / 256 * 6.283 * 9 + e) * 2 + q() * 5; c.fillStyle = '#000'; c.fillRect(e ? 256 - w : 0, y, w, 1); for (let k = 0; k < 14; k++) { c.fillStyle = `rgba(0,0,0,${q()})`; const X = w + q() * q() * 13; c.fillRect(e ? 255 - X : X, y + q(), 0.4 + q() * 1.1, 0.4 + q()); } }
-  }), tm = gritty(new THREE.MeshLambertMaterial({ map: track, transparent: true, depthWrite: false, ...opt }), 'dirt', 0.5);
-  const lane = (pts: [number, number][], half: number) => { const L: [number, number][] = []; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let k = i > 1 ? 1 : 0; k <= n; k++) L.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } strip(scene, L, half + 0.35, 0.05, tm, 7).renderOrder = 1; };
+  }), tm = gritty(new THREE.MeshLambertMaterial({ map: track, transparent: true, depthWrite: false, vertexColors: true, ...opt }), 'dirt', 0.5);
+  /** Yo'l uchi boshqa yo'lga yoki maydonchaga ulanmagan bo'lsa, o'tga asta singib tugaydi */
+  const joined = (p: [number, number], q: [number, number], own: [number, number][]) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]), x = p[0] + (p[0] - q[0]) / d * 1.5, z = p[1] + (p[1] - q[1]) / d * 1.5; return onRoad(x, z, 2) || onWalk(x, z, 1) || onBridge(x, z, 2) || inFab(x, z, 3) || TRACKS.some(t => t.pts !== own && gapTo(t.pts, x, z) < t.half + 1.5) || PADS.some(([a, b, c, e]) => x > a - 1 && x < c + 1 && z > b - 1 && z < e + 1); };
+  const lane = (pts: [number, number][], half: number) => { const L: [number, number][] = []; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let k = i > 1 ? 1 : 0; k <= n; k++) L.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } const m = strip(scene, L, half + 0.35, 0.05, tm, 7), n = L.length, a = new Float32Array(n * 8).fill(1); m.renderOrder = 1; if (!joined(L[0], L[1], pts)) a[3] = a[7] = 0; if (!joined(L[n - 1], L[n - 2], pts)) a[n * 8 - 5] = a[n * 8 - 1] = 0; m.geometry.setAttribute('color', new THREE.BufferAttribute(a, 4)); };
 for (const t of TRACKS) lane(t.pts, t.half);
   earth = dm;
   const pad = (x: number, z: number, w: number, h: number) => { const g = new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 7, u.getY(i) * h / 7); const m = new THREE.Mesh(g, dm); m.position.set(x, 0.045, z); m.receiveShadow = true; scene.add(m); };
