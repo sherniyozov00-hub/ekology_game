@@ -1,5 +1,6 @@
 // Vaqt va ob-havo: kun, oqshom, tun, yomg'ir, momaqaldiroq va kamalak. Quyosh, osmon, tuman ranglarini shu fayl boshqaradi.
 import * as THREE from 'three';
+import { rainy } from './look';
 
 const DAY = 540, SPLIT = 0.8;   // bitta kun necha soniya, uning qancha qismi yorug'
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -12,15 +13,15 @@ export class Weather {
   /** Fara va tom chiroqlarining kuchi (tuningdan) */
   beam = 1;
   time = 0.15; rain = 0; gloom = 0; night = 0; dusk = 0; cast: 'clear' | 'rain' = 'clear';
-  private wait = 400; private damp = 0; private flash = 0; private bolt = 9; private bow = 0; private t = 0;
-  private drops: THREE.LineSegments; private arc: THREE.Mesh; private stars: THREE.Points; private uni = { t: { value: 0 }, amt: { value: 0 }, at: { value: new THREE.Vector3() }, light: { value: 1 } };
+  private wait = 400; private damp = 0; private pool = 0; private flash = 0; private bolt = 9; private bow = 0; private t = 0;
+  private drops: THREE.LineSegments; private arc: THREE.Mesh; private stars: THREE.Points; private uni = { t: { value: 0 }, amt: { value: 0 }, at: { value: new THREE.Vector3() }, light: { value: 1 }, blow: { value: new THREE.Vector2() } };
   constructor(scene: THREE.Scene, private L: Lights, private on: { thunder(): void; dawn(): void }) {
     /* Yomg'ir: kamera atrofidagi qutida tomchi chiziqlari, hammasi videokartada hisoblanadi */
-    const N = 1500, p = new Float32Array(N * 6), e = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const a = [Math.random(), Math.random(), Math.random()]; p.set([...a, ...a], i * 6); e.set([0, i / N, 1, i / N], i * 4); }
+    const N = 3400, p = new Float32Array(N * 6), e = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const a = [Math.random(), Math.random(), Math.random()], far = i % 4 === 3 ? 1 : 0; p.set([...a, ...a], i * 6); e.set([far, i / N, 2 + far, i / N], i * 4); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 2));
     this.drops = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.uni,
-      vertexShader: `attribute vec2 e; uniform float t, amt; uniform vec3 at; varying float a; void main(){ vec3 s = vec3(44., 20., 44.); vec3 q = position; q.y = fract(q.y - t * 1.15); vec3 p = at + (fract(q - at / s) - .5) * s; p += e.x * vec3(.12, .85, .05); vec4 m = viewMatrix * vec4(p, 1.); a = step(e.y, amt) * smoothstep(1.7, 3.6, -m.z) * mix(.42, .1, e.x); gl_Position = projectionMatrix * m; }`,
-      fragmentShader: 'uniform float light; varying float a; void main(){ if (a < .01) discard; gl_FragColor = vec4(vec3(.86, .93, 1.) * light, a);\n#include <colorspace_fragment>\n}' }));
+      vertexShader: `attribute vec2 e; uniform float t, amt; uniform vec2 blow; uniform vec3 at; varying float a; void main(){ float tip = step(1.5, e.x), far = e.x - tip * 2., k = fract(e.y * 97.); vec3 s = mix(vec3(38., 17., 38.), vec3(120., 46., 120.), far), q = position; float drop = t * mix(1.25, .62, far) * (.85 + k * .3); q.y = fract(q.y - drop); q.xz += blow * drop * s.y / s.xz; vec3 p = at + (fract(q - at / s) - .5) * s; p += tip * vec3(blow.x, -1., blow.y) * -mix(.55 + k * .5, 2.1, far); vec4 m = viewMatrix * vec4(p, 1.); a = step(e.y, amt) * smoothstep(1.2, 3.2, -m.z) * mix(mix(.46, .2, far), .06, tip) * (.6 + .4 * k); gl_Position = projectionMatrix * m; }`,
+      fragmentShader: 'uniform float light; varying float a; void main(){ if (a < .01) discard; gl_FragColor = vec4(vec3(.84, .91, .98) * light, a);\n#include <colorspace_fragment>\n}' }));
     this.drops.frustumCulled = false; this.drops.visible = false; scene.add(this.drops);
     /* Kamalak: quyoshning qarshisida */
     const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const c = cv.getContext('2d')!, k = c.createLinearGradient(0, 0, 0, 128); [['#ff3b3000', 0], ['#ff3b30', 0.14], ['#ff9500', 0.29], ['#ffe600', 0.44], ['#34c759', 0.58], ['#2f9bff', 0.72], ['#7a4dff', 0.86], ['#7a4dff00', 1]].forEach(([h, v]) => k.addColorStop(v as number, h as string)); c.fillStyle = k; c.fillRect(0, 0, 4, 128);
@@ -40,12 +41,14 @@ export class Weather {
   }
   /** Yo'l qanchalik ho'l: 0…1 */
   get wet() { return this.damp; }
+  /** Sinov va do'kon uchun: ho'llikni darrov o'rnatadi */
+  soak(damp: number, pool = damp, rain = 0) { this.damp = damp; this.pool = pool; this.rain = this.gloom = rain; if (rain) { this.cast = 'rain'; this.wait = 60; } }
   /** Vaqtni yurgizadi. Yomg'ir kuchini qaytaradi */
   tick(dt: number): number {
     this.t += dt; const was = this.time; this.time = (this.time + dt / DAY) % 1; if (this.time < was) this.on.dawn();
     if ((this.wait -= dt) < 0) { this.cast = this.cast === 'clear' ? 'rain' : 'clear'; this.wait = this.cast === 'rain' ? 42 + Math.random() * 16 : 230 + Math.random() * 150; this.bolt = 14; }
     const wet = this.cast === 'rain'; this.gloom += ((wet ? 1 : 0) - this.gloom) * Math.min(1, dt * (wet ? 0.32 : 0.16)); const to = wet && this.gloom > 0.55 ? 1 : 0; this.rain = Math.max(0, Math.min(1, this.rain + Math.sign(to - this.rain) * dt * 0.16));
-    this.damp += (Math.min(1, this.rain * 2) - this.damp) * Math.min(1, dt * (this.rain > 0.1 ? 0.3 : 0.05));
+    this.damp += (Math.min(1, this.rain * 2) - this.damp) * Math.min(1, dt * (this.rain > 0.1 ? 0.3 : 0.05)); this.pool = Math.max(0, Math.min(1, this.pool + (this.rain > 0.1 ? this.rain / 26 : -1 / 75) * dt));
     if (this.rain > 0.7 && (this.bolt -= dt) < 0) { this.bolt = 9 + Math.random() * 13; this.flash = 1; setTimeout(() => this.on.thunder(), 700 + Math.random() * 1300); } this.flash = Math.max(0, this.flash - dt * 3.4);
     this.feel(); return this.rain;
   }
@@ -61,8 +64,8 @@ export class Weather {
     // Quyosh sharqdan chiqib g'arbga botadi. Juda past tushmaydi, aks holda soyalar cheksiz cho'ziladi
     const h = Math.max(0.34, el); this.toSun.set(Math.cos(a) * 94, 82 * h, 60).normalize(); sun.position.set(x, 0, z).addScaledVector(this.toSun, 130); sun.target.position.set(tx, 0, tz);
     { const u = sky.uniforms; u.sun.value.copy(this.toSun); u.glow.value.copy(sun.color).multiplyScalar(lit ? rise * (1 - gl * 0.8) : 0.16); u.k.value.set(this.t, Math.max(gl, 0.12 * (1 - eco)), n, mix(1, 0.13, n) * (1 - gl * 0.34)); } this.shine = mix(1, 0.1, n) * (1 - gl * 0.4);
-    lamp.intensity = Math.max(n, this.gloom * 0.3) * 165 * this.beam; pools.opacity = Math.max(n * 0.5, this.gloom * 0.12); for (const m of wet) m.color.setScalar(1 - this.damp * 0.34);
-    this.uni.t.value = this.t; this.uni.at.value.copy(eye); this.uni.amt.value = this.rain; this.uni.light.value = mix(1, 0.4, n); this.drops.visible = this.rain > 0.02 && roof < 0.6;
+    lamp.intensity = Math.max(n, this.gloom * 0.3) * 165 * this.beam; pools.opacity = Math.max(n * 0.5, this.gloom * 0.12); void wet; rainy.wetK.value.set(this.damp, this.pool, this.rain, this.t); rainy.wetLow.value.copy(low); rainy.wetTop.value.copy(top).lerp(low, 0.25 + gl * 0.35); rainy.wetSun.value.copy(this.toSun); rainy.wetGlow.value.copy(sun.color).multiplyScalar((lit ? rise * (1 - gl * 0.92) : 0.12 * (1 - gl)) * 1.4);
+    this.uni.t.value = this.t; this.uni.at.value.copy(eye); this.uni.amt.value = this.rain; { const q = Math.min(0.34, this.air.wind * 0.034); this.uni.blow.value.set(Math.sin(this.dir) * q, Math.cos(this.dir) * q); } this.uni.light.value = mix(1, 0.4, n); this.drops.visible = this.rain > 0.02 && roof < 0.6;
     const sees = this.damp > 0.12 && this.rain < 0.35 && this.cast === 'clear' && lit && el > 0.12 ? 1 : 0; this.bow += (sees - this.bow) * Math.min(1, dt * 0.5); const am = this.arc.material as THREE.MeshBasicMaterial; am.opacity = this.bow * 0.42; this.arc.visible = this.bow > 0.02;
     if (this.arc.visible) { this.arc.position.set(eye.x - Math.cos(a) * 700, eye.y - 90, eye.z - 350); this.arc.lookAt(eye.x, eye.y - 90, eye.z); }
     const sm = this.stars.material as THREE.PointsMaterial; sm.opacity = n * (1 - gl) * 0.9; this.stars.visible = sm.opacity > 0.02; this.stars.position.copy(eye);
@@ -70,5 +73,5 @@ export class Weather {
   /** Quyosh tomonga yo'nalish; bo'yoqdagi aks kuchi */
   toSun = new THREE.Vector3(0.6, 0.7, 0.3).normalize(); shine = 1;
   /** Do'kon doim kunduzgi yorug'likda */
-  studio(leaf = 1.08) { const { sun, hemi, fog, sky, lamp, pools } = this.L; this.shine = 1; this.toSun.set(90, 60, 30).normalize(); { const u = sky.uniforms; u.sun.value.copy(this.toSun); u.glow.value.copy(SUN[0]); u.k.value.set(this.t, 0, 0, 1); } sun.color.copy(SUN[0]); sun.intensity = 2.7; hemi.color.copy(HEMI[0]); hemi.groundColor.copy(GROUND[0]); hemi.intensity = 1.7; fog.color.copy(LOW[1]); fog.near = 260; fog.far = 1400; sky.uniforms.low.value.copy(LOW[1]); sky.uniforms.top.value.copy(TOP[1]); this.L.leaf.setScalar(leaf); lamp.intensity = 0; pools.opacity = 0; this.drops.visible = this.arc.visible = this.stars.visible = false; }
+  studio(leaf = 1.08) { rainy.wetK.value.set(0, 0, 0, 0); const { sun, hemi, fog, sky, lamp, pools } = this.L; this.shine = 1; this.toSun.set(90, 60, 30).normalize(); { const u = sky.uniforms; u.sun.value.copy(this.toSun); u.glow.value.copy(SUN[0]); u.k.value.set(this.t, 0, 0, 1); } sun.color.copy(SUN[0]); sun.intensity = 2.7; hemi.color.copy(HEMI[0]); hemi.groundColor.copy(GROUND[0]); hemi.intensity = 1.7; fog.color.copy(LOW[1]); fog.near = 260; fog.far = 1400; sky.uniforms.low.value.copy(LOW[1]); sky.uniforms.top.value.copy(TOP[1]); this.L.leaf.setScalar(leaf); lamp.intensity = 0; pools.opacity = 0; this.drops.visible = this.arc.visible = this.stars.visible = false; }
 }

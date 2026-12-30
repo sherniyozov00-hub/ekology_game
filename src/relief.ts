@@ -25,6 +25,7 @@ vec3 blades(vec2 p, float D){ vec3 a = texture2D(turf, p / 1.7).rgb, b = texture
 vec3 clods(vec2 p){ return (texture2D(soilT, p / 2.3).rgb * .6 + texture2D(soilT, p.yx / 7.1 + .3).rgb * .4) * 2.; }
 `;
 export function craggy(m: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+  m.defines = { ...(m.defines ?? {}), PUDDLE: 1 };
   m.onBeforeCompile = (s, r) => {
     wire(s as never, r); Object.assign(s.uniforms, meadowU()); s.vertexShader = 'varying vec3 vW, vN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz; vN = normal;');
     s.fragmentShader = MEADOW + 'varying vec3 vW, vN; vec3 r1, r2, r3; float up, turfH = 0., snowK = 0.;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>

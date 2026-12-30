@@ -17,6 +17,7 @@ import { Radio } from './radio';
 import { LEVELS, board, cleanName, climb, fetchTop, levelOf, live, rivals, score, someName, type Row } from './rating';
 import { box, turnScreen, xy } from './yon';
 import { Weather } from './weather';
+import { Splashes } from './rain';
 import { Station, tone, wetTone } from './sensors';
 import { Life } from './life';
 import { flowWater } from './water';
@@ -40,7 +41,7 @@ import { partBales, stepBale, type Env } from './physics';
 import { NOZZLES, crossed, addWall, moveWall, buildWorld, indoors, addPost, allowedAt, groundY, hitAt, inField, onDirt, onRoad, onWalk, rideY, footprints, soft, surfaceAt, tilth, appleTree, type Wall } from './world';
 import { Forest, Grass, TRUNK, blow, type Species, type Spot } from './trees';
 import { PIPE, WHEELS, gloss, paint } from './tractorModel';
-import { beam } from './tuning';
+import { SPOTS, beam } from './tuning';
 import { Mirror, Shield } from './mirror';
 import { FarShade, alone, grime, reflection, sharpen, shiny, skyDome, steady } from './look';
 import { solar } from './streets';
@@ -633,10 +634,13 @@ async function start() {
 
   /* ---------- Asosiy tsikl ---------- */
   const wheelEl = $<HTMLElement>('#stick svg');
-  let close: FieldView[] = [], turnOf = 0, spillIn = 0, rural = 6, clock = 0, slow = 0, view = 0, working = 0, deep = false, inSoil = false, turf = false, was: { at: Spot3; wheel: Spot3 } | null = null, camYaw = fm.a, eco = nature(fm), hitAtTime = 0, shake = 0, zoom = 14, reach = 1, roof = 0, pourK = 0, dusty = 0, smoky = 0, litterIn = RULES.litterEvery;
-  const DUSTY = [new THREE.Color(0xb08a5c), new THREE.Color(0xc9c79a), new THREE.Color(0x4a4a4e)], pipe = new THREE.Vector3(), eye = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ea = new THREE.Euler();
+  let close: FieldView[] = [], turnOf = 0, spillIn = 0, rural = 6, clock = 0, slow = 0, view = 0, working = 0, deep = false, inSoil = false, turf = false, was: { at: Spot3; wheel: Spot3 } | null = null, camYaw = fm.a, eco = nature(fm), hitAtTime = 0, shake = 0, zoom = 14, reach = 1, roof = 0, pourK = 0, dusty = 0, misty = 0, smoky = 0, litterIn = RULES.litterEvery;
+  const SPRAY = new THREE.Color(0xdfe9f0), MUD = new THREE.Color(0x4a3420), DUSTY = [new THREE.Color(0xb08a5c), new THREE.Color(0xc9c79a), new THREE.Color(0x4a4a4e)], pipe = new THREE.Vector3(), eye = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ea = new THREE.Euler();
+  /** Yomg'ir uriladigan tomi va kapoti */
+  const TOPS_OF = (k: number): [number, number, number, number][] => { const [ry, rf, rb, rw] = SPOTS[k].roof, [z0, z1, hw] = SPOTS[k].hood; return k === 10 ? [[0.7, 0.78, -0.9, 0.9]] : k === 11 ? [[rw, ry, rb, rf], [0.75, 0.82, -1.3, 1.2]] : [[rw, ry, rb, rf], [hw, k === COMBINE ? 3.4 : k === 4 ? 2.85 : 2.05, z0, z1]]; };
   const PITCH = [1, 1.14, 0.88, 0.8, 0.96, 1.1, 1.18, 1.02, 0.74, 0.7, 1.95, 1.7, 0.72];
   const WX = { sun: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="6.5" fill="#ffd23f"/><g stroke="#ffd23f" stroke-width="3" stroke-linecap="round"><path d="M16 3v3M16 26v3M3 16h3M26 16h3M6.8 6.8l2.1 2.1M23.1 23.1l2.1 2.1M6.8 25.2l2.1-2.1M23.1 8.9l2.1-2.1"/></g></svg>', moon: '<svg viewBox="0 0 32 32"><path d="M21 4a12.5 12.5 0 1 0 7 17A10.5 10.5 0 0 1 21 4z" fill="#dfe8ff"/></svg>', rain: '<svg viewBox="0 0 32 32"><path d="M9 19a5.5 5.5 0 0 1 .4-11A7.5 7.5 0 0 1 23.600 9.600 4.800 4.800 0 0 1 23.500 19z" fill="#dfe6ea"/><g stroke="#5fc0ee" stroke-width="2.600" stroke-linecap="round"><path d="M11 23l-1.500 4M17 23l-1.500 4M23 23l-1.500 4"/></g></svg>' }; let sign: keyof typeof WX | '' = '';
+  const splashes = new Splashes(scene, groundY, (x, z) => roofed(x, z, 0.3));
   const weather = new Weather(scene, { sun, hemi, fog: scene.fog as THREE.Fog, sky: sky.material as THREE.ShaderMaterial, leaf: forest.light.value, lamp, wet: wetable, pools }, { thunder: () => snd.play('thunder', { gain: 0.75, rate: 0.85 + Math.random() * 0.25 }), dawn: () => snd.play('rooster', { gain: 0.35 }) });
   const life = new Life(scene, [[POND.x - 2, POND.z, 0.96, 6.5, 6], ...[-72, 66, 178, -190].map((z): [number, number, number, number, number] => [riverX(z), z, -1.52, 5, 3])], scene.fog as THREE.Fog);
   const camAt = new THREE.Vector3();
@@ -740,8 +744,10 @@ async function start() {
       if (moved || near.length) showBales();
     }
     // Tuproqdan chang, quvurdan tutun
-    { const g = car.surface === 'road' ? 0 : (working > 0 ? 1.8 : 1) * Math.abs(car.v) * dt / 520; grime.value = Math.max(0, Math.min(1, grime.value + g - (roofed(fm.x, fm.z, 0) ? 0 : weather.rain * dt / 26))); }   // dalada chang o'tiradi, yomg'ir yuvadi
-    const sp = Math.abs(car.v); if (sp > 1.5 && car.surface !== 'road') { if ((dusty -= dt * sp) < 0) { dusty = 1.1; const [x, z] = working > 0 ? tractor.toolPos(fm) : [fm.x, fm.z]; dust.puff(x + (Math.random() - 0.5) * (working > 0 ? 5 : 2), groundY(x, z) + 0.3, z, car.surface === 'grass' ? DUSTY[1] : DUSTY[0], 1.1, 0.7, 1.6, car.surface === 'grass' ? 0.12 : 0.3); } }
+    { const sp0 = Math.abs(car.v), g = car.surface === 'road' ? 0 : (working > 0 ? 1.8 : 1) * (1 + weather.wet * 2.2) * Math.abs(car.v) * dt / 520; grime.value = Math.max(0, Math.min(1, grime.value + g - (roofed(fm.x, fm.z, 0) ? 0 : weather.rain * dt / (car.surface === 'road' || sp0 < 1 ? 26 : 90)))); }   // dalada chang o'tiradi, yomg'ir yuvadi
+    const sp = Math.abs(car.v); if (sp > 1.5 && car.surface !== 'road' && weather.wet < 0.45) { if ((dusty -= dt * sp) < 0) { dusty = 1.1; const [x, z] = working > 0 ? tractor.toolPos(fm) : [fm.x, fm.z]; dust.puff(x + (Math.random() - 0.5) * (working > 0 ? 5 : 2), groundY(x, z) + 0.3, z, car.surface === 'grass' ? DUSTY[1] : DUSTY[0], 1.1, 0.7, 1.6, car.surface === 'grass' ? 0.12 : 0.3); } }
+    // Ho'l asfaltda g'ildirak ortidan suv changi ko'tariladi, ho'l tuproqda loy sachraydi
+    if (sp > 3 && weather.wet > 0.35 && !roofed(fm.x, fm.z, 0) && (misty -= dt * sp) < 0) { misty = 0.9; const S = Math.sin(fm.a), C = Math.cos(fm.a), road = car.surface === 'road', w = engine(fm).moto ? 0.6 : 1; for (const s of [-1, 1]) dust.puff(fm.x + C * s * w - S * 0.9, groundY(fm.x, fm.z) + 0.25, fm.z - S * s * w - C * 0.9, road ? SPRAY : MUD, road ? 0.75 : 0.32, road ? 0.9 : 1.8, road ? 0.55 : 0.4, (road ? 0.16 : 0.5) * Math.min(1, sp / 9)); }
     if ((smoky -= dt * (0.6 + Math.abs(car.gas) * 3 + car.spin * 3)) < 0) { smoky = fm.tune[fm.tractor].pipe === 3 ? 0.8 : 0.22; pipe.set(...PIPE(tractor.kind)).applyMatrix4(tractor.root.matrixWorld); dust.puff(pipe.x, pipe.y, pipe.z, DUSTY[2], 0.22 + fm.wear * 0.3, 1.5, 0.9, 0.08 + fm.wear * 0.3 + Math.abs(car.gas) * 0.16 * Math.max(0.3, 1 - sp / 14)); }
     dust.step(dt);
     fly.step(dt); dropIn -= dt;
@@ -813,7 +819,7 @@ async function start() {
       camera.quaternion.copy(tractor.root.quaternion).multiply(qa.setFromEuler(ea.set(0, Math.PI + look.yaw - car.steer * 0.3 * (1 - Math.min(1, Math.abs(look.yaw))), 0))).multiply(qb.setFromEuler(ea.set((tall ? -0.34 : -0.24) - look.pitch, 0, 0)));
     } else { camera.position.copy(camAt); const to = (4 - wide * 6.5) * (1 - pourK); camera.lookAt(fm.x + Math.sin(a) * to, gy + 1.8 - low * 0.2 - wide - pourK * 0.9, fm.z + Math.cos(a) * to); }
     if (shake > 0.005) { camera.position.x += Math.sin(clock * 71) * shake * 0.4; camera.position.y += Math.sin(clock * 93) * shake * 0.4; }
-    world.fab.step(dt, camera.position.x, camera.position.z, weather.night); sky.position.copy(camera.position); weather.apply(camera.position, fm.x, fm.z, fm.x + Math.sin(a) * 14, fm.z + Math.cos(a) * 14, eco, roof, dt); flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, weather.rain); life.step(dt, fm.x + Math.sin(a) * 12, gy, fm.z + Math.cos(a) * 12, weather.night, weather.rain, forest.light.value); forest.update(camera.position); { const n = fm.fields.reduce((q, f) => q + (f.own ? 1 : 0), 0); if (n !== lands) { lands = n; grass.fresh(); } } grass.update(fm.x + Math.sin(a) * 16, fm.z + Math.cos(a) * 16);
+    world.fab.step(dt, camera.position.x, camera.position.z, weather.night); sky.position.copy(camera.position); weather.apply(camera.position, fm.x, fm.z, fm.x + Math.sin(a) * 14, fm.z + Math.cos(a) * 14, eco, roof, dt); flowWater(dt, sky.material as THREE.ShaderMaterial, sun, forest.light.value, scene.fog as THREE.Fog, weather.rain); splashes.step(dt, roof > 0.6 ? 0 : weather.rain, cab ? fm.x + Math.sin(a) * 9 : fm.x, cab ? fm.z + Math.cos(a) * 9 : fm.z, 1 - weather.night * 0.55, app.clientHeight * ratio * 0.5 / Math.tan(camera.fov * Math.PI / 360), cab ? null : tractor.root.matrixWorld, TOPS_OF(tractor.kind)); life.step(dt, fm.x + Math.sin(a) * 12, gy, fm.z + Math.cos(a) * 12, weather.night, weather.rain, forest.light.value); forest.update(camera.position); { const n = fm.fields.reduce((q, f) => q + (f.own ? 1 : 0), 0); if (n !== lands) { lands = n; grass.fresh(); } } grass.update(fm.x + Math.sin(a) * 16, fm.z + Math.cos(a) * 16);
     steady(sun, NEAR, weather.toSun, dt); farShade.step(dt, fm.x, fm.z, weather.toSun); farShade.frame(camera, fm.x, fm.z, fm.a); gloss(null, weather.shine); busGloss(null, weather.shine); villageGloss(null, weather.shine); nightWindows(weather.night); stationNight(weather.night); solar.envMapIntensity = weather.shine * 1.1;
     if (way && Math.hypot(way.x - fm.x, way.z - fm.z) < 9) { way = null; beep(660, 880); } const goal = way ?? task; mark.visible = !!goal && tour === -2; if (goal) { const y = groundY(goal.x, goal.z); markMat.color.set(way ? 0xff6bd6 : 0xffc42e); ringMat.color.copy(markMat.color); mark.position.set(goal.x, y, goal.z); { const d = camera.position.distanceTo(mark.position); cone.scale.setScalar(Math.max(0.35, Math.min(1.7, d / 34))); cone.visible = Math.hypot(goal.x - fm.x, goal.z - fm.z) > 6; } cone.position.y = 5.2 + Math.sin(clock * 4) * 0.5; cone.rotation.y = clock * 2; ring.position.y = 0.34; ring.rotation.y = clock * 0.5; ring.scale.setScalar(1 + Math.sin(clock * 4) * 0.06); }
     views.forEach(v => { if (v.sign.visible) v.sign.position.y = Math.abs(Math.sin(clock * 3)) * 0.25; });

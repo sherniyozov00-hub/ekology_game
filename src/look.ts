@@ -9,7 +9,10 @@ const REACH = 240, TOP = 330;   // uzoq soya va "tepadan to'silish" kartasi qamr
 const U = {
   farMap: { value: null as THREE.Texture | null }, farM: { value: new THREE.Matrix4() }, farK: { value: new THREE.Vector4(0, 0.0014, 1 / 2048, 0) }, camW: { value: new THREE.Matrix4() },
   skyMap: { value: null as THREE.Texture | null }, gritMap: { value: null as THREE.Texture | null }, under: { value: new THREE.Vector4(0, 0, 0, 1) },
+  wetK: { value: new THREE.Vector4(0, 0, 0, 0) }, wetLow: { value: new THREE.Color() }, wetTop: { value: new THREE.Color() }, wetSun: { value: new THREE.Vector3(0, 1, 0) }, wetGlow: { value: new THREE.Color() },
 };
+/** Yomg'ir hamma yuzani ho'l qiladi. wetK: x — yuza ho'lligi, y — ko'lmaklar, z — hozir yog'yaptimi, w — vaqt. Osmon ranglari ko'lmakda aks etadi */
+export const rainy = U;
 let main: THREE.WebGLRenderer | null = null;
 /** Quyuqroq va tiniqroq rang: ozgina kontrast, to'yinganlik, eng yorug' joylar kuyib ketmaydi */
 export const GRADE = `vec3 grade(vec3 c){ c = max(c, 0.) * (1. + .16 * smoothstep(0., .45, c)); float l = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(l), c, .97)); c *= mix(vec3(.95, .985, 1.07), vec3(1.025, 1.005, .965), smoothstep(.03, .5, l)); c = mix(c, c * c * (3. - 2. * min(c, 1.)), .16); vec3 h = max(c - .7, 0.); return min(c, .7) + h / (1. + h * 1.9); }`;
@@ -24,7 +27,12 @@ export function sharpen(r: THREE.WebGLRenderer) {
   main = r; THREE.Material.prototype.onBeforeCompile = function (s, q) { wire(s as never, q); };
   THREE.ShaderChunk.lights_pars_begin += `
 #ifdef CRISP
-uniform highp sampler2DShadow farMap; uniform sampler2D skyMap; uniform highp mat4 farM, camW; uniform vec4 farK, under;
+uniform highp sampler2DShadow farMap; uniform sampler2D skyMap; uniform highp mat4 farM, camW; uniform vec4 farK, under, wetK; uniform vec3 wetLow, wetTop, wetSun, wetGlow;
+#if !defined(GRIT) && !defined(HOUSE)
+uniform sampler2D gritMap;
+#endif
+// Tomchi tushganda tarqaladigan halqalar
+vec2 rings(vec2 p, float t) { vec2 n = vec2(0.); for (int i = 0; i < 2; i++) { float I = float(i); vec2 g = p * (1.7 + I * 1.1) + I * 7.3, c = floor(g), h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5); float f = fract(t * (.8 + h.y * .5) + h.x); vec2 d = fract(g) - .5 - (h - .5) * .45; float r = length(d), e = r - f * .46; n += d / max(r, .01) * sin(e * 60.) * smoothstep(.09, 0., abs(e)) * (1. - f); } return n; }
 float farSun(vec3 p, vec2 near) {
   vec2 o = abs(near - .5); float k = smoothstep(.34, .47, max(o.x, o.y)) * farK.x; if (k < .01) return 1.;
   vec3 c = (farM * vec4(p, 1.)).xyz; vec2 e = abs(c.xy - .5); float m = max(e.x, e.y); if (m > .497 || c.z > 1.) return 1.; c.z -= farK.y; float t = farK.z * .6;
@@ -43,6 +51,26 @@ ${EMBOSS}
     if (w.y < .75) { vec2 d = w.xz - under.xy; d = abs(vec2(d.x * under.w - d.y * under.z, d.x * under.z + d.y * under.w) - vec2(0., 1.4)) - vec2(.75, 1.9); ao *= 1. - .62 * (1. - smoothstep(-.2, .85, length(max(d, 0.)) + min(max(d.x, d.y), 0.))); } }
   else if (ny < .4) ao = mix(.62, 1., smoothstep(-.1, 1.5, w.y));
   reflectedLight.indirectDiffuse *= ao; reflectedLight.directDiffuse *= mix(1., ao, .22); }
+#endif`;
+  THREE.ShaderChunk.lights_pars_begin += '\n#ifdef GRIT\n#define WETSH .34\n#define WETDIM .42\n#else\n#define WETSH .11\n#define WETDIM .27\n#endif\n';
+  /* Yomg'ir: hamma yuza qorayadi, tekis joylar osmonni aks ettiradi, asfalt va tuproqda ko'lmak to'planadi */
+  THREE.ShaderChunk.aomap_fragment += `
+#ifdef CRISP
+if (wetK.x > .01) { vec3 w = (camW * vec4(-vViewPosition, 1.)).xyz, wn = normalize((camW * vec4(normal, 0.)).xyz), v = normalize((camW * vec4(-vViewPosition, 0.)).xyz); float fl = smoothstep(.35, .95, wn.y), cov = 0., pd = 0.;
+  if (w.y < 2.6) { vec2 q = w.xz / ${(TOP * 2).toFixed(1)} + .5; if (all(greaterThan(q, vec2(0.))) && all(lessThan(q, vec2(1.)))) cov = smoothstep(.3, .85, texture2D(skyMap, q, 1.).r); }
+  float wt = wetK.x * (1. - cov * .85) * (1. - smoothstep(14., 45., w.y));
+#if defined(GRIT) || defined(PUDDLE)
+  if (wetK.y > .01) { float D = length(vViewPosition), a = textureLod(gritMap, w.xz * .0113, 3.8).b * .6 + textureLod(gritMap, w.zx * .0277 + .3, 3.6).b * .4 + (textureLod(gritMap, w.xz * .083, 3.).b - .5) * .06;
+#ifdef GRIT
+    float th = mix(.575, mix(.523, .512, GRIT.y), wetK.y);
+#else
+    float th = mix(.60, .545, wetK.y);
+#endif
+    pd = smoothstep(th, th + .006, a) * smoothstep(.93, .985, normalize((camW * vec4(vNormal, 0.)).xyz).y) * step(cov, .5); vec2 rp = D < 32. ? rings(w.xz, wetK.w) * wetK.z * (1. - D / 32.) : vec2(0.); wn = normalize(mix(wn, vec3(rp.x * .3, 1., rp.y * .3), pd)); }
+#endif
+  vec3 rr = reflect(v, wn); float fr = pow(1. - max(dot(-v, wn), 0.), 4.), sh = wt * mix(fl * mix(.012, WETSH, fr), mix(.16, .92, fr), pd); vec3 sky = mix(wetLow, wetTop, smoothstep(.05, .6, rr.y)); sky = mix(wetLow * vec3(.26, .34, .22), sky, smoothstep(.03, .15, rr.y + sin(w.x * .31) * .02));
+  float dim = (1. - WETDIM * wt * mix(.7, 1., fl)) * (1. - .5 * pd * wt); reflectedLight.directDiffuse *= dim; reflectedLight.indirectDiffuse *= dim;
+  totalEmissiveRadiance += sky * sh + wetGlow * pow(max(dot(rr, wetSun), 0.), mix(30., 420., pd)) * mix(.12, 2.4, pd) * wt * fl; }
 #endif`;
   THREE.ShaderChunk.tonemapping_fragment += '\n#ifdef CRISP\ngl_FragColor.rgb = grade(gl_FragColor.rgb);\n#endif\n';
   /* Mayda donadorlik. GRIT — qaysi rasm (r asfalt, g tuproq, b suvoq) va bir metrga nechta takror; HOUSE — qurilish: devor, tom, beton */
