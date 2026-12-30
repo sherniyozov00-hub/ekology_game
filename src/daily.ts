@@ -1,18 +1,19 @@
 // Har kuni qaytish uchun sabab: 7 kunlik sovg'a, uchta oson topshiriq va hafta maqsadi. Server kerak emas, sana telefonning o'zidan olinadi.
 import type { Farm, Log } from './farm';
+import { som } from './som';
 export type GoalId = 'sow' | 'water' | 'drip' | 'bales' | 'litter' | 'trees' | 'feed' | 'sold';
 export interface Goal { id: GoalId; need: number; from: number; got: boolean }
 /** day — oxirgi kirilgan kun (1970 dan beri, mahalliy vaqt); run — ketma-ket olingan sovg'alar; got — bugungisi olindimi; week, wfrom, wgot — hafta maqsadi */
 export interface Daily { day: number; run: number; got: boolean; list: Goal[]; week: number; wfrom: number; wgot: boolean }
 export const newDaily = (): Daily => ({ day: 0, run: 0, got: false, list: [], week: 0, wfrom: 0, wgot: false });
-/** Kun sovg'alari: tanga va nihol. Yettinchi kun eng kattasi */
-export const GIFTS: { coins: number; trees?: number }[] = [{ coins: 40 }, { coins: 60 }, { coins: 90, trees: 1 }, { coins: 130 }, { coins: 180, trees: 2 }, { coins: 250 }, { coins: 500, trees: 5 }];
-export const WEEK = { need: 60, coins: 600 };
+/** Kun sovg'alari: so'm va nihol. Yettinchi kun eng kattasi */
+export const GIFTS: { coins: number; trees?: number }[] = [{ coins: 5e6 }, { coins: 8e6 }, { coins: 12e6, trees: 1 }, { coins: 18e6 }, { coins: 25e6, trees: 2 }, { coins: 35e6 }, { coins: 70e6, trees: 5 }];
+export const WEEK = { need: 60, coins: 120e6 };
 /** Topshiriq: qancha qilish kerak, mukofoti va qisqa nomi */
 export const GOALS: Record<GoalId, { need: number; coins: number; text: (n: number) => string }> = {
-  sow: { need: 10, coins: 50, text: n => `${n} sotix yerga ek` }, bales: { need: 8, coins: 50, text: n => `${n} ta hosil yig'` }, sold: { need: 100, coins: 50, text: n => `${n} tangalik hosil sot` },
-  water: { need: 3, coins: 40, text: n => `${n} marta sug'or` }, feed: { need: 3, coins: 40, text: n => `Hayvonlarga ${n} ta pichan ber` },
-  litter: { need: 5, coins: 40, text: n => `${n} ta axlat ter` }, trees: { need: 2, coins: 50, text: n => `${n} ta daraxt ek` }, drip: { need: 2, coins: 50, text: n => `${n} marta tomchilatib sug'or` },
+  sow: { need: 10, coins: 7e6, text: n => `${n} sotix yerga ek` }, bales: { need: 8, coins: 7e6, text: n => `${n} ta hosil yig'` }, sold: { need: 40e6, coins: 7e6, text: n => `${som(n)} so'mlik hosil sot` },
+  water: { need: 3, coins: 5e6, text: n => `${n} marta sug'or` }, feed: { need: 3, coins: 5e6, text: n => `Hayvonlarga ${n} ta pichan ber` },
+  litter: { need: 5, coins: 5e6, text: n => `${n} ta axlat ter` }, trees: { need: 2, coins: 7e6, text: n => `${n} ta daraxt ek` }, drip: { need: 2, coins: 7e6, text: n => `${n} marta tomchilatib sug'or` },
 };
 /** Har kuni: bittasi dala, bittasi tabiat, bittasi xo'jalik ishi */
 const FARM: GoalId[] = ['sow', 'bales', 'water'], ECO: GoalId[] = ['litter', 'trees', 'drip'], YARD: GoalId[] = ['sold', 'feed', 'bales'];
