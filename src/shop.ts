@@ -1,5 +1,6 @@
 // O'yindan oldingi do'kon: traktor va vositalar. Bori ochiq, yo'g'i qulf bilan, pulga sotib olinadi.
-import { BIGGER, RULES, COMBINE, KITS, PAINTS, TOOLS, TRACTORS, UPS, type ToolId, type UpId } from './config';
+import { GROUND, MOTO } from './physics';
+import { BIGGER, RULES, COMBINE, KITS, PAINTS, TOOLS, TRACTORS, UPS, type ToolId, type TractorDef, type UpId } from './config';
 import { bestKit, buyKit, buyPart, buyUp, buyTool, buyTractor, fitPart, hasPart, isBig, ride, spec, useTool, type Farm } from './farm';
 import { INNER, MOTO_PARTS, OUTER, PARTS, PLACES, cleanPlate, randomPlate, type PartId, type Tune } from './tunes';
 import { partIcon } from './icons';
@@ -17,6 +18,8 @@ type Tab = 'tractor' | 'tool' | 'up' | 'part' | 'salon' | 'kit';
 const ORDER = TRACTORS.map((_, i) => i).sort((a, b) => TRACTORS[a].price - TRACTORS[b].price);
 const IDS = Object.keys(TOOLS) as ToolId[];
 
+/** Asfaltdagi eng katta tezligi, km/soat */
+const kmh = (t: TractorDef) => GROUND.road.top * t.top * (t.moto ? MOTO[t.moto > 4 ? 1 : 0].quick : 1) * 3.6;
 export class Shop {
   open = false; look: Look = { tractor: 0, tool: null, big: false }; private tab: Tab = 'tractor'; private item: Item = { kind: 'tractor', i: 0 }; private el: HTMLElement; private sure = false; private slot: PartId | null = null;
   constructor(app: HTMLElement, private fm: () => Farm, private pic: Record<string, string>, private coin: string, private on: { change(): void; play(): void; honk(kind: number): void; /** pul yetmadi */ poor(): void; sound(ok: boolean, buy?: boolean): void }) {
@@ -67,7 +70,7 @@ export class Shop {
     q('h2').textContent = it.kind === 'slot' ? (this.tab === 'salon' ? 'Salon' : 'Tuning') : it.kind === 'part' && it.p !== 'plate' ? PARTS[it.p].name : it.kind === 'part' ? 'Nomer' : label(it); q('p').textContent = it.kind === 'slot' ? `${TRACTORS[f.tractor].name}: qismni tanlang` : it.kind === 'part' ? PARTS[it.p].opts[it.o].note ?? label(it) : it.kind === 'kit' ? KITS[it.k].about : it.kind === 'up' ? UPS[it.u].about : it.kind === 'tractor' ? tr!.about : big ? BIGGER[it.t].about : `${it.t === 'cart' ? "8 ta press yoki yashik sig'adi" : `${TOOLS[it.t].half * 2} metr kenglikda ishlaydi`}. Bozorda ${soms(BIGGER[it.t].small)}, sizda bor`;
     const bar = (n: string, v: number) => `<div><span>${n}</span><i><b style="width:${Math.round(Math.min(1, v) * 100)}%"></b></i></div>`;
     { const on = it.kind === 'part' && it.p === 'plate' && it.o > 0, el = q('.sh-plate'), p = f.plates[f.tractor], inp = q('.sh-plate input') as HTMLInputElement; el.hidden = !on; if (on) { if (document.activeElement !== inp) inp.value = p.text; q('.sh-plate p').innerHTML = PLACES.map(([n, b]) => `<button data-at="${b}" class="${p.at & b ? 'on' : ''}" aria-pressed="${!!(p.at & b)}">${n}</button>`).join(''); } }
-    q('.sh-bars').innerHTML = it.kind === 'kit' ? bar("Ta'mir", 1 - KITS[it.k].fix / RULES.fixCost * 0.85) + bar('Chidam', 1.4 - KITS[it.k].wear) : it.kind === 'up' || it.kind === 'slot' || it.kind === 'part' ? '' : tr ? bar('Kuch', tr.power / 3) + bar('Tezlik', tr.top / 1.42) + bar('Burilish', tr.turn / 1.3) + bar('Tishlash', tr.grip / 1.9) + (s => `<p class="sh-oil">${PUMP}<b>${tr.hp}</b> ot kuchi · <b>${Math.round(s.field)}</b> l/soat<br>100 km ga <b>${Math.round(s.road)}</b> l · bak <b>${tr.tank}</b> l</p>`)(spec(tr)) : it.kind === 'tool' && it.t === 'cart' ? bar("Sig'im", big ? 1 : 8 / 14) : bar('Kenglik', (it.kind === 'tool' ? (big ? BIGGER[it.t].half : TOOLS[it.t].half) : 0) / 5);
+    q('.sh-bars').innerHTML = it.kind === 'kit' ? bar("Ta'mir", 1 - KITS[it.k].fix / RULES.fixCost * 0.85) + bar('Chidam', 1.4 - KITS[it.k].wear) : it.kind === 'up' || it.kind === 'slot' || it.kind === 'part' ? '' : tr ? bar('Kuch', tr.power / 3) + bar('Tezlik', kmh(tr) / 43) + bar('Burilish', tr.turn / 1.3) + bar('Tishlash', tr.grip / 1.9) + (s => `<p class="sh-oil">${PUMP}<b>${tr.hp}</b> ot kuchi · <b>${Math.round(kmh(tr))}</b> km/soat<br><b>${Math.round(s.field)}</b> l/soat · 100 km ga <b>${Math.round(s.road)}</b> l · bak <b>${tr.tank}</b> l</p>`)(spec(tr)) : it.kind === 'tool' && it.t === 'cart' ? bar("Sig'im", big ? 1 : 8 / 14) : bar('Kenglik', (it.kind === 'tool' ? (big ? BIGGER[it.t].half : TOOLS[it.t].half) : 0) / 5);
     q('.sh-paint').innerHTML = tr && own ? PAINTS.map((c, i) => `<button data-c="${i}" class="${f.paints[(it as { i: number }).i] === i ? 'on' : ''}" aria-label="Rang ${i + 1}" style="--c:#${c.toString(16).padStart(6, '0')}"><i></i></button>`).join('') : '';
     const b = q('.sh-do') as HTMLButtonElement, poor = f.coins < price; b.style.display = own ? 'none' : ''; b.className = `sh-do${poor ? ' poor' : ''}${this.sure ? ' sure' : ''}`; b.innerHTML = own ? '' : poor ? `${this.coin}<span>Yana ${som(price - f.coins)} kerak</span>` : this.sure ? `${this.coin}<span>${som(price)} ga olaymi?</span>` : `${this.coin}<span>${som(price)} Sotib olish</span>`;
   }

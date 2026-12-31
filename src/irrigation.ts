@@ -37,11 +37,11 @@ const aim = (out: number, far: number, sign: number, inner: number) => { const o
 const YARD_FAR = 16.6;
 /** Har bir yerning sug'orish nuqtalari: tomorqada panjara bo'ylab purkagichlar, dalada ikkita katta to'p */
 export function jetsOf(k: number): Jet[] {
-  const d = FIELDS[k], X = d.x + d.w / 2; if (isYard(k)) return [-1, 1].flatMap(s => [0.18, 0.5, 0.82].map(u => ({ x: d.x + d.w * u, y: 1.25, z: d.z + d.h / 2 + s * (d.h / 2 + 0.85), a: s > 0 ? Math.PI : 0, far: YARD_FAR, ...(u === 0.5 ? { wide: 2 } : aim(d.w * 0.16, YARD_FAR, (u > 0.5 ? 1 : -1) * (s > 0 ? -1 : 1), 1.2)) })));
+  const d = FIELDS[k], X = d.x + d.w / 2; if (isYard(k)) return [-1, 1].flatMap(s => [0.18, 0.5, 0.82].map(u => ({ x: d.x + d.w * u, y: 0.4, z: d.z + d.h / 2 + s * (d.h / 2 + 0.85), a: s > 0 ? Math.PI : 0, far: YARD_FAR, ...(u === 0.5 ? { wide: 2 } : aim(d.w * 0.16, YARD_FAR, (u > 0.5 ? 1 : -1) * (s > 0 ? -1 : 1), 1.2)) })));
   const side = d.jet ?? (d.z < 0 ? 'n' : 's'), a = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[side], flat = side === 'n' || side === 's', far = (flat ? d.h : d.w) * 0.96, out = (flat ? d.w : d.h) * 0.22, turn = side === 'n' || side === 'e' ? 1 : -1;
-  // Simto'r bor tomonda to'p shu to'r yoniga suriladi: dala boshida burilayotgan traktorga xalaqit bermaydi
-  const w = wireAt(d), tight = w !== null && (w < d.z ? side === 'n' : side === 's') ? 2.9 : 0, reach = far + tight;
-  return [-1, 1].map(s => (flat ? { x: X + s * d.w * 0.26, y: 1.7, z: side === 'n' ? d.z - 2.2 - tight : d.z + d.h + 2.2 + tight, a, far: reach, ...aim(out * 0.96, reach, s * turn, 0.75 * far / reach) } : { x: side === 'w' ? d.x - 2.2 : d.x + d.w + 2.2, y: 1.7, z: d.z + d.h / 2 + s * d.h * 0.26, a, far, ...aim(out, far, s * turn, 0.75) }));
+  // Simto'r bor tomonda to'p shu to'r yoniga, boshqa joyda dala chetiga suriladi: dala boshida burilayotgan traktorga xalaqit bermaydi
+  const w = wireAt(d), tight = w !== null && (w < d.z ? side === 'n' : side === 's') ? 6.4 : -1.1, reach = far + tight;
+  return [-1, 1].map(s => (flat ? { x: X + s * d.w * 0.26, y: 1.7, z: side === 'n' ? d.z - 2.2 - tight : d.z + d.h + 2.2 + tight, a, far: reach, ...aim(out * 0.96, reach, s * turn, 0.75 * far / reach) } : { x: side === 'w' ? d.x - 1.1 : d.x + d.w + 1.1, y: 1.7, z: d.z + d.h / 2 + s * d.h * 0.26, a, far, ...aim(out, far, s * turn, 0.75) }));
 }
 /** Suv yerga qaysi tomondan kiradi: 1 — g'arbdan, 2 — sharqdan, 3 — shimoldan, 4 — janubdan. Tomorqaga eng yaqin lotokdan */
 export function flowDir(k: number): number {
@@ -80,7 +80,7 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
   for (const u of PUMPS) {
     const s = u.to, p: Part[] = [box(7, 0.2, 6.4, 0xa9aaa2, 0, 0.1, 0), box(4.2, 2.9, 4.6, 0xe4d9bf, s * 1, 1.6, -0.6), box(4.24, 0.8, 4.64, 0x3f7f86, s * 1, 0.55, -0.6), box(1.1, 2.1, 0.08, 0x3a6f9c, s * 1.6, 1.25, 1.74), box(1, 0.8, 0.08, 0x9cc7cf, s * 0.1, 2, 1.74)]; for (const q of [-1, 1]) { const r = box(5, 0.12, 2.9, q < 0 ? 0x2f6f93 : 0x3c86ae); r.geo.rotateX(q * 0.3).translate(s * 1, 3.45, -0.6 + q * 1.35); p.push(r); }
     for (const z of [-1.4, 0.4]) { p.push(cyl(0.42, 1.1, 0x2b72b8, s * 4.1, 0.75, z, 0, Math.PI / 2), cyl(0.3, 0.8, 0x4a5158, s * 4.1, 0.75, z + 0.0, Math.PI / 2)); const pipe = cyl(0.24, 9, 0x5f7f92, 0, 0, 0, 0, Math.PI / 2); pipe.geo.rotateZ(s * -0.24 * -1).translate(s * 8.3, -0.2, z); p.push(pipe); } p.push(cyl(0.26, 2.4, 0x5f7f92, -s * 2.2, 1.1, 0, 0, Math.PI / 2), cyl(0.09, 2.6, 0x59646c, s * -2.6, 1.4, 2.4), box(0.5, 0.7, 0.3, 0xd9dcd6, s * -2.6, 1.6, 2.4), box(0.16, 0.2, 0.04, 0x43a04a, s * -2.6, 1.7, 2.57));
-    still.add(one(p), u.x, 0, u.z); wall(u.x + s * 1, u.z - 0.6, 2.2, 2.4); wall(u.x + s * 4.2, u.z - 0.5, 0.8, 1.5); const b = board('NASOS', 2.6, 0.6); b.position.set(u.x + s * 1, 2.75, u.z + 1.78); scene.add(b);
+    still.add(one(p), u.x, 0, u.z); wall(u.x + s * 1, u.z - 0.6, 2.2, 2.4); wall(u.x + s * 4.2, u.z - 0.5, 0.8, 1.5); wall(u.x + s * 6.6, u.z - 0.5, 1.9, 1.2); const b = board('NASOS', 2.6, 0.6); b.position.set(u.x + s * 1, 2.75, u.z + 1.78); scene.add(b);
   }
 
   /* Hovuz: kanal oxiridagi suv zaxirasi */
@@ -91,7 +91,7 @@ export function buildIrrigation(scene: THREE.Scene, wall: (x: number, z: number,
   for (const [g, m] of water) { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = 1; scene.add(o); }
 
   /* Dala chetidagi suv to'plari va tomorqa purkagichlari */
-  const gun = one([...[0, 2.09, 4.18].map(a => { const l = box(0.06, 1.5, 0.06, 0x8b959c); l.geo.rotateZ(0.42).rotateY(a).translate(Math.cos(a) * 0.3, 0.68, -Math.sin(a) * 0.3); return l; }), cyl(0.09, 0.5, 0x2b72b8, 0, 1.4, 0), (() => { const b = cyl(0.06, 1.3, 0xe8811a, 0, 0, 0); b.geo.rotateX(Math.PI / 2 - 0.5).translate(0, 1.85, 0.5); return b; })()]), head1 = one([cyl(0.03, 1.2, 0x59646c, 0, 0.6, 0, 0, 0, 6), cyl(0.06, 0.12, 0xe8811a, 0, 1.22, 0, 0, 0, 8)]);
+  const gun = one([...[0, 2.09, 4.18].map(a => { const l = box(0.06, 1.5, 0.06, 0x8b959c); l.geo.rotateZ(0.42).rotateY(a).translate(Math.cos(a) * 0.3, 0.68, -Math.sin(a) * 0.3); return l; }), cyl(0.09, 0.5, 0x2b72b8, 0, 1.4, 0), (() => { const b = cyl(0.06, 1.3, 0xe8811a, 0, 0, 0); b.geo.rotateX(Math.PI / 2 - 0.5).translate(0, 1.85, 0.5); return b; })()]), head1 = one([cyl(0.035, 0.3, 0x59646c, 0, 0.15, 0, 0, 0, 6), cyl(0.06, 0.1, 0xe8811a, 0, 0.34, 0, 0, 0, 8)]);
   FIELDS.forEach((d, k) => { if (d.rig) return; for (const j of jetsOf(k)) { still.add(isYard(k) ? head1 : gun, j.x, 0, j.z, j.a, 1, false); if (!isYard(k)) post(j.x, j.z, 0.35); } });
 
   /* Dalani bosib o'tadigan yomg'irlatgich mashina */

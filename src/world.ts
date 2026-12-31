@@ -10,6 +10,7 @@ import { buildBarn, buildHomes, buildMarket, plate } from './village';
 import { metres, waterMaterial } from './water';
 import { NAT } from './nature';
 import { craggy } from './relief';
+import { ekoSite, onSlab } from './eko';
 import { gapTo, inFab, ROAD, WIDER, BRIDGE, CANALS, END, FLATS, PADS, ROADS, TRACKS, nearWater, onBridge, onDirt, onRoad, onWalk, roadGap, wireAt } from './map';
 import { HIVE_BUSH, apiary, box, cut, gather, model, still, type Model } from './models';
 import type { Hit, Surface } from './physics';
@@ -51,13 +52,13 @@ function mesh(x: number, z: number): number {
   return f + g <= 1 ? a + f * (d - a) + g * (b - a) : c + (1 - f) * (b - c) + (1 - g) * (d - c);
 }
 /** Yer sathi: asfalt va ko'prik biroz baland */
-export const groundY = (x: number, z: number) => { if (onRoad(x, z, 0.1) || inFab(x, z, 0.3)) return 0.07; if (onBridge(x, z)) return 0.16; if (onWalk(x, z)) return 0.17; const y = mesh(x, z); return y < -0.5 && onRoad(x, z, 2.2) ? 0.07 : y; };   // ko'prik chetida g'ildirak daryoga tushib ketmaydi
+export const groundY = (x: number, z: number) => { if (onRoad(x, z, 0.1) || inFab(x, z, 0.3)) return 0.07; if (onSlab(x, z)) return 0.1; if (onBridge(x, z)) return 0.16; if (onWalk(x, z)) return 0.17; const y = mesh(x, z); return y < -0.5 && onRoad(x, z, 2.2) ? 0.07 : y; };   // ko'prik chetida g'ildirak daryoga tushib ketmaydi
 
 /* ---------- Yer turi va mayda notekislik ---------- */
 /** Hayvonlar qo'ralari */
 export const inPen = (x: number, z: number, m = 0) => Object.values(PENS).some(p => x > p.x0 - m && x < p.x1 + m && z > Math.min(p.z0, p.barn.z - p.barn.h / 2) - m && z < p.z1 + m);
 export const inField = (x: number, z: number, m = 0) => FIELDS.some(f => x > f.x - m && x < f.x + f.w + m && z > f.z - m && z < f.z + f.h + m);
-export const surfaceAt = (x: number, z: number): Surface => (onRoad(x, z, 0.6) || onWalk(x, z) || inFab(x, z, 0.4) ? 'road' : onBridge(x, z) ? 'dirt' : inField(x, z) ? 'soil' : onDirt(x, z) ? 'dirt' : 'grass');
+export const surfaceAt = (x: number, z: number): Surface => (onRoad(x, z, 0.6) || onWalk(x, z) || inFab(x, z, 0.4) || onSlab(x, z) ? 'road' : onBridge(x, z) ? 'dirt' : inField(x, z) ? 'soil' : onDirt(x, z) ? 'dirt' : 'grass');
 const ROUGH: Record<Surface, number> = { road: 0.008, dirt: 0.035, grass: 0.07, soil: 0.075 };
 /** Dala holati: shudgorda g'ildirak balandroq va notekis yuradi. [balandlik, notekislik] — main.ts to'ldiradi */
 export const tilth: { at: (x: number, z: number) => [number, number] } = { at: () => [0.04, 1] };
@@ -72,20 +73,28 @@ export interface Post { x: number; z: number; r: number }
 /** guard — yo'l to'sig'i yoki avtobus: urilsa jarima yoziladi */
 export interface Wall { x: number; z: number; w: number; d: number; c: number; s: number; R: number; low: boolean; guard?: 'rail' | 'bus' }
 const cells = new Map<string, Post[]>(), walls: Wall[] = [], posts: Post[] = [], CS = 10;
-export function addPost(x: number, z: number, r: number) { const p = { x, z, r }, k = `${Math.floor(x / CS)},${Math.floor(z / CS)}`, l = cells.get(k); posts.push(p); if (l) l.push(p); else cells.set(k, [p]); }
+export function addPost(x: number, z: number, r: number): Post { const p = { x, z, r }, k = `${Math.floor(x / CS)},${Math.floor(z / CS)}`, l = cells.get(k); posts.push(p); if (l) l.push(p); else cells.set(k, [p]); return p; }
 /** w, d — yarim o'lchamlar */
 /** low — panjara: traktorni to'xtatadi, arava qanoti ustidan o'tadi */
 export const addWall = (x: number, z: number, w: number, d: number, rot = 0, low = false): Wall => { const o = { low, x, z, w, d, c: Math.cos(rot), s: Math.sin(rot), R: Math.hypot(w, d) }; walls.push(o); return o; };
 /** Yuradigan to'siq (avtobus) */
 export const moveWall = (o: Wall, x: number, z: number, rot: number) => { o.x = x; o.z = z; o.c = Math.cos(rot); o.s = Math.sin(rot); };
-export function hitAt(x: number, z: number, r: number, high = false): Hit | null {
-  let best: Hit | null = null;
+/* Mashina atrofidagi to'siqlar har kadrda bir marta yig'iladi: vositaning o'nlab nuqtasi butun kartani emas, faqat shularni tekshiradi */
+const NEAR = 24, local = { x: 1e9, z: 1e9, posts: [] as Post[], walls: [] as Wall[] };
+export function around(x: number, z: number) {
+  local.x = x; local.z = z; local.posts.length = local.walls.length = 0; const n = Math.ceil(NEAR / CS), i = Math.floor(x / CS), j = Math.floor(z / CS);
+  for (let a = i - n; a <= i + n; a++) for (let b = j - n; b <= j + n; b++) { const l = cells.get(`${a},${b}`); if (l) local.posts.push(...l); }
+  for (const w of walls) if (Math.abs(x - w.x) < w.R + NEAR && Math.abs(z - w.z) < w.R + NEAR) local.walls.push(w);
+}
+export function hitAt(x: number, z: number, r: number): Hit | null {
+  let best: Hit | null = null; const near = Math.abs(x - local.x) < NEAR - 9 && Math.abs(z - local.z) < NEAR - 9 && r < 6;
+  if (near) for (const p of local.posts) { const dx = x - p.x, dz = z - p.z, q = r + p.r; if (dx > q || dx < -q || dz > q || dz < -q) continue; const d = Math.hypot(dx, dz), depth = q - d; if (depth > 0 && (!best || depth > best.depth)) best = { nx: dx / (d || 1), nz: dz / (d || 1), depth }; }
   const i = Math.floor(x / CS), j = Math.floor(z / CS);
+  if (!near)
   for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const p of cells.get(`${a},${b}`) ?? []) {
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), depth = r + p.r - d; if (depth > 0 && (!best || depth > best.depth)) best = { nx: dx / (d || 1), nz: dz / (d || 1), depth };
   }
-  for (const w of walls) {
-    if (high && w.low) continue;
+  for (const w of near ? local.walls : walls) {
     const ox = x - w.x, oz = z - w.z; if (Math.abs(ox) > w.R + r || Math.abs(oz) > w.R + r) continue;
     const lx = ox * w.c - oz * w.s, lz = ox * w.s + oz * w.c, cx = Math.max(-w.w, Math.min(w.w, lx)), cz = Math.max(-w.d, Math.min(w.d, lz)); let nx = lx - cx, nz = lz - cz, d = Math.hypot(nx, nz), depth = r - d;
     if (d < 1e-6) { const px = w.w - Math.abs(lx), pz = w.d - Math.abs(lz); if (px < pz) { nx = Math.sign(lx) || 1; nz = 0; depth = r + px; } else { nx = 0; nz = Math.sign(lz) || 1; depth = r + pz; } d = 1; }
@@ -96,7 +105,7 @@ export function hitAt(x: number, z: number, r: number, high = false): Hit | null
 }
 /** (ax, az) dan (bx, bz) ga siljiganda yupqa to'siqni kesib o'tdimi: tez kelgan yoki tiqilib qolgan traktor ham panjara ustidan o'tib ketmaydi */
 export function crossed(ax: number, az: number, bx: number, bz: number): boolean {
-  for (const w of walls) {
+  for (const w of Math.abs(bx - local.x) < 14 && Math.abs(bz - local.z) < 14 ? local.walls : walls) {
     if (w.w > 0.5 && w.d > 0.5) continue; const ox = bx - w.x, oz = bz - w.z; if (Math.abs(ox) > w.R + 0.5 || Math.abs(oz) > w.R + 0.5) continue; const px = ax - w.x, pz = az - w.z;
     const u0 = px * w.c - pz * w.s, v0 = px * w.s + pz * w.c, u1 = ox * w.c - oz * w.s, v1 = ox * w.s + oz * w.c; if (w.d < w.w ? v0 * v1 < 0 && Math.abs(u1) < w.w : u0 * u1 < 0 && Math.abs(v1) < w.d) return true;
   }
@@ -263,7 +272,7 @@ function stones(scene: THREE.Scene) {
   const scatter = (name: string, n: number, from: number, to: number, s0: number, s1: number, ymin: number, ymax: number) => {
     const at: THREE.Matrix4[] = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (let k = 0; at.length < n && k < n * 60; k++) {
-      const a = r() * 6.283, d = Math.sqrt(from * from + r() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = mesh(x, z); if (onRoad(x, z, 7) || nearWater(x, z, 3) || inField(x, z, 9) || inPen(x, z, 4) || inFab(x, z, 5) || onDirt(x, z, 4) || y < ymin || y > ymax || hitAt(x, z, 4)) continue;
+      const a = r() * 6.283, d = Math.sqrt(from * from + r() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = mesh(x, z); if (onRoad(x, z, 7) || nearWater(x, z, 3) || inField(x, z, 9) || inPen(x, z, 4) || inFab(x, z, 5) || ekoSite(x, z, 3) || onDirt(x, z, 4) || y < ymin || y > ymax || hitAt(x, z, 4)) continue;
       // Tik yonbag'irda tosh muallaq qolmasligi uchun atrofidagi eng past nuqtaga cho'ktiriladi
       let low = y; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) low = Math.min(low, mesh(x + i * 4, z + j * 4)); if (y - low > 1.7) continue;
       const s = s0 + r() * (s1 - s0); at.push(new THREE.Matrix4().compose(new THREE.Vector3(x, (d > VALLEY ? low : y) - (d > VALLEY ? 0.3 : 0.12) * s, z), q.setFromAxisAngle(up, r() * 7).clone(), new THREE.Vector3(s, s * 0.85, s))); if (d < VALLEY) addPost(x, z, (name === 'rock' ? 0.8 : 1.7) * s);
@@ -273,8 +282,8 @@ function stones(scene: THREE.Scene) {
   scatter('rock', 60, 120, 390, 0.5, 1.4, -0.2, 14); scatter('rock_large', 110, 400, 580, 0.8, 2.6, 4, 40);
 }
 
-/** Olma daraxti o'z katagining shimoliy chetida turadi: qatorlar orasi 6 metr, traktor o'rtasidan o'tadi */
-export const appleTree = (k: number, i: number): [number, number] => { const [x, z] = cellPos(k, i); return [x, z - 2.6]; };
+/** Olma daraxti o'z katagining shimoliy yarmida turadi: qatorlar orasi 7, ustunlar orasi 7,5 metr, traktor ikki yo'nalishda ham bemalol o'tadi */
+export const appleTree = (k: number, i: number): [number, number] => { const [x, z] = cellPos(k, i); return [x, z - 2.2]; };
 
 /* ---------- Daraxtlar: har biri o'z o'rnida ---------- */
 function plantTrees(): Spot[] {
@@ -282,14 +291,14 @@ function plantTrees(): Spot[] {
   /** gap — boshqa daraxtgacha eng kam masofa */
   const put = (t: Species, x: number, z: number, s: number, gap: number, road = 6.5): boolean => {
     const y = mesh(x, z), i = Math.floor(x / C), j = Math.floor(z / C);
-    if (onRoad(x, z, road) || nearWater(x, z, 1.4) || onDirt(x, z, 2.5) || inField(x, z, t === 'buta' ? 6.6 : 8) || inPen(x, z, 3) || inFab(x, z, 5) || y < -0.75 || hitAt(x, z, t === 'buta' ? 1.4 : t === 'chinor' ? 3.4 : 2.2)) return false;
+    if (onRoad(x, z, road) || nearWater(x, z, 1.4) || onDirt(x, z, 2.5) || inField(x, z, t === 'buta' ? 6.6 : 8) || inPen(x, z, 3) || inFab(x, z, 5) || ekoSite(x, z, t === 'buta' ? 2 : 4) || y < -0.75 || hitAt(x, z, t === 'buta' ? 1.4 : t === 'chinor' ? 3.4 : 2.2)) return false;
     if (Math.hypot(x - STORAGE.x, z - STORAGE.z) < 19 || Math.hypot(x - MARKET.x, z - MARKET.z) < 21) return false;
     const R = Math.ceil(gap / C); for (let a = i - R; a <= i + R; a++) for (let b = j - R; b <= j + R; b++) for (const o of near.get(`${a},${b}`) ?? []) if (Math.hypot(o.x - x, o.z - z) < (o.t === 'buta' ? Math.min(gap, 2.2) : gap)) return false;
     const o = { t, x, y: y - 0.06, z, s }, k = `${i},${j}`, l = near.get(k); if (l) l.push(o); else near.set(k, [o]); out.push(o); return true;
   };
   const j = (v: number) => (r() - 0.5) * 2 * v;
   // 1. Terak ihotalari: katta dalalar atrofida, joy bor tomonlarda
-  for (const f of FIELDS) { if (f.crop) continue; const row = (x0: number, z0: number, x1: number, z1: number, t: Species) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 4.3); for (let i = 0; i <= n; i++) put(t, x0 + (x1 - x0) * i / n + j(0.35), z0 + (z1 - z0) * i / n + j(0.35), 0.86 + r() * 0.26, 3); }; row(f.x, f.z - 10, f.x + f.w, f.z - 10, 'terak'); row(f.x, f.z + f.h + 10, f.x + f.w, f.z + f.h + 10, 'terak'); if (f.lone) { row(f.x - 10, f.z, f.x - 10, f.z + f.h, 'terak'); row(f.x + f.w + 10, f.z, f.x + f.w + 10, f.z + f.h, 'terak'); } }
+  for (const f of FIELDS) { if (f.crop) continue; const row = (x0: number, z0: number, x1: number, z1: number, t: Species) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 4.3); for (let i = 0; i <= n; i++) put(t, x0 + (x1 - x0) * i / n + j(0.35), z0 + (z1 - z0) * i / n + j(0.35), 0.86 + r() * 0.26, 3); }; const q = 11.2; row(f.x, f.z - q, f.x + f.w, f.z - q, 'terak'); row(f.x, f.z + f.h + q, f.x + f.w, f.z + f.h + q, 'terak'); if (f.lone) { row(f.x - q, f.z, f.x - q, f.z + f.h, 'terak'); row(f.x + f.w + q, f.z, f.x + f.w + q, f.z + f.h, 'terak'); } }
   for (let x = -94; x <= -22; x += 4.2) put('terak', x + j(0.3), -86 + j(0.4), 0.88 + r() * 0.24, 3);
   // 2. Kanal bo'ylab ikki qator tol va terak, yo'llar bo'yida soyali daraxtlar
   for (const l of CANALS) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; for (let d = 6; d < L - 4; d += 6.2) for (const s of [-1, 1]) { const x = a[0] + (b[0] - a[0]) * d / L + nx * s * 8.2, z = a[1] + (b[1] - a[1]) * d / L + nz * s * 8.2; put(Math.floor(d / 6.2) % 5 === 2 ? 'tol' : 'terak', x + j(0.5), z + j(0.5), 0.82 + r() * 0.28, 4.2, 5); } }
@@ -299,7 +308,7 @@ function plantTrees(): Spot[] {
   for (let z = -385; z < 385; z += 4) for (const s of [-1, 1]) if (r() < 0.5) put('buta', riverX(z) + s * (12.8 + r() * 5), z + j(2), 0.7 + r() * 0.6, 2.4);
   // 4. Olma bog'i: qator-qator, orasidan traktor o'tadi. Pastroqda o'rikzor
   const k = FIELDS.findIndex(f => f.crop === 'olma'); for (let i = 0; i < Math.round(FIELDS[k].w * FIELDS[k].h / FIELDS[k].cw! / FIELDS[k].ch!); i++) { const [x, z] = appleTree(k, i); out.push({ t: 'orik', x, y: mesh(x, z) - 0.05, z, s: 1.18 }); }
-  for (const [x0, z0, x1, z1] of [[-52, 94, -26, 118], [-48, 134, -14, 216], [106, 134, 130, 168], [182, -214, 246, -150], [-201, 97, -176, 122], [-162, 97, -138, 122], [-206, -138, -152, -96], [270, 128, 318, 200], [-318, -40, -274, 20], [100, -128, 134, -88]]) for (let x = x0; x <= x1; x += 6.2) for (let z = z0; z <= z1; z += 6.2) put('orik', x + j(0.25), z + j(0.25), 0.86 + r() * 0.26, 4);
+  for (const [x0, z0, x1, z1] of [[-52, 94, -26, 118], [-48, 172, -14, 216], [106, 134, 130, 168], [182, -214, 246, -150], [-202, 102, -177, 128], [-161, 102, -137, 128], [-206, -138, -152, -96], [270, 128, 318, 200], [-318, -40, -274, 20], [100, -128, 134, -88]]) for (let x = x0; x <= x1; x += 6.2) for (let z = z0; z <= z1; z += 6.2) put('orik', x + j(0.25), z + j(0.25), 0.86 + r() * 0.26, 4);
   // 5. Hovli va uylar yonidagi soya daraxtlari
   for (const [x, z, s] of [[-32, -58, 1.12], [-62, -78, 1], [-33, -76, 1.05], [-104, -58, 1.1], [-88, -14, 1], [-20, -72, 0.95], [160, -24, 1.05], [214, -26, 1.1], [205, 30, 1]]) put('chinor', x, z, s, 6);
   for (const [x, z] of HOMES) { const o = Math.abs(x) < 40 ? Math.sign(x) : 0, q = o ? 0 : Math.sign(z); put('chinor', x + o * 9 + j(1), z + q * 9 + (r() < 0.5 ? 5 : -5), 0.75 + r() * 0.2, 6); for (let k = 0; k < 3; k++) put('orik', x + o * (6.5 + r() * 7) + j(3), z + q * 8 + j(7), 0.8 + r() * 0.25, 4.5); for (let k = 0; k < 4; k++) put('buta', x + o * 4.4 + j(4.6), z + j(4.8), 0.55 + r() * 0.35, 1.5, 3); }

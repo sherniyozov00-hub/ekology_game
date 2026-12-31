@@ -5,9 +5,11 @@ import { solid, type Part } from './models';
 
 const rnd = (seed: number) => { let a = seed; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
 const tri = (p: number[], w: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('wing', new THREE.Float32BufferAttribute(w, 1)); return g; };
+const luckOf = (p: number) => (p * 7.13) % 1;
 export class Life {
   private u = { t: { value: 0 }, light: { value: new THREE.Color(1, 1, 1) }, show: { value: 1 }, at: { value: new THREE.Vector3() }, near: { value: 100 }, far: { value: 900 }, fog: { value: new THREE.Color() } };
   private birds: THREE.InstancedMesh; private moths: THREE.InstancedMesh; private sparks: THREE.Points; private ducks: THREE.InstancedMesh; private swim: { x: number; z: number; r: number; w: number; y: number; p: number; s: number }[] = []; private t = 0;
+  /** Tabiat qanchalik sog'lom 0…1: qush, kapalak va o'rdaklar shunga qarab ko'payadi */ level = 1; wet = 1;
   /** Garaj ko'rgazmasida kapalaklar polda qotib turmasin */
   indoors(on: boolean) { this.moths.visible = !on; }
   /** ponds: [x, z, suv sathi, radius, nechta] */
@@ -41,8 +43,8 @@ export class Life {
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private k = new THREE.Vector3();
   step(dt: number, x: number, y: number, z: number, night: number, rain: number, light: THREE.Color) {
     this.t += dt; const u = this.u, day = night < 0.5 && rain < 0.25; u.t.value = this.t; u.at.value.set(x, y, z); u.light.value.copy(light); u.near.value = this.fog.near; u.far.value = this.fog.far; u.fog.value.copy(this.fog.color);
-    this.birds.visible = this.moths.visible = day; const s = this.sparks.material as THREE.ShaderMaterial; s.uniforms.power.value = night * (1 - rain); this.sparks.visible = night > 0.1 && rain < 0.9;
-    let n = 0; for (const o of this.swim) { if (Math.abs(o.x - x) > 150 || Math.abs(o.z - z) > 150) continue; const a = o.p + this.t * o.w + Math.sin(this.t * 0.2 + o.p) * 0.4, R = o.r * (1 + Math.sin(this.t * 0.11 + o.p * 3) * 0.12), g = Math.sign(o.w); this.m.compose(this.v.set(o.x + Math.cos(a) * R, o.y + Math.sin(this.t * 1.7 + o.p) * 0.015, o.z + Math.sin(a) * R), this.q.setFromEuler(this.e.set(Math.max(0, Math.sin(this.t * 0.35 + o.p * 5) - 0.93) * 9, Math.atan2(-Math.sin(a) * g, Math.cos(a) * g), Math.sin(this.t * 2 + o.p) * 0.03)), this.k.setScalar(o.s)); this.ducks.setMatrixAt(n++, this.m); }
+    const k = Math.max(0, Math.min(1, (this.level - 0.15) / 0.6)); this.birds.count = Math.round(6 + 48 * k); this.moths.count = Math.round(26 * k); this.birds.visible = this.moths.visible = day; const s = this.sparks.material as THREE.ShaderMaterial; s.uniforms.power.value = night * (1 - rain); this.sparks.visible = night > 0.1 && rain < 0.9;
+    let n = 0; for (const o of this.swim) { if (Math.abs(o.x - x) > 150 || Math.abs(o.z - z) > 150) continue; if (o.y < 0 && luckOf(o.p) > this.wet) continue; const a = o.p + this.t * o.w + Math.sin(this.t * 0.2 + o.p) * 0.4, R = o.r * (1 + Math.sin(this.t * 0.11 + o.p * 3) * 0.12), g = Math.sign(o.w); this.m.compose(this.v.set(o.x + Math.cos(a) * R, o.y + Math.sin(this.t * 1.7 + o.p) * 0.015, o.z + Math.sin(a) * R), this.q.setFromEuler(this.e.set(Math.max(0, Math.sin(this.t * 0.35 + o.p * 5) - 0.93) * 9, Math.atan2(-Math.sin(a) * g, Math.cos(a) * g), Math.sin(this.t * 2 + o.p) * 0.03)), this.k.setScalar(o.s)); this.ducks.setMatrixAt(n++, this.m); }
     this.ducks.count = n; this.ducks.visible = n > 0; if (n) this.ducks.instanceMatrix.needsUpdate = true;
   }
 }

@@ -10,7 +10,7 @@ export function choose(k: number, x: number, z: number, a: number, half: number,
   const lo = ns ? d.x : d.z, size = ns ? d.w : d.h, cur = ns ? x : z; if (was && was.k === k && was.ns === ns && Math.abs(cur - was.at) < half * 1.02) return was;
   const list = passes(size, half); let n = 0; list.forEach((v, i) => { if (Math.abs(lo + v - cur) < Math.abs(lo + list[n] - cur)) n = i; }); return { k, ns, at: lo + list[n], n, of: list.length };
 }
-/** Rul burchagi −1…1: olti metr oldindagi nuqtaga qaratadi */
+/** Rul burchagi −1…1: besh metrcha oldindagi nuqtaga qaratadi */
 export function follow(p: Pass, x: number, z: number, a: number, v: number): number {
-  const dir = Math.sign(p.ns ? Math.cos(a) : Math.sin(a)) || 1, L = 4.5 + Math.abs(v) * 0.7, to = p.ns ? Math.atan2(p.at - x, dir * L) : Math.atan2(dir * L, p.at - z), e = Math.atan2(Math.sin(to - a), Math.cos(to - a)); return Math.max(-1, Math.min(1, -e * 2.3));
+  const dir = Math.sign(p.ns ? Math.cos(a) : Math.sin(a)) || 1, L = 3 + Math.abs(v) * 0.75, to = p.ns ? Math.atan2(p.at - x, dir * L) : Math.atan2(dir * L, p.at - z), e = Math.atan2(Math.sin(to - a), Math.cos(to - a)); return Math.max(-1, Math.min(1, -e * 2.3));
 }

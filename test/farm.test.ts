@@ -89,7 +89,7 @@ describe('tomorqa', () => {
     expect(fm.fields[k].s.every(s => s === 0)).toBe(true); fm.seeds.sabzi = 300; sweep(fm, k, 'plow'); sweep(fm, k, 'leveler'); sweep(fm, k, 'planter'); expect(fm.fields[k].c.every(c => c === 'sabzi')).toBe(true);
   });
   it("olma bog'i haydab tashlanmaydi, hosili qayta pishadi", () => {
-    const fm = newFarm(), k = K('olma'); expect(fm.fields[k].s).toHaveLength(30); expect(sweep(fm, k, 'digger')).toBe(0); expect(sweep(fm, k, 'picker')).toBe(7); sweep(fm, k, 'plow'); expect(fm.fields[k].s.every(s => s === 2)).toBe(true);
+    const fm = newFarm(), k = K('olma'); expect(fm.fields[k].s).toHaveLength(16); expect(sweep(fm, k, 'digger')).toBe(0); expect(sweep(fm, k, 'picker')).toBe(8); sweep(fm, k, 'plow'); expect(fm.fields[k].s.every(s => s === 2)).toBe(true);
   });
   it('nihol yeri ekish uchun nihol beradi', () => { const fm = newFarm(), k = K('nihol'); fm.fields[k].g.fill(1); expect(sweep(fm, k, 'digger')).toBe(0); expect(fm.saplings).toBe(14); });
   it('tomorqa yerlari avvalgidan uch barobardan katta', () => { FIELDS.forEach((f, k) => { if (isYard(k)) expect(f.w * f.h).toBeGreaterThanOrEqual(24 * 12 * 3); }); });

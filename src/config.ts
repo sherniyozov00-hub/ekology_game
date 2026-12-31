@@ -1,7 +1,8 @@
 // O'yin raqamlari: narx, vaqt, dalalar va binolar joyi. Masofa metrda, +x sharq, +z janub.
 export type CropId = 'sabzi' | 'kartoshka' | 'piyoz' | 'gul' | 'olma' | 'nihol' | 'pomidor' | 'tarvuz' | 'qovun' | 'karam' | Produce | FieldCrop;
 /** Hayvonlardan olinadigan mahsulotlar */
-export type Produce = 'jun' | 'sut' | 'tuxum';
+/** chiqindi — axlatxonadan yig'iladigan yuk: sotilmaydi, qayta ishlashga topshiriladi */
+export type Produce = 'jun' | 'sut' | 'tuxum' | 'chiqindi';
 export const PRODUCE: Produce[] = ['jun', 'sut', 'tuxum'];
 /** Katta dalaga ekiladiganlar */
 export type FieldCrop = 'bugdoy' | 'beda' | 'paxta' | 'makka' | 'kungaboqar';
@@ -22,7 +23,7 @@ export const CROPS: Record<CropId, CropDef> = {
   kartoshka: { seed: 2600000, hunger: 0.12, name: 'Kartoshka', grow: 4.5 * H, price: 2600000, by: 'digger', per: 16, tint: 0xd9b27a },
   piyoz: { seed: 1200000, hunger: 0.1, name: 'Piyoz', grow: 4.25 * H, price: 1900000, by: 'digger', per: 16, tint: 0xd98a4a },
   gul: { seed: 2400000, hunger: 0.06, name: 'Gullar', grow: 4 * H, price: 2100000, by: 'digger', per: 16, again: true, tint: 0xff6fa0 },
-  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 4.75 * H, price: 3200000, by: 'picker', per: 4, again: true, tint: 0xe5342a },
+  olma: { seed: 0, hunger: 0.05, name: 'Olma', grow: 4.75 * H, price: 3200000, by: 'picker', per: 2, again: true, tint: 0xe5342a },
   pomidor: { seed: 1800000, hunger: 0.12, name: 'Pomidor', grow: 4.5 * H, price: 2700000, by: 'digger', per: 16, tint: 0xe8402f },
   tarvuz: { seed: 1600000, hunger: 0.13, name: 'Tarvuz', grow: 4.75 * H, price: 1800000, by: 'digger', per: 16, tint: 0x2f7d3a },
   qovun: { seed: 1600000, hunger: 0.12, name: 'Qovun', grow: 4.75 * H, price: 2200000, by: 'digger', per: 16, tint: 0xf2c53d },
@@ -30,27 +31,29 @@ export const CROPS: Record<CropId, CropDef> = {
   jun: { seed: 0, hunger: 0, name: 'Jun', grow: 4 * H, price: 1200000, by: 'digger', per: 1, tint: 0xf4efe2 },   // qo'ylardan olinadi
   sut: { seed: 0, hunger: 0, name: 'Sut', grow: 4 * H, price: 1440000, by: 'digger', per: 1, tint: 0xffffff },   // to'rtta 40 litrli bidon, litri 9 ming so'mdan
   tuxum: { seed: 0, hunger: 0, name: 'Tuxum', grow: 4 * H, price: 500000, by: 'digger', per: 1, tint: 0xf1d9b8 },   // 12 fleyka, 360 dona
+  chiqindi: { seed: 0, hunger: 0, name: 'Chiqindi', grow: 4 * H, price: 0, by: 'digger', per: 1, tint: 0x3b4248 },
   nihol: { seed: 800000, hunger: 0.06, name: 'Nihollar', grow: 4 * H, price: 0, by: 'digger', per: 16, tint: 0x6cc04a }, // sotilmaydi: ekish uchun nihol beradi
 };
 /** half — yarim eni (m), speed — ish paytidagi eng katta tezlik (m/s) */
+/** half — yarim ish kengligi, metr; speed — ish tezligi, m/s: plug 10, borona 13, dlinnabaza va selka 11, o'rgich 9, yig'gich 8 km/soat atrofida */
 export const TOOLS: Record<ToolId, { name: string; hint: string; half: number; speed: number }> = {
-  plow: { name: 'Plug', hint: 'Yerni haydang', half: 2.5, speed: 5.5 },
-  harrow: { name: 'Borona', hint: 'Boronalang', half: 3.5, speed: 7.5 },
-  leveler: { name: 'Dlinnabaza', hint: 'Yerni tekislang', half: 3.2, speed: 7 },
-  planter: { name: 'Selka', hint: "Urug' eking", half: 3.5, speed: 6.5 },
-  sprayer: { name: 'Purkagich', hint: 'Dori seping', half: 6, speed: 7.5 },
-  mower: { name: "O'rgich", hint: "Ekinni o'ring", half: 3.5, speed: 6 },
-  baler: { name: 'Press', hint: 'Press qiling', half: 3.5, speed: 7.5 },
-  digger: { name: "Yig'gich", hint: "Hosilni yig'ing", half: 3.5, speed: 6 },
-  picker: { name: 'Olma tergich', hint: 'Olmani tering', half: 3.4, speed: 4.5 },
+  plow: { name: 'Plug', hint: 'Yerni haydang', half: 2.5, speed: 2.7 },
+  harrow: { name: 'Borona', hint: 'Boronalang', half: 3.5, speed: 3.6 },
+  leveler: { name: 'Dlinnabaza', hint: 'Yerni tekislang', half: 3.2, speed: 3.1 },
+  planter: { name: 'Selka', hint: "Urug' eking", half: 3.5, speed: 3.1 },
+  sprayer: { name: 'Purkagich', hint: 'Dori seping', half: 6, speed: 3.7 },
+  mower: { name: "O'rgich", hint: "Ekinni o'ring", half: 3.5, speed: 2.5 },
+  baler: { name: 'Press', hint: 'Press qiling', half: 3.5, speed: 3.3 },
+  digger: { name: "Yig'gich", hint: "Hosilni yig'ing", half: 3.5, speed: 2.3 },
+  picker: { name: 'Olma tergich', hint: 'Olmani tering', half: 3.8, speed: 1.8 },
   cart: { name: 'Arava', hint: 'Aravaga yuklang', half: 0, speed: 99 },
 };
 /** x, z — shimoli-g'arbiy burchak; w, h — metr; cw, ch — katak o'lchami; crop — shu yerning doimiy ekini */
 /** wild — bo'sh yer: plug bilan kirilsa, o'zingizniki bo'ladi; lone — to'rt tomoni terakzor */
 /** jet — sug'orish quroli turgan tomon; rig — dalani bosib o'tadigan yomg'irlatgich mashina */
 export interface FieldDef { x: number; z: number; w: number; h: number; wild?: boolean; lone?: boolean; crop?: CropId; cw?: number; ch?: number; jet?: 'n' | 's' | 'e' | 'w'; rig?: boolean }
-/** Tomorqa yerlari: 30 × 30 metr, to'rt ustun, orasida ikkita yo'lak */
-const YARD_X = [-89.7, -128.3, -165.3, -203.9], YARD = 30, yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: YARD_X[col], z: 21 + row * 36.5, w: YARD, h: YARD, crop, ...o });
+/** Tomorqa yerlari: 30 × 30 metr, to'rt ustun. Yo'lak bo'ylab oralari 11 metr, qatorlar orasi 9,5 metr, panjarasiz: vosita bilan bemalol buriladi */
+const YARD_X = [-85.5, -126.5, -164.5, -205.5], YARD = 30, yard = (col: number, row: number, crop: CropId, o: Partial<FieldDef> = {}): FieldDef => ({ x: YARD_X[col], z: 22 + row * 39.5, w: YARD, h: YARD, crop, ...o });
 export const FIELDS: FieldDef[] = [
   { x: 14, z: -46.5, w: 40, h: 30 },
   { x: 18, z: 16.5, w: 34, h: 30, wild: true },
@@ -58,16 +61,16 @@ export const FIELDS: FieldDef[] = [
   { x: 66, z: -46.5, w: 40, h: 30, wild: true },
   { x: 66, z: 16.5, w: 40, h: 30, wild: true, lone: true },
   // Tomorqa: har bir ekinning o'z yeri
-  yard(0, 0, 'sabzi'), yard(1, 0, 'kartoshka'), yard(0, 1, 'gul'), yard(1, 1, 'piyoz'), yard(0, 2, 'olma', { cw: 5, ch: 6 }), yard(1, 2, 'nihol'),
+  yard(0, 0, 'sabzi'), yard(1, 0, 'kartoshka'), yard(0, 1, 'gul'), yard(1, 1, 'piyoz'), yard(0, 2, 'olma', { cw: 7.5, ch: 7.5 }), yard(1, 2, 'nihol'),
   yard(2, 0, 'pomidor'), yard(3, 0, 'tarvuz'), yard(2, 1, 'qovun'), yard(3, 1, 'karam'),
   // Kengaygan karta: janubi-g'arb, janub, shimol va daryo ortidagi katta dalalar
-  { x: -118, z: 134, w: 52, h: 40, wild: true, lone: true, jet: 'n' }, { x: -196, z: 134, w: 64, h: 40, wild: true, lone: true, jet: 'n' }, { x: -118, z: 184, w: 52, h: 36, wild: true, lone: true, jet: 's' }, { x: -190, z: 184, w: 58, h: 36, wild: true, lone: true, jet: 's' },
+  { x: -118, z: 138, w: 52, h: 36, ch: 1.8, wild: true, lone: true, jet: 'n' }, { x: -196, z: 138, w: 64, h: 36, ch: 1.8, wild: true, lone: true, jet: 'n' }, { x: -118, z: 184, w: 52, h: 36, wild: true, lone: true, jet: 's' }, { x: -190, z: 184, w: 58, h: 36, wild: true, lone: true, jet: 's' },
   { x: 30, z: 132, w: 58, h: 42, wild: true, lone: true, jet: 'n' }, { x: 30, z: 184, w: 58, h: 36, wild: true, lone: true, jet: 's' }, { x: -58, z: -214, w: 42, h: 44, wild: true, lone: true, jet: 's' }, { x: -138, z: -214, w: 64, h: 44, wild: true, lone: true, jet: 's' },
   { x: 22, z: -214, w: 54, h: 44, wild: true, lone: true, jet: 's' }, { x: 88, z: -214, w: 38, h: 44, wild: true, lone: true, jet: 's' }, { x: 182, z: 44, w: 62, h: 46, wild: true, lone: true, rig: true }, { x: 182, z: 122, w: 62, h: 46, wild: true, lone: true, rig: true },
 ];
 /** Tomorqa — doimiy ekini bor kichik yer, qolgani katta dala */
 export const isYard = (k: number) => !!FIELDS[k].crop;
-export const LANE = { x: -94, x2: -169.6, z0: 6.5, z1: 128, rows: [54.25, 90.75] };
+export const LANE = { x: -91, x2: -170, z0: 6.5, z1: 133.7, rows: [56.75, 96.25] };
 /** Yer yo'lakning g'arbida bo'lsa, yo'lak uning sharqida */
 export const laneEast = (d: FieldDef) => [LANE.x, LANE.x2].some(x => x > d.x + d.w && x - d.x - d.w < 8);
 export const STORAGE = { x: -26, z: -20, r: 10 };
@@ -119,7 +122,7 @@ export const RULES = {
   litterStart: 9, litterMax: 12, litterCoins: 50000, litterRadius: 4.5, litterEvery: 30,
   wearPerMeter: 1 / 9000, wearPerHit: 0.012, fineWear: 0.02, fixCost: 4e6,
   // Yoqilg'i: salarka va benzin litri. Sarf dvigatel kuchi va yukidan hisoblanadi (thirst, src/farm.ts). pace — o'yindagi soat haqiqiysidan shuncha barobar tez o'tadi
-  fuel: 15000, petrol: 13500, pace: 10, low: 0.15, gift: 10,
+  fuel: 15000, petrol: 13500, pace: 8, low: 0.15, gift: 10,
   // Quyish tezligi, litr/soniya: kanistrdan va zapravkada
   pourSpot: 9, pourPump: 22,
   // Yuvish: zapravkadagi moyka
@@ -131,21 +134,21 @@ export const RULES = {
 export interface TractorDef { /** dvigatel kuchi, ot kuchi: yoqilg'i sarfi shundan chiqadi */ hp: number; /** muravey: uch g'ildirakli yuk mototsikli, nechta press yoki yashik sig'adi */ moto?: number; name: string; price: number; about: string; /** salarka baki, litr */ tank: number; power: number; top: number; turn: number; grip: number; paint: number }
 export const TRACTORS: TractorDef[] = [
   { hp: 110, tank: 130, name: 'Karvon', price: 0, about: 'Ishonchli, har ishga yaraydi', power: 1, top: 1, turn: 1, grip: 1, paint: 0 },
-  { hp: 90, tank: 130, name: 'Chaqmoq', price: 227e6, about: 'Yengil va juda tez', power: 1.2, top: 1.35, turn: 1.15, grip: 1.05, paint: 3 },
-  { hp: 130, tank: 160, name: 'Polvon', price: 340e6, about: "Qo'sh g'ildirak, og'ir ishga", power: 1.7, top: 1.12, turn: 1, grip: 1.25, paint: 2 },
-  { hp: 240, tank: 260, name: 'Alpomish', price: 550e6, about: "Zanjirli, eng kuchlisi", power: 2.4, top: 1.2, turn: 1.08, grip: 1.6, paint: 1 },
-  { hp: 165, tank: 200, name: 'Klass Arion 631', price: 0, about: "O'rta kuchli, hamma ishga", power: 1.15, top: 1.08, turn: 1.03, grip: 1.1, paint: 6 },
-  { hp: 60, tank: 70, name: 'Zahmat', price: 78.8e6, about: "Eski maktab: sodda va chidamli", power: 0.95, top: 0.96, turn: 1.12, grip: 0.98, paint: 2 },
-  { hp: 80, tank: 90, name: 'Paxtakor', price: 115.9e6, about: "Uch g'ildirakli, joyida buriladi", power: 0.9, top: 1.05, turn: 1.3, grip: 0.95, paint: 4 },
-  { hp: 200, tank: 300, name: 'Tulpor', price: 740e6, about: "Eng zamonaviysi: tez va kuchli", power: 2, top: 1.42, turn: 1.15, grip: 1.35, paint: 0 },
-  { hp: 420, tank: 410, name: "Bo'ron", price: 1493.6e6, about: "Gigant: olti g'ildirak, katta kuch", power: 2.8, top: 1.2, turn: 0.95, grip: 1.55, paint: 5 },
-  { hp: 620, tank: 600, name: 'Temirtan', price: 3200e6, about: "Butun zanjirli, loyda ham botmaydi", power: 3, top: 0.95, turn: 1.05, grip: 1.9, paint: 1 },
+  { hp: 90, tank: 130, name: 'Chaqmoq', price: 227e6, about: 'Yengil va juda tez', power: 1.2, top: 1.14, turn: 1.15, grip: 1.05, paint: 3 },
+  { hp: 130, tank: 160, name: 'Polvon', price: 340e6, about: "Qo'sh g'ildirak, og'ir ishga", power: 1.7, top: 1.05, turn: 1, grip: 1.25, paint: 2 },
+  { hp: 240, tank: 260, name: 'Alpomish', price: 550e6, about: "Zanjirli, eng kuchlisi", power: 2.4, top: 1.08, turn: 1.08, grip: 1.6, paint: 1 },
+  { hp: 165, tank: 200, name: 'Klass Arion 631', price: 0, about: "O'rta kuchli, hamma ishga", power: 1.15, top: 1.1, turn: 1.03, grip: 1.1, paint: 6 },
+  { hp: 60, tank: 70, name: 'Zahmat', price: 78.8e6, about: "Eski maktab: sodda va chidamli", power: 0.95, top: 0.93, turn: 1.12, grip: 0.98, paint: 2 },
+  { hp: 80, tank: 90, name: 'Paxtakor', price: 115.9e6, about: "Uch g'ildirakli, joyida buriladi", power: 0.9, top: 0.98, turn: 1.3, grip: 0.95, paint: 4 },
+  { hp: 200, tank: 300, name: 'Tulpor', price: 740e6, about: "Eng zamonaviysi: tez va kuchli", power: 2, top: 1.22, turn: 1.15, grip: 1.35, paint: 0 },
+  { hp: 420, tank: 410, name: "Bo'ron", price: 1493.6e6, about: "Gigant: olti g'ildirak, katta kuch", power: 2.8, top: 1.1, turn: 0.95, grip: 1.55, paint: 5 },
+  { hp: 620, tank: 600, name: 'Temirtan', price: 3200e6, about: "Butun zanjirli, loyda ham botmaydi", power: 3, top: 0.9, turn: 1.05, grip: 1.9, paint: 1 },
   // Yuk mototsikllari: vosita ulanmaydi, o'z kuzovida yuk tashiydi. moto — nechta press yoki yashik sig'adi
-  { hp: 17, moto: 4, tank: 14, name: 'Muravey', price: 32e6, about: "Tez va tejamkor, 4 ta yuk oladi", power: 1, top: 1.12, turn: 1.3, grip: 1, paint: 2 },
-  { hp: 26, moto: 6, tank: 22, name: 'Muravey Maxi', price: 54e6, about: "Soyabonli, qo'sh balonli, 6 ta yuk", power: 1.15, top: 1.05, turn: 1.15, grip: 1.05, paint: 1 },
+  { hp: 17, moto: 4, tank: 14, name: 'Muravey', price: 32e6, about: "Tez va tejamkor, 4 ta yuk oladi", power: 1, top: 1, turn: 1.3, grip: 1, paint: 2 },
+  { hp: 26, moto: 6, tank: 22, name: 'Muravey Maxi', price: 54e6, about: "Soyabonli, qo'sh balonli, 6 ta yuk", power: 1.15, top: 0.95, turn: 1.15, grip: 1.05, paint: 1 },
 ];
 /** Kombayn alohida sotib olinadi (UPS.comb) va o'rgich o'rnida yuradi, shuning uchun traktorlar ro'yxatida yo'q */
-export const COMBINE = TRACTORS.length, HARVESTER: TractorDef = { hp: 330, tank: 500, name: 'Xirmon', price: 0, about: '', power: 2.6, top: 0.95, turn: 1, grip: 1.45, paint: 0 };
+export const COMBINE = TRACTORS.length, HARVESTER: TractorDef = { hp: 330, tank: 500, name: 'Xirmon', price: 0, about: '', power: 2.6, top: 0.76, turn: 1, grip: 1.45, paint: 0 };
 /** Valdan aylanadigan vositalar dvigateldan qo'shimcha quvvat oladi, kVt */
 export const PTO: Partial<Record<ToolId, number>> = { baler: 22, mower: 26, digger: 18, planter: 6, sprayer: 9, picker: 8 };
 /** Vositalarning katta turi: keng ishlaydi, arava esa ko'proq oladi */

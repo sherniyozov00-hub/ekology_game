@@ -23,8 +23,8 @@ export function fillHauls(fm: Farm): void {
     const o: Haul = { from, to, crop: GOODS[Math.floor(mix(s + 3) * GOODS.length)], n: [4, 4, 6, 8][i], pay: 0, got: false }; o.pay = wage(o); h.list.push(o);
   }
 }
-/** Mijozning yuki aravada: shu paytda arava boshqa ishga yaramaydi */
-export const hired = (fm: Farm): boolean => !!fm.hauls.on?.got;
+/** Mijozning yuki yoki chiqindi aravada: shu paytda arava boshqa ishga yaramaydi */
+export const hired = (fm: Farm): boolean => !!fm.hauls.on?.got || fm.cart.includes('chiqindi');
 /** Hozir boriladigan joy */
 export const haulGoal = (fm: Farm) => { const o = fm.hauls.on; return o ? SPOTS[o.got ? o.to : o.from] : null; };
 export function acceptHaul(fm: Farm, i: number): boolean { const h = fm.hauls, o = h.list[i]; if (!o || h.on) return false; h.list.splice(i, 1); h.on = { ...o, got: false }; return true; }

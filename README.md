@@ -52,6 +52,19 @@ Birinchi ochilishda so'raladi, garajda nom bosilsa o'zgaradi. Nom garajda, hovli
 | Rasm rejimi | ☰ menyusidagi "Rasm" | probel — rasmga olish, Esc — yopish |
 | Katta karta va manzil qo'yish | kichik kartani bosish | M yoki kichik kartani bosish |
 
+## Yashil vodiy: ekologik qism
+
+Qoidalari `src/eko.ts` da, ko'rinishi `src/ekoview.ts` da, testlari `test/eko.test.ts` da. Vodiy boshida bemor: daryo loyqa, to'rtta axlatxona, uchta taqir yer bor.
+
+- Chiqindi arava bilan yuklanadi va qayta ishlash joyiga (`RECYCLE`) topshiriladi. Boshqa yuk bilan aralashmaydi, sotilmaydi.
+- Taqir yerda 9 ta nihol joyi bor. Traktor yonidan o'tsa, nihol o'zi ekiladi.
+- Birinchi sotuvdan keyin har 10–16 daqiqada quruq o't yonadi. Purkagich o'chiradi, yomg'ir ham.
+- Tabiat holati suv, yer, havo va hayotning o'rtachasi (`health`). U daryo rangi, osmon, o't, qush va laylaklarda ko'rinadi.
+
+## Tezlik va to'qnashuv
+
+Tezliklar `src/physics.ts` dagi `GROUND` va `src/config.ts` dagi `TOOLS`, `TRACTORS` da: oddiy traktor asfaltda 31 km/soat, plug bilan 10 km/soat atrofida yuradi. Vositaning haqiqiy cheti `src/outline.ts` da, yo'lda yig'iladigan qanotlari `src/wings.ts` da. Traktor ham, vosita ham to'siq ichiga kira olmaydi, tiqilib qolsa "Chiqarib qo'yish" tugmasi chiqadi.
+
 ## Do'kon
 
 O'yin har doim garaj ichidan boshlanadi: traktor va vosita shu yerda tanlanadi. Bor traktor va vositalar ochiq, yo'qlari qulf bilan turadi va so'mga olinadi. O'yin ichida ☰ menyusidagi "Garaj" do'konga qaytaradi. Narx va kuchlar `src/config.ts` dagi `TRACTORS`, `BIGGER` va `UPS` da.

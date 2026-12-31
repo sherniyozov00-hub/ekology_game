@@ -150,7 +150,7 @@ const LOOK: Record<Species, { near: number; seeds: number[]; tint: [number, numb
   terak: { near: 95, seeds: [1, 2], tint: [0xffffff, 0xe6f0c4] }, chinor: { near: 95, seeds: [3, 4, 5], tint: [0xffffff, 0xf2eec0] }, tol: { near: 95, seeds: [6, 7], tint: [0xffffff, 0xf4f2cc] },
   orik: { near: 80, seeds: [8, 9], tint: [0xffffff, 0xf0f4c8] }, archa: { near: 90, seeds: [10, 11, 12], tint: [0xffffff, 0xd6e6cf] }, buta: { near: 48, seeds: [13, 14], tint: [0xffffff, 0xf4eebc] },
 };
-export const TRUNK: Record<Species, number> = { terak: 0.32, chinor: 0.5, tol: 0.5, orik: 0.24, archa: 0.34, buta: 0 };
+export const TRUNK: Record<Species, number> = { terak: 0.32, chinor: 0.5, tol: 0.5, orik: 0.24, archa: 0.34, buta: 0.42 };
 
 /* ---------- Materiallar ---------- */
 /** crop — ekin: ildizi joyida turadi, uchi shamol to'lqini bilan egiladi va to'lqin o'tganda yarqiraydi */
